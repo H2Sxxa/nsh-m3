@@ -1,0 +1,11 @@
+{
+  "name": "NSH M3 Gallery",
+  "id": "dev.nshm3.gallery",
+  "version": "0.1.0",
+  "build": 1,
+  "dependencies": {
+    "nsh-m3": {
+      "path": "../.."
+    }
+  }
+}

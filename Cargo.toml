@@ -1,0 +1,11 @@
+[package]
+name = "nsh-m3"
+version = "0.1.0"
+edition = "2024"
+description = "Material 3 inspired components for Native Shell"
+keywords = ["nshm", "material", "ui"]
+exclude = ["examples/gallery"]
+
+[dependencies]
+nsh-core = "0.10"
+nsh-base = { version = "0.10", default-features = false }
