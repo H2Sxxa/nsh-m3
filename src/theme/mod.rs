@@ -15,7 +15,10 @@ mod typography;
 
 pub use api::{M3, M3CssVars, M3Theme, ThemeOptions};
 pub use color_override::ColorOverride;
-pub use defaults::{ButtonDefaults, CardDefaults, ComponentDefaults, Design, design};
+pub use defaults::{
+    AppBarDefaults, ButtonDefaults, CardDefaults, ComponentDefaults, Design, DrawerDefaults,
+    SidebarDefaults, design,
+};
 pub use elevation::Elevation;
 pub use motion::MotionToken;
 pub use palette::{DEFAULT_SEED, SchemeVariant, Theme};
@@ -23,6 +26,6 @@ pub use provider::{
     ThemeProvider, ThemeProviderApi, ThemeProviderElement, ThemeProviderProps, theme,
     theme_provider,
 };
-pub use roles::{ColorOverrides, ColorScheme};
+pub use roles::{ColorOverrides, ColorRole, ColorScheme};
 pub use shape::{ShapeToken, Shapes};
 pub use typography::{TextStyle, Typography, TypographyToken};

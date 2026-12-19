@@ -182,8 +182,8 @@ on top of the generated colors. `scheme` and `contrast` tune generation.
 `render` receives the current appearance's 49 roles as camelCase fields.
 NSH renders that content before the regular children and can recreate it
 when colors change. Keep stateful controls in `children` or store their
-state outside the callback. Run `nsh run ThemeScopes.tsx` in
-`examples/gallery` to switch the outer seed and toggle a nested override.
+state outside the callback. Open **ThemeProvider** in the gallery
+to switch the outer seed and toggle a nested override.
 
 In Rust, read a role inside a reactive style to follow the nearest provider.
 
@@ -389,6 +389,41 @@ Custom Rust controls can read scoped defaults inside bindings with
 `design(|d| d.shapes.radius(ShapeToken::Medium, 40.0))` or
 `design(|d| d.typography.resolve(TypographyToken::LabelLarge)).style()`
 from `nsh_m3::theme`.
+
+## Navigation defaults
+
+`AppBar`, `Sidebar` and `Drawer` share the `surfaceContainerLow` background
+by default. Assign a `ColorRole` to follow seed, contrast, appearance and
+local palette changes. Use `colors` on the theme for exact role values.
+
+```tsx
+import { AppBar, M3, ThemeProvider } from "nsh-m3";
+
+const navigation = M3.theme({
+  components: {
+    appBar: { containerColor: "surfaceContainer", contentColor: "onSurface" },
+    sidebar: {
+      containerColor: "surfaceContainer",
+      activeIndicatorColor: "primaryContainer",
+      activeContentColor: "onPrimaryContainer",
+      expandedOpacity: 0.1,
+    },
+    drawer: { containerColor: "surfaceContainer", shape: "extraLarge" },
+  },
+});
+
+<ThemeProvider theme={navigation}>
+  <AppBar title="Library" />
+  <AppBar title="Preview" containerColor="tertiaryContainer" />
+</ThemeProvider>
+```
+
+To keep the application palette, pass `components` directly to the provider.
+Override `expandedOpacity` on `SidebarGroup` and `activeIndicatorColor` or
+`activeContentColor` on `SidebarItem`. A drawer accepts `radius` for an exact
+corner size. In Rust, use `AppBarDefaults`, `SidebarDefaults` and `DrawerDefaults`
+in `ComponentDefaults` or set the builder props directly, for example
+`app_bar().title("Preview").container_color(ColorRole::TertiaryContainer)`.
 
 ## AppBar and Drawer
 

@@ -7,7 +7,25 @@ use super::{ColorOverride, SchemeVariant, Theme};
 
 // Keep the public roles and the conversion from Material RGB in sync.
 macro_rules! color_roles {
-    ($($role:ident => $name:literal),+ $(,)?) => {
+    ($($variant:ident => $role:ident => $name:literal),+ $(,)?) => {
+        /// A semantic color reference resolved against the current component scope.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, PropEnum)]
+        pub enum ColorRole {
+            $(
+                #[doc = concat!("Material `", $name, "` role.")]
+                $variant,
+            )+
+        }
+
+        impl ColorRole {
+            /// Read this role from both appearances of the nearest theme.
+            pub fn resolve(self) -> AdaptiveColor {
+                super::theme().adaptive(|colors| match self {
+                    $(Self::$variant => colors.$role,)+
+                })
+            }
+        }
+
         /// Semantic colors for a single appearance, packed as NSH RGBA.
         #[derive(Debug, Clone, PartialEq, Eq, JsObject)]
         pub struct ColorScheme {
@@ -93,55 +111,55 @@ macro_rules! color_roles {
 }
 
 color_roles! {
-    primary => "m3-primary",
-    on_primary => "m3-on-primary",
-    primary_container => "m3-primary-container",
-    on_primary_container => "m3-on-primary-container",
-    inverse_primary => "m3-inverse-primary",
-    primary_fixed => "m3-primary-fixed",
-    primary_fixed_dim => "m3-primary-fixed-dim",
-    on_primary_fixed => "m3-on-primary-fixed",
-    on_primary_fixed_variant => "m3-on-primary-fixed-variant",
-    secondary => "m3-secondary",
-    on_secondary => "m3-on-secondary",
-    secondary_container => "m3-secondary-container",
-    on_secondary_container => "m3-on-secondary-container",
-    secondary_fixed => "m3-secondary-fixed",
-    secondary_fixed_dim => "m3-secondary-fixed-dim",
-    on_secondary_fixed => "m3-on-secondary-fixed",
-    on_secondary_fixed_variant => "m3-on-secondary-fixed-variant",
-    tertiary => "m3-tertiary",
-    on_tertiary => "m3-on-tertiary",
-    tertiary_container => "m3-tertiary-container",
-    on_tertiary_container => "m3-on-tertiary-container",
-    tertiary_fixed => "m3-tertiary-fixed",
-    tertiary_fixed_dim => "m3-tertiary-fixed-dim",
-    on_tertiary_fixed => "m3-on-tertiary-fixed",
-    on_tertiary_fixed_variant => "m3-on-tertiary-fixed-variant",
-    error => "m3-error",
-    on_error => "m3-on-error",
-    error_container => "m3-error-container",
-    on_error_container => "m3-on-error-container",
-    surface => "m3-surface",
-    surface_dim => "m3-surface-dim",
-    surface_bright => "m3-surface-bright",
-    surface_tint => "m3-surface-tint",
-    on_surface => "m3-on-surface",
-    on_surface_variant => "m3-on-surface-variant",
-    surface_container_lowest => "m3-surface-container-lowest",
-    surface_container_low => "m3-surface-container-low",
-    surface_container => "m3-surface-container",
-    surface_container_high => "m3-surface-container-high",
-    surface_container_highest => "m3-surface-container-highest",
-    surface_variant => "m3-surface-variant",
-    outline => "m3-outline",
-    outline_variant => "m3-outline-variant",
-    inverse_surface => "m3-inverse-surface",
-    inverse_on_surface => "m3-inverse-on-surface",
-    background => "m3-background",
-    on_background => "m3-on-background",
-    shadow => "m3-shadow",
-    scrim => "m3-scrim",
+    Primary => primary => "m3-primary",
+    OnPrimary => on_primary => "m3-on-primary",
+    PrimaryContainer => primary_container => "m3-primary-container",
+    OnPrimaryContainer => on_primary_container => "m3-on-primary-container",
+    InversePrimary => inverse_primary => "m3-inverse-primary",
+    PrimaryFixed => primary_fixed => "m3-primary-fixed",
+    PrimaryFixedDim => primary_fixed_dim => "m3-primary-fixed-dim",
+    OnPrimaryFixed => on_primary_fixed => "m3-on-primary-fixed",
+    OnPrimaryFixedVariant => on_primary_fixed_variant => "m3-on-primary-fixed-variant",
+    Secondary => secondary => "m3-secondary",
+    OnSecondary => on_secondary => "m3-on-secondary",
+    SecondaryContainer => secondary_container => "m3-secondary-container",
+    OnSecondaryContainer => on_secondary_container => "m3-on-secondary-container",
+    SecondaryFixed => secondary_fixed => "m3-secondary-fixed",
+    SecondaryFixedDim => secondary_fixed_dim => "m3-secondary-fixed-dim",
+    OnSecondaryFixed => on_secondary_fixed => "m3-on-secondary-fixed",
+    OnSecondaryFixedVariant => on_secondary_fixed_variant => "m3-on-secondary-fixed-variant",
+    Tertiary => tertiary => "m3-tertiary",
+    OnTertiary => on_tertiary => "m3-on-tertiary",
+    TertiaryContainer => tertiary_container => "m3-tertiary-container",
+    OnTertiaryContainer => on_tertiary_container => "m3-on-tertiary-container",
+    TertiaryFixed => tertiary_fixed => "m3-tertiary-fixed",
+    TertiaryFixedDim => tertiary_fixed_dim => "m3-tertiary-fixed-dim",
+    OnTertiaryFixed => on_tertiary_fixed => "m3-on-tertiary-fixed",
+    OnTertiaryFixedVariant => on_tertiary_fixed_variant => "m3-on-tertiary-fixed-variant",
+    Error => error => "m3-error",
+    OnError => on_error => "m3-on-error",
+    ErrorContainer => error_container => "m3-error-container",
+    OnErrorContainer => on_error_container => "m3-on-error-container",
+    Surface => surface => "m3-surface",
+    SurfaceDim => surface_dim => "m3-surface-dim",
+    SurfaceBright => surface_bright => "m3-surface-bright",
+    SurfaceTint => surface_tint => "m3-surface-tint",
+    OnSurface => on_surface => "m3-on-surface",
+    OnSurfaceVariant => on_surface_variant => "m3-on-surface-variant",
+    SurfaceContainerLowest => surface_container_lowest => "m3-surface-container-lowest",
+    SurfaceContainerLow => surface_container_low => "m3-surface-container-low",
+    SurfaceContainer => surface_container => "m3-surface-container",
+    SurfaceContainerHigh => surface_container_high => "m3-surface-container-high",
+    SurfaceContainerHighest => surface_container_highest => "m3-surface-container-highest",
+    SurfaceVariant => surface_variant => "m3-surface-variant",
+    Outline => outline => "m3-outline",
+    OutlineVariant => outline_variant => "m3-outline-variant",
+    InverseSurface => inverse_surface => "m3-inverse-surface",
+    InverseOnSurface => inverse_on_surface => "m3-inverse-on-surface",
+    Background => background => "m3-background",
+    OnBackground => on_background => "m3-on-background",
+    Shadow => shadow => "m3-shadow",
+    Scrim => scrim => "m3-scrim",
 }
 
 fn opaque(color: Rgb) -> Color {

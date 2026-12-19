@@ -12,6 +12,18 @@ test("a native button updates the TSX selection", async () => {
 test("themed controls follow seed, scheme, contrast and appearance", async () => {
   const app = await open("./App.tsx", { platform: "windows", width: 1120, height: 920 });
   await app.waitFor("Selected variant: filled");
+  function checkSurfaces() {
+    const bar = app.viewStyle("gallery-appbar");
+    const sidebar = app.viewStyle("gallery-sidebar");
+    const panel = app.viewStyle("gallery-panel");
+    if (!bar?.backgroundColor || bar.backgroundColor !== sidebar?.backgroundColor) {
+      throw new Error("The app bar and sidebar must share a background");
+    }
+    if (!panel?.cornerRadii?.every((radius) => radius > 0) || panel.backgroundColor === bar.backgroundColor) {
+      throw new Error("The content panel needs rounded corners and a distinct surface");
+    }
+  }
+  checkSurfaces();
   const label = app.layout("text:Colors");
   if (!label || label.hidden || label.clipped || label.width <= 0) {
     throw new Error("The sidebar destination label is not visible");
@@ -37,6 +49,7 @@ test("themed controls follow seed, scheme, contrast and appearance", async () =>
   const high = primary();
   if (!high || high === neutral) throw new Error("Contrast did not update");
   await app.press("role:button[Dark theme]");
+  checkSurfaces();
   if (primary() === high) throw new Error("Dark appearance did not update");
   await app.press("role:button[Light theme]");
   await app.press("role:button[Standard]");
@@ -50,8 +63,10 @@ test("themed controls follow seed, scheme, contrast and appearance", async () =>
   if (primary() !== initial) throw new Error("System palette was not restored");
 });
 
-test("provider-free buttons use the fallback and nested themes stay local", async () => {
-  const app = await open("./ThemeScopes.tsx", { platform: "windows" });
+test("gallery buttons inherit the system seed and nested themes stay local", async () => {
+  const app = await open("./App.tsx", { platform: "windows", width: 1120, height: 920 });
+  await app.waitFor("Selected variant: filled");
+  await app.press("role:button[ThemeProvider]");
   await app.waitFor("Automatic");
   const background = (label: string) => app.viewStyle(`role:button[${label}]`)?.backgroundColor;
   const automatic = background("Automatic");

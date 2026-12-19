@@ -1,20 +1,23 @@
-import { Text, View, type JSX } from "nsh";
+import { colorScheme, Text, type JSX } from "nsh";
 import { Card, M3 } from "nsh-m3";
 
 export const row = { flexDirection: "row", flexWrap: "wrap", gap: 12, alignItems: "center" } as const;
 
 export function Section(props: { title: string; children: JSX.Element }) {
   return (
-    <View style={{ gap: 12 }}>
-      <Text style={M3.typography("titleMedium")}>{props.title}</Text>
-      <Card variant="elevated" elevation={0} radius={20} style={{ padding: 20, gap: 16 }}>
-        {props.children}
-      </Card>
-    </View>
+    <Card variant={colorScheme() === "light" ? "outlined" : "elevated"} elevation={0} shape="extraLarge" style={{ padding: 20, gap: 16 }}>
+      <Text style={{ ...M3.typography("titleMedium"), fontWeight: 600 }}>{props.title}</Text>
+      {props.children}
+    </Card>
   );
 }
 
 const iconPaths = {
+  components: "M12 2l5 8H7Z M3 14h7v7H3Z M21 17.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0",
+  foundations: "M3 17l11-11 4 4L7 21H3Z M16 4l2-2 4 4-2 2 M13 20h8",
+  drawer: "M3 4h18v16H3Z M6 8h5 M6 12h4 M6 16h3",
+  appbar: "M3 4h18v16H3Z M3 10h18 M6 7h3 M18 7h.1",
+  collapse: "M3 6h14 M3 12h9 M3 18h14 M21 8l-4 4 4 4",
   menu: "M4 6h16 M4 12h16 M4 18h16",
   close: "M6 6l12 12 M18 6L6 18",
   sidebar: "M3 4h18v16H3Z M9 4v16",

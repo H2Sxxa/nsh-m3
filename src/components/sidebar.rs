@@ -1,13 +1,19 @@
-use std::f32::consts::FRAC_PI_4;
+use nsh_core::TransformKind;
 
 use crate::ButtonEvent;
 use crate::interaction::{Ripple, state_layer};
-use crate::theme::{MotionToken, TypographyToken, design, theme};
+use crate::theme::{ColorRole, MotionToken, SidebarDefaults, TypographyToken, design, theme};
 use nsh_core::prelude::*;
+
+fn defaults() -> SidebarDefaults {
+    design(|d| d.components.sidebar.unwrap_or_default())
+}
 
 /// Content of a navigation sidebar.
 #[derive(Clone, Copy, Debug, PartialEq, Props)]
 pub struct SidebarProps {
+    /// Background role, surfaceContainerLow by default.
+    pub container_color: Prop<Option<ColorRole>>,
     /// Fixed content above the scrollable destinations.
     pub header: Prop<Option<Slot>>,
     /// Groups and individual destinations.
@@ -21,9 +27,17 @@ pub fn Sidebar(props: SidebarProps) -> impl IntoElement {
         .flex_col()
         .w(px(256.0))
         .flex_shrink_0()
-        .p(px(12.0))
+        .px(px(10.0))
+        .py(px(8.0))
         .gap(px(12.0))
-        .bg(|| theme().adaptive(|c| c.surface_container_low))
+        .bg(move || {
+            props
+                .container_color
+                .get()
+                .or(defaults().container_color)
+                .unwrap_or(ColorRole::SurfaceContainerLow)
+                .resolve()
+        })
         .text_color(|| theme().adaptive(|c| c.on_surface))
         .child(props.header.place(|header| header))
         .child(
@@ -39,6 +53,10 @@ pub fn Sidebar(props: SidebarProps) -> impl IntoElement {
 pub struct SidebarGroupProps {
     /// Visible heading and accessible name.
     pub label: Prop<SharedString>,
+    /// Optional leading icon for the section.
+    pub icon: Prop<Option<Slot>>,
+    /// Opacity of the expanded heading's state layer, from zero to one.
+    pub expanded_opacity: Prop<Option<f32>>,
     /// Whether the destinations are visible on first mount.
     #[prop(default)]
     pub default_expanded: Prop<bool>,
@@ -51,33 +69,52 @@ pub struct SidebarGroupProps {
 pub fn SidebarGroup(props: SidebarGroupProps) -> impl IntoElement {
     let expanded = signal(untracked(|| props.default_expanded.get()));
     let ink = || theme().adaptive(|c| c.on_surface_variant);
-    let trigger = navigation_button(props.label, || AdaptiveColor::TRANSPARENT, ink)
+    let rotation = animated_value(if expanded.get_untracked() {
+        45.0
+    } else {
+        -45.0
+    });
+    effect(move || {
+        let angle = if expanded.get() { 45.0 } else { -45.0 };
+        if reduce_motion() {
+            rotation.set(angle);
+        } else {
+            rotation.spring(angle, MotionToken::FastSpatial.spring());
+        }
+    });
+    let container = move || {
+        if expanded.get() {
+            let opacity = props
+                .expanded_opacity
+                .get()
+                .or(defaults().expanded_opacity)
+                .unwrap_or(0.10);
+            ink().opacity(opacity.clamp(0.0, 1.0))
+        } else {
+            AdaptiveColor::TRANSPARENT
+        }
+    };
+    let trigger = navigation_button(props.label, None, ink, container)
         .expanded(move || Some(expanded.get()))
         .on_press(move || expanded.set(!expanded.get_untracked()))
-        .child(text(props.label).flex_1())
+        .child(navigation_label(props.label, props.icon))
         .child(
             view()
                 .size(px(8.0))
                 .border_r(px(2.0))
                 .border_b(px(2.0))
                 .border_color(ink)
-                .rotate(move || {
-                    radians(if expanded.get() {
-                        FRAC_PI_4
-                    } else {
-                        -FRAC_PI_4
-                    })
-                }),
+                .bind_rotate(&rotation),
         );
     nsh_base::collapsible()
         .open(expanded)
         .reveal(true)
-        .reveal_spring(MotionToken::DefaultEffects.spring())
+        .reveal_spring(MotionToken::DefaultSpatial.spring())
         .child(trigger)
         .content(
             view()
                 .flex_col()
-                .pl(px(12.0))
+                .pl(px(18.0))
                 .gap(px(4.0))
                 .child(props.children),
         )
@@ -90,6 +127,10 @@ pub struct SidebarItemProps {
     pub label: Prop<SharedString>,
     /// Optional leading icon.
     pub icon: Prop<Option<Slot>>,
+    /// Selected destination background role.
+    pub active_indicator_color: Prop<Option<ColorRole>>,
+    /// Selected destination icon and label role.
+    pub active_content_color: Prop<Option<ColorRole>>,
     /// Whether this destination is current.
     #[prop(default)]
     pub selected: Prop<bool>,
@@ -101,53 +142,105 @@ pub struct SidebarItemProps {
 /// A destination whose selection and routing belong to the application.
 #[component]
 pub fn SidebarItem(props: SidebarItemProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
-    let container = move || {
-        if props.selected.get() {
-            theme().adaptive(|c| c.secondary_container)
+    let selected = props.selected.get_untracked();
+    let stretch = animated_value(if selected { 1.0 } else { 0.48 });
+    let opacity = animated_value(if selected { 1.0 } else { 0.0 });
+    effect(move || {
+        let selected = props.selected.get();
+        let width = if selected { 1.0 } else { 0.48 };
+        let alpha = if selected { 1.0 } else { 0.0 };
+        if reduce_motion() {
+            stretch.set(width);
+            opacity.set(alpha);
         } else {
-            AdaptiveColor::TRANSPARENT
+            stretch.spring(width, MotionToken::FastSpatial.spring());
+            opacity.spring(alpha, MotionToken::FastEffects.spring());
         }
+    });
+    // Animate only the pill. The text, icon and hit target keep their size.
+    let fill = move || {
+        props
+            .active_indicator_color
+            .get()
+            .or(defaults().active_indicator_color)
+            .unwrap_or(ColorRole::SecondaryContainer)
+            .resolve()
     };
+    let selected_ink = move || {
+        props
+            .active_content_color
+            .get()
+            .or(defaults().active_content_color)
+            .unwrap_or(ColorRole::OnSecondaryContainer)
+            .resolve()
+    };
+    let indicator = view()
+        .absolute()
+        .inset_0()
+        .rounded_full()
+        .pointer_events(PointerEvents::None)
+        .accessibility_elements_hidden(true)
+        .bg(fill)
+        .group_hover(|s| s.bg(move || state_layer(fill(), selected_ink(), 0.08)))
+        .group_focus_visible(|s| s.bg(move || state_layer(fill(), selected_ink(), 0.10)))
+        .group_active(|s| {
+            s.bg(move || {
+                if reduce_motion() {
+                    state_layer(fill(), selected_ink(), 0.10)
+                } else {
+                    fill()
+                }
+            })
+        })
+        .bind_transform(TransformKind::ScaleX, &stretch)
+        .bind_opacity(&opacity);
     let ink = move || {
         if props.selected.get() {
-            theme().adaptive(|c| c.on_secondary_container)
+            selected_ink()
         } else {
             theme().adaptive(|c| c.on_surface_variant)
         }
     };
+    navigation_button(props.label, Some(indicator.into_element()), ink, || {
+        AdaptiveColor::TRANSPARENT
+    })
+    .selected(props.selected)
+    .disabled(props.disabled)
+    .on_press(move || cx.emit(ButtonEvent::Press))
+    .child(navigation_label(props.label, props.icon))
+}
+
+fn navigation_label(label: Prop<SharedString>, icon: Prop<Option<Slot>>) -> impl IntoElement {
     // Keep the slot on a plain view so NSH does not forward it to the base button.
-    let content = view()
+    view()
         .flex_1()
         .flex_row()
         .items_center()
         .gap(px(12.0))
-        .child(props.icon.place(|slot| {
-            slot.size(px(20.0))
+        .child(icon.place(|slot| {
+            slot.size(px(22.0))
                 .flex_shrink_0()
                 .items_center()
                 .justify_center()
         }))
-        .child(text(props.label).flex_1());
-    navigation_button(props.label, container, ink)
-        .selected(props.selected)
-        .disabled(props.disabled)
-        .on_press(move || cx.emit(ButtonEvent::Press))
-        .child(content)
+        .child(text(label).flex_1())
 }
 
 fn navigation_button(
     label: Prop<SharedString>,
-    container: impl Fn() -> AdaptiveColor + Copy + 'static,
+    indicator: Option<AnyElement>,
     ink: impl Fn() -> AdaptiveColor + Copy + 'static,
+    container: impl Fn() -> AdaptiveColor + Copy + 'static,
 ) -> nsh_base::ButtonElement {
     let ripple = Ripple::new(|| true);
     let button = nsh_base::button()
+        .group()
         .accessibility_label(move || label.get())
         .flex_row()
         .items_center()
         .gap(px(12.0))
         .px(px(16.0))
-        .min_h(px(44.0))
+        .min_h(px(52.0))
         .rounded_full()
         .bg(container)
         .text_color(ink)
@@ -169,6 +262,7 @@ fn navigation_button(
             })
         })
         .disabled_style(|s| s.bg(container))
+        .child(indicator)
         .child(ripple.layer(ink));
     ripple.attach(button)
 }

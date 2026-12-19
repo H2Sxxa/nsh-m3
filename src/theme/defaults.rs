@@ -1,6 +1,6 @@
 use nsh_core::prelude::*;
 
-use super::{Elevation, ShapeToken, Shapes, Typography};
+use super::{ColorRole, Elevation, ShapeToken, Shapes, Typography};
 use crate::{ButtonShape, ButtonSize, ButtonVariant, CardVariant};
 
 /// Defaults shared by text and icon buttons, configured separately.
@@ -60,10 +60,62 @@ impl CardDefaults {
     }
 }
 
+/// Color roles for the top app bar.
+#[derive(Debug, Clone, Copy, Default, PartialEq, JsObject)]
+#[prop(exact)]
+pub struct AppBarDefaults {
+    /// Background role.
+    pub container_color: Option<ColorRole>,
+    /// Title and inherited foreground role.
+    pub content_color: Option<ColorRole>,
+}
+
+/// Color roles and state layers shared by sidebar components.
+#[derive(Debug, Clone, Copy, Default, PartialEq, JsObject)]
+#[prop(exact)]
+pub struct SidebarDefaults {
+    /// Background role.
+    pub container_color: Option<ColorRole>,
+    /// Selected destination background.
+    pub active_indicator_color: Option<ColorRole>,
+    /// Selected destination icon and label.
+    pub active_content_color: Option<ColorRole>,
+    /// Opacity of the expanded group heading's state layer, from zero to one.
+    pub expanded_opacity: Option<f32>,
+}
+
+/// Background and outer corners of a modal drawer.
+#[derive(Debug, Clone, Copy, Default, PartialEq, JsObject)]
+#[prop(exact)]
+pub struct DrawerDefaults {
+    /// Background role.
+    pub container_color: Option<ColorRole>,
+    /// Corner role for the exposed edge.
+    pub shape: Option<ShapeToken>,
+    /// Exact corner radius in logical pixels.
+    pub radius: Option<f32>,
+}
+
+impl DrawerDefaults {
+    pub(crate) fn merge(&mut self, patch: Self) {
+        self.container_color = patch.container_color.or(self.container_color);
+        if patch.shape.is_some() || patch.radius.is_some() {
+            self.radius = patch.radius;
+        }
+        self.shape = patch.shape.or(self.shape);
+    }
+}
+
 /// Per-component defaults in the nearest provider.
 #[derive(Debug, Clone, Copy, Default, PartialEq, JsObject)]
 #[prop(exact)]
 pub struct ComponentDefaults {
+    /// Top app bars.
+    pub app_bar: Option<AppBarDefaults>,
+    /// Sidebars, groups and destinations.
+    pub sidebar: Option<SidebarDefaults>,
+    /// Modal drawers.
+    pub drawer: Option<DrawerDefaults>,
     /// Labeled and custom content buttons.
     pub button: Option<ButtonDefaults>,
     /// Icon-only buttons.
@@ -74,6 +126,25 @@ pub struct ComponentDefaults {
 
 impl ComponentDefaults {
     pub(super) fn merge(&mut self, patch: Self) {
+        if let Some(bar) = patch.app_bar {
+            let current = self.app_bar.get_or_insert_default();
+            current.container_color = bar.container_color.or(current.container_color);
+            current.content_color = bar.content_color.or(current.content_color);
+        }
+        if let Some(sidebar) = patch.sidebar {
+            let current = self.sidebar.get_or_insert_default();
+            current.container_color = sidebar.container_color.or(current.container_color);
+            current.active_indicator_color = sidebar
+                .active_indicator_color
+                .or(current.active_indicator_color);
+            current.active_content_color = sidebar
+                .active_content_color
+                .or(current.active_content_color);
+            current.expanded_opacity = sidebar.expanded_opacity.or(current.expanded_opacity);
+        }
+        if let Some(drawer) = patch.drawer {
+            self.drawer.get_or_insert_default().merge(drawer);
+        }
         if let Some(button) = patch.button {
             self.button.get_or_insert_default().merge(button);
         }
@@ -86,7 +157,7 @@ impl ComponentDefaults {
     }
 }
 
-/// Resolved non-color settings shared by a component subtree.
+/// Resolved design settings shared by a component subtree.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Design {
     /// Material corner scale.
