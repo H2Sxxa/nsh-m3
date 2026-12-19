@@ -1,11 +1,11 @@
 import {
-  colorScheme, computed, Image, mount, reduceMotion, Scroll, setColorScheme, signal, Text, token,
-  View, windowSize, type JSX, type ViewRef,
+  colorScheme, computed, Image, mount, reduceMotion, Scroll, signal, Text, token, View,
+  windowSize, type JSX, type ViewRef,
 } from "nsh";
 import { Window } from "nsh/desktop";
 import {
   AppBar, Card, Drawer, IconButton, M3, Sidebar, SidebarGroup, SidebarItem, ThemeProvider,
-  type ColorRole, type ComponentDefaults,
+  ThemeReveal, ThemeToggleButton, type ColorRole, type ComponentDefaults,
 } from "nsh-m3";
 import { AppBarPage } from "./pages/AppBar";
 import { DrawerPage } from "./pages/Drawer";
@@ -87,7 +87,6 @@ function Gallery() {
     current.set(page);
     menu.set(false);
   }
-
   function Navigation() {
     return (
       <Sidebar
@@ -116,74 +115,71 @@ function Gallery() {
   }
 
   return (
-    <ThemeProvider
-      components={navigationTheme()}
-      class="flex-1 flex-col text-m3-on-surface"
-      style={{ backgroundColor: token(dark() ? "m3-surface-container-low" : "m3-surface-container") }}
-    >
-      <AppBar
-        testID="gallery-appbar"
-        title="NSH M3"
-        navigation={
-          <IconButton
-            accessibilityLabel={navigationVisible() ? "Hide navigation" : "Open navigation"}
-            onPress={toggleNavigation}
-          >
-            <Image {...icon(navigationVisible() ? "collapse" : "menu")} />
-          </IconButton>
-        }
+    <ThemeReveal>
+      <ThemeProvider
+        components={navigationTheme()}
+        class="flex-1 flex-col text-m3-on-surface"
+        style={{ backgroundColor: token(dark() ? "m3-surface-container-low" : "m3-surface-container") }}
       >
-        <IconButton
-          accessibilityLabel={dark() ? "Light theme" : "Dark theme"}
-          onPress={() => setColorScheme(dark() ? "light" : "dark")}
+        <AppBar
+          testID="gallery-appbar"
+          title="NSH M3"
+          navigation={
+            <IconButton
+              accessibilityLabel={navigationVisible() ? "Hide navigation" : "Open navigation"}
+              onPress={toggleNavigation}
+            >
+              <Image {...icon(navigationVisible() ? "collapse" : "menu")} />
+            </IconButton>
+          }
         >
-          <Image {...icon(dark() ? "sun" : "moon")} />
-        </IconButton>
-      </AppBar>
-      <View ref={body} class="flex-1 flex-row" style={{ minHeight: 0, overflow: "hidden" }}>
-        <If when={!compact()}>
-          <View
-            style={{ marginLeft: pinned() ? 0 : -sidebarWidth(), pointerEvents: pinned() ? "auto" : "none" }}
-            accessibilityElementsHidden={!pinned()}
+          <ThemeToggleButton />
+        </AppBar>
+        <View ref={body} class="flex-1 flex-row" style={{ minHeight: 0, overflow: "hidden" }}>
+          <If when={!compact()}>
+            <View
+              style={{ marginLeft: pinned() ? 0 : -sidebarWidth(), pointerEvents: pinned() ? "auto" : "none" }}
+              accessibilityElementsHidden={!pinned()}
+            >
+              <Navigation />
+            </View>
+          </If>
+          <Card
+            testID="gallery-panel"
+            shape={compact() ? "extraLarge" : "extraLargeIncreased"}
+            elevation={0}
+            style={{
+              flex: 1, minWidth: 0, overflow: "hidden",
+              marginLeft: compact() || !pinned() ? inset() : 0,
+              marginRight: inset(), marginBottom: inset(),
+              backgroundColor: token("m3-surface-container-lowest"),
+            }}
           >
+            {(() => {
+              const Screen = current().screen;
+              return (
+                <Scroll
+                  style={{ flex: 1 }}
+                  contentStyle={{ alignItems: "center", padding: compact() ? 16 : wide() ? 40 : 24 }}
+                >
+                  <View style={{ width: "100%", maxWidth: 1000, gap: wide() ? 24 : 16 }}>
+                    <Text style={{ ...M3.typography(wide() ? "displayMedium" : "headlineMedium"), fontWeight: 600 }}>
+                      {current().title}
+                    </Text>
+                    <Screen />
+                  </View>
+                </Scroll>
+              );
+            })()}
+          </Card>
+        </View>
+        <If when={compact()}>
+          <Drawer open={menu()} accessibilityLabel="Navigation" onDismiss={() => menu.set(false)}>
             <Navigation />
-          </View>
+          </Drawer>
         </If>
-        <Card
-          testID="gallery-panel"
-          shape={compact() ? "extraLarge" : "extraLargeIncreased"}
-          elevation={0}
-          style={{
-            flex: 1, minWidth: 0, overflow: "hidden",
-            marginLeft: compact() || !pinned() ? inset() : 0,
-            marginRight: inset(), marginBottom: inset(),
-            backgroundColor: token("m3-surface-container-lowest"),
-          }}
-        >
-          {(() => {
-            const Screen = current().screen;
-            return (
-              <Scroll
-                style={{ flex: 1 }}
-                contentStyle={{ alignItems: "center", padding: compact() ? 16 : wide() ? 40 : 24 }}
-              >
-                <View style={{ width: "100%", maxWidth: 1000, gap: wide() ? 24 : 16 }}>
-                  <Text style={{ ...M3.typography(wide() ? "displayMedium" : "headlineMedium"), fontWeight: 600 }}>
-                    {current().title}
-                  </Text>
-                  <Screen />
-                </View>
-              </Scroll>
-            );
-          })()}
-        </Card>
-      </View>
-      <If when={compact()}>
-        <Drawer open={menu()} accessibilityLabel="Navigation" onDismiss={() => menu.set(false)}>
-          <Navigation />
-        </Drawer>
-      </If>
-    </ThemeProvider>
+      </ThemeProvider>
+    </ThemeReveal>
   );
 }
 

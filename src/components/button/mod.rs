@@ -87,6 +87,9 @@ pub struct IconButtonProps {
 pub enum ButtonEvent {
     /// The user activated the button.
     Press,
+    /// A pointer press started, at its position in the root view.
+    #[args(event)]
+    PressDown(Point<Points>),
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -213,7 +216,16 @@ fn surface(
                     .style_when(|| !reduce_motion(), |s| s.animate_spin())
             })
         }));
-    ripple.attach(button)
+    let press_down = move |payload: &EventPayload| {
+        if let EventPayload::Press(event) = payload
+            && event.clicks > 0
+        {
+            cx.emit(ButtonEvent::PressDown(event.page_position));
+        }
+    };
+    ripple
+        .attach(button)
+        .__listen(EventKind::PressDown, press_down.into_listener())
 }
 
 // Keep icon glyphs independent of the label's line height, weight and tracking.

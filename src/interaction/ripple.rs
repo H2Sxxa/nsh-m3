@@ -57,7 +57,7 @@ impl Ripple {
     }
 
     pub fn attach(self, button: nsh_base::ButtonElement) -> nsh_base::ButtonElement {
-        // NSH 0.10's ButtonEvent::PressDown omits coordinates. Listen on
+        // nsh_base's button event omits coordinates. Listen on
         // the same root so the base button still owns activation and cancellation.
         let down = move |payload: &EventPayload| {
             let origin = match payload {

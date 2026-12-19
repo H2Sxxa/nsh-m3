@@ -16,6 +16,10 @@ pub use components::sidebar::{
     Sidebar, SidebarGroup, SidebarGroupProps, SidebarItem, SidebarItemProps, SidebarProps, sidebar,
     sidebar_group, sidebar_item,
 };
+pub use components::theme_reveal::{
+    ThemeReveal, ThemeRevealProps, ThemeToggleButton, ThemeToggleButtonProps, theme_reveal,
+    theme_toggle_button,
+};
 use nsh_core::prelude::{Registry, native_module};
 
 /// Components exported to TSX as `nsh-m3`.
@@ -30,6 +34,8 @@ fn native(registry: &mut Registry) {
         .register::<Sidebar>()
         .register::<SidebarGroup>()
         .register::<SidebarItem>()
+        .register::<ThemeReveal>()
+        .register::<ThemeToggleButton>()
         .register::<theme::ThemeProvider>()
         .module::<theme::M3>();
 }
