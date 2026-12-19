@@ -1,10 +1,10 @@
 import {
-  colorScheme, computed, Image, mount, reduceMotion, Scroll, signal, Text, token, View,
+  colorScheme, computed, mount, reduceMotion, Scroll, signal, Text, token, View,
   windowSize, type JSX, type ViewRef,
 } from "nsh";
 import { Window } from "nsh/desktop";
 import {
-  AppBar, Card, Drawer, IconButton, M3, Sidebar, SidebarGroup, SidebarItem, ThemeProvider,
+  MaterialIcon, type MaterialIconName, AppBar, Card, Drawer, IconButton, M3, Sidebar, SidebarGroup, SidebarItem, ThemeProvider,
   ThemeReveal, ThemeToggleButton, type ColorRole, type ComponentDefaults,
 } from "nsh-m3";
 import { AppBarPage } from "./pages/AppBar";
@@ -14,19 +14,19 @@ import { CardPage } from "./pages/Card";
 import { ColorsPage, galleryTheme } from "./pages/Colors";
 import { MotionPage, ShapesPage, TypographyPage } from "./pages/Foundations";
 import { IconButtonPage } from "./pages/IconButton";
+import { LoadingIndicatorPage } from "./pages/LoadingIndicator";
 import { SidebarPage } from "./pages/Sidebar";
 import { ThemeProviderPage } from "./pages/ThemeProvider";
-import { icon, type IconName } from "./shared";
 
 interface Page {
   title: string;
-  icon: IconName;
+  icon: MaterialIconName;
   screen: () => JSX.Element;
 }
 
 interface Group {
   title: string;
-  icon: IconName;
+  icon: MaterialIconName;
   pages: Page[];
 }
 
@@ -39,25 +39,26 @@ function Gallery() {
   const groups: Group[] = [
     {
       title: "Components",
-      icon: "components",
+      icon: "category",
       pages: [
-        { title: "Button", icon: "button", screen: ButtonPage },
-        { title: "IconButton", icon: "icon", screen: IconButtonPage },
-        { title: "Card", icon: "card", screen: CardPage },
-        { title: "AppBar", icon: "appbar", screen: AppBarPage },
-        { title: "Drawer", icon: "drawer", screen: DrawerPage },
-        { title: "Sidebar", icon: "sidebar", screen: SidebarPage },
+        { title: "Button", icon: "smartButton", screen: ButtonPage },
+        { title: "IconButton", icon: "star", screen: IconButtonPage },
+        { title: "Card", icon: "creditCard", screen: CardPage },
+        { title: "AppBar", icon: "webAsset", screen: AppBarPage },
+        { title: "Drawer", icon: "sideNavigation", screen: DrawerPage },
+        { title: "Sidebar", icon: "viewSidebar", screen: SidebarPage },
+        { title: "Loading indicator", icon: "animation", screen: LoadingIndicatorPage },
         { title: "ThemeProvider", icon: "layers", screen: ThemeProviderPage },
       ],
     },
     {
       title: "Foundations",
-      icon: "foundations",
+      icon: "designServices",
       pages: [
         { title: "Colors", icon: "palette", screen: () => <ColorsPage theme={theme} /> },
-        { title: "Typography", icon: "type", screen: TypographyPage },
-        { title: "Shapes", icon: "shape", screen: ShapesPage },
-        { title: "Motion", icon: "motion", screen: MotionPage },
+        { title: "Typography", icon: "title", screen: TypographyPage },
+        { title: "Shapes", icon: "roundedCorner", screen: ShapesPage },
+        { title: "Motion", icon: "animation", screen: MotionPage },
       ],
     },
   ];
@@ -94,16 +95,16 @@ function Gallery() {
         style={{ width: compact() ? "100%" : sidebarWidth(), height: "100%" }}
         header={compact() ? (
           <IconButton accessibilityLabel="Close navigation" onPress={() => menu.set(false)}>
-            <Image {...icon("close")} />
+            <MaterialIcon name="close" />
           </IconButton>
         ) : null}
       >
         {groups.map((group) => (
-          <SidebarGroup label={group.title} icon={<Image {...icon(group.icon)} />} defaultExpanded>
+          <SidebarGroup label={group.title} icon={<MaterialIcon name={group.icon} />} defaultExpanded>
             {group.pages.map((page) => (
               <SidebarItem
                 label={page.title}
-                icon={<Image {...icon(page.icon)} />}
+                icon={<MaterialIcon name={page.icon} />}
                 selected={current() === page}
                 onPress={() => select(page)}
               />
@@ -129,7 +130,7 @@ function Gallery() {
               accessibilityLabel={navigationVisible() ? "Hide navigation" : "Open navigation"}
               onPress={toggleNavigation}
             >
-              <Image {...icon(navigationVisible() ? "collapse" : "menu")} />
+              <MaterialIcon name={navigationVisible() ? "leftPanelClose" : "menu"} />
             </IconButton>
           }
         >

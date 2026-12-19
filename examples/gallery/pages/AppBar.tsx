@@ -1,6 +1,6 @@
-import { Image, signal, View } from "nsh";
-import { AppBar, Button, IconButton, ThemeProvider, type ThemeProviderRef } from "nsh-m3";
-import { icon, row, Section } from "../shared";
+import { signal, View } from "nsh";
+import { MaterialIcon, AppBar, Button, IconButton, ThemeProvider, type ThemeProviderRef } from "nsh-m3";
+import { row, Section } from "../shared";
 
 export function AppBarPage() {
   let scope!: ThemeProviderRef;
@@ -14,7 +14,7 @@ export function AppBarPage() {
             variant={starred() ? "tonal" : "text"}
             onPress={() => starred.set(!starred())}
           >
-            <Image {...icon("icon")} />
+            <MaterialIcon name="star" />
           </IconButton>
         </AppBar>
       </Section>

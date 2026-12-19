@@ -1,6 +1,6 @@
-import { Image, signal, Text, View } from "nsh";
-import { Button, Card, M3 } from "nsh-m3";
-import { icon, row, Section } from "../shared";
+import { signal, Text, View } from "nsh";
+import { MaterialIcon, Button, Card, M3 } from "nsh-m3";
+import { row, Section } from "../shared";
 
 export function CardPage() {
   const radius = signal(16);
@@ -11,7 +11,7 @@ export function CardPage() {
         <View style={row}>
           {(["filled", "elevated", "outlined"] as const).map((variant) => (
             <Card variant={variant} style={{ flexGrow: 1, flexBasis: 168, gap: 24, padding: 20 }}>
-              <Image {...icon("card", 28)} />
+              <MaterialIcon name="creditCard" size={28} />
               <Text style={M3.typography("titleMedium")}>{variant[0].toUpperCase() + variant.slice(1)}</Text>
             </Card>
           ))}

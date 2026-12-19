@@ -1,7 +1,9 @@
 //! Material 3 inspired components for Native Shell.
+mod components;
 #[forbid(missing_docs)]
 #[forbid(unsafe_code)]
-mod components;
+/// Material Symbols and themed icon components.
+pub mod icon;
 mod interaction;
 pub mod theme;
 
@@ -12,6 +14,10 @@ pub use components::button::{
 };
 pub use components::card::{Card, CardProps, CardVariant, card};
 pub use components::drawer::{Drawer, DrawerEvent, DrawerProps, drawer};
+pub use components::loading_indicator::{
+    ContainedLoadingIndicator, LoadingIndicator, LoadingIndicatorProps, SpinnerShape,
+    contained_loading_indicator, loading_indicator,
+};
 pub use components::sidebar::{
     Sidebar, SidebarGroup, SidebarGroupProps, SidebarItem, SidebarItemProps, SidebarProps, sidebar,
     sidebar_group, sidebar_item,
@@ -20,6 +26,7 @@ pub use components::theme_reveal::{
     ThemeReveal, ThemeRevealProps, ThemeToggleButton, ThemeToggleButtonProps, theme_reveal,
     theme_toggle_button,
 };
+pub use icon::{Icon, IconProps, MaterialSymbol, draw};
 use nsh_core::prelude::{Registry, native_module};
 
 /// Components exported to TSX as `nsh-m3`.
@@ -28,6 +35,9 @@ fn native(registry: &mut Registry) {
     registry
         .register::<AppBar>()
         .register::<Drawer>()
+        .register::<Icon>()
+        .register::<LoadingIndicator>()
+        .register::<ContainedLoadingIndicator>()
         .register::<Button>()
         .register::<IconButton>()
         .register::<Card>()
@@ -39,3 +49,6 @@ fn native(registry: &mut Registry) {
         .register::<theme::ThemeProvider>()
         .module::<theme::M3>();
 }
+
+/// Access to the complete Material Symbols SVG catalog.
+pub use md_icons as material_symbols;

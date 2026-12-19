@@ -1,57 +1,45 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use nsh_core::TransitionFallback;
-use nsh_core::element::ImageSrc;
 use nsh_core::prelude::*;
 use nsh_core::shader::{Shader, TransitionKey};
 
 use crate::components::button::{ButtonShape, ButtonSize, ButtonVariant, icon_button};
+use crate::icon::{draw, outlined};
 
 const THEME_REVEAL_DURATION_MS: u64 = 700;
+const PENDING_PRESS_TTL: Duration = Duration::from_secs(2);
 
-const THEME_REVEAL_SHADER: &str = r#"
-struct Uniforms {
-  origin: vec2f,
-}
-
-fn shade(uv: vec2f) -> vec4f {
-  let size = max(nsh.size, vec2f(1.0));
-  let origin = clamp(uniforms.origin, vec2f(0.0), size);
-  let corner = vec2f(
-    max(origin.x, size.x - origin.x),
-    max(origin.y, size.y - origin.y),
-  );
-  let feather = 2.0;
-  let eased = 1.0 - pow(1.0 - smoothstep(0.0, 1.0, nsh.progress), 3.0);
-  let radius = (length(corner) + feather) * eased;
-  let distance = length(uv * size - origin);
-  let reveal = 1.0 - smoothstep(max(radius - feather, 0.0), radius + feather, distance);
-  return mix(sample_from(uv), sample_to(uv), reveal);
-}
-"#;
-
-const MOON_ICON: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>"#;
-
-const SUN_ICON: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0 M12 1v2 M12 21v2 M1 12h2 M21 12h2 M4 4l1.5 1.5 M18.5 18.5L20 20 M4 20l1.5-1.5 M18.5 5.5L20 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>"#;
+const THEME_REVEAL_SHADER: &str = include_str!("theme_reveal.wgsl");
 
 #[derive(Clone)]
 struct ThemeRevealState {
     origin: Signal<[f32; 2]>,
     phase: Signal<bool>,
-    pending: Signal<Option<[f32; 2]>>,
+    pending: Signal<Option<([f32; 2], Instant)>>,
 }
 
 impl ThemeRevealState {
     fn remember_press(&self, position: &Point<Points>) {
-        self.pending.set(Some([position.x.0, position.y.0]));
+        let size = window();
+        let width = size.width.0.max(1.0);
+        let height = size.height.0.max(1.0);
+        let uv = [
+            (position.x.0 / width).clamp(0.0, 1.0),
+            (position.y.0 / height).clamp(0.0, 1.0),
+        ];
+        self.pending.set(Some((uv, Instant::now())));
     }
 
     fn toggle(&self) {
-        let origin = self.pending.get().unwrap_or_else(|| {
-            let size = window();
-            [size.width.0 * 0.5, size.height.0 * 0.5]
-        });
+        let origin = self
+            .pending
+            .get()
+            .filter(|(_, pressed_at)| pressed_at.elapsed() <= PENDING_PRESS_TTL)
+            .map(|(uv, _)| uv)
+            .unwrap_or([0.5, 0.5]);
         self.pending.set(None);
+
         if !reduce_motion() {
             self.origin.set(origin);
             self.phase.update(|phase| *phase = !*phase);
@@ -80,9 +68,9 @@ pub struct ThemeRevealProps {
 /// Wrap the app content with this component and use [`ThemeToggleButton`] inside it.
 #[component]
 pub fn ThemeReveal(props: ThemeRevealProps) -> impl IntoElement {
-    let origin = signal([0.0_f32, 0.0_f32]);
+    let origin = signal([0.5_f32, 0.5_f32]);
     let phase = signal(false);
-    let pending = signal(None::<[f32; 2]>);
+    let pending = signal(None::<([f32; 2], Instant)>);
     provide_context(ThemeRevealState {
         origin,
         phase,
@@ -153,14 +141,19 @@ pub fn ThemeToggleButton(props: ThemeToggleButtonProps) -> impl IntoElement {
         })
         .child(dynamic(move || {
             props.children.get().is_empty().then(|| {
-                svg(move || ImageSrc::svg_markup(if dark() { SUN_ICON } else { MOON_ICON }))
-                    .size_full()
+                draw(if dark() {
+                    outlined::LIGHT_MODE
+                } else {
+                    outlined::DARK_MODE
+                })
             })
         }))
         .child(props.children);
     if let Some(reveal) = reveal_for_press {
         button = button.on_press_down(move |position: &Point<Points>| {
-            reveal.remember_press(position);
+            if !props.disabled.get() {
+                reveal.remember_press(position);
+            }
         });
     }
     button

@@ -1,6 +1,6 @@
-import { Image, signal, Text, View } from "nsh";
-import { Button, M3 } from "nsh-m3";
-import { icon, row, Section } from "../shared";
+import { signal, Text, View } from "nsh";
+import { MaterialIcon, Button, M3 } from "nsh-m3";
+import { row, Section } from "../shared";
 
 export function Variants() {
   const selected = signal("filled");
@@ -38,8 +38,8 @@ export function ButtonPage() {
       <Variants />
       <Section title="Icons and states">
         <View style={row}>
-          <Button label={additions() ? "Added " + additions() : "Add"} leadingIcon={<Image {...icon("add")} />} onPress={() => additions.update((n) => n + 1)} />
-          <Button label="Reset" variant="tonal" trailingIcon={<Image {...icon("reset")} />} onPress={() => additions.set(0)} />
+          <Button label={additions() ? "Added " + additions() : "Add"} leadingIcon={<MaterialIcon name="add" />} onPress={() => additions.update((n) => n + 1)} />
+          <Button label="Reset" variant="tonal" trailingIcon={<MaterialIcon name="refresh" />} onPress={() => additions.set(0)} />
           <Button label="Disabled" disabled />
           <Button label="Saving" loading />
         </View>
