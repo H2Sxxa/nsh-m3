@@ -1,0 +1,174 @@
+use std::rc::Rc;
+
+use nsh_core::{Color, prelude::*};
+
+use super::{
+    ColorOverrides, ColorScheme, ComponentDefaults, Design, M3Theme, SchemeVariant, Shapes, Theme,
+    ThemeOptions, Typography,
+};
+
+// Share the app palette across controls outside a local provider.
+struct AppTheme(Memo<Rc<Theme>>);
+
+impl Default for AppTheme {
+    fn default() -> Self {
+        Self(computed(|| Rc::new(Theme::from_app(&tokens()))))
+    }
+}
+
+fn app_theme() -> Memo<Rc<Theme>> {
+    global::<AppTheme>().with(|app| app.0)
+}
+
+/// Read the nearest provider or the app theme in a reactive style.
+pub fn theme() -> Rc<Theme> {
+    use_context::<Memo<Rc<Theme>>>()
+        .unwrap_or_else(app_theme)
+        .get()
+}
+
+/// Options for a scoped theme.
+#[derive(Debug, Clone, PartialEq, Props)]
+pub struct ThemeProviderProps {
+    /// Generate a new palette before applying any local theme colors.
+    #[prop(default)]
+    pub seed: Prop<Option<Color>>,
+    /// Palette style, defaulting to tonal spot.
+    #[prop(default)]
+    pub scheme: Prop<SchemeVariant>,
+    /// Contrast between -1 and 1. Defaults to 0.
+    #[prop(default)]
+    pub contrast: Prop<f64>,
+    /// Local `m3-*` colors. Without a seed, unspecified roles inherit from the enclosing theme.
+    pub theme: Prop<Option<M3Theme>>,
+    /// Custom corner scale.
+    pub shapes: Prop<Option<Shapes>>,
+    /// Replacements for Material type roles.
+    pub typography: Prop<Option<Typography>>,
+    /// Defaults for controls inside this scope.
+    pub components: Prop<Option<ComponentDefaults>>,
+    /// Draw custom content with the scoped colors for the current appearance, before children.
+    pub render: Prop<Option<Renderer<ColorScheme>>>,
+    /// Controls that share this theme.
+    pub children: Prop<Children>,
+}
+
+#[derive(Clone, Default, PartialEq)]
+struct LocalOverrides {
+    palette: Option<Rc<Theme>>,
+    colors: Option<ColorOverrides>,
+    design: Design,
+}
+
+/// Methods on an individual theme provider.
+pub struct ThemeProviderApi {
+    overrides: Signal<LocalOverrides>,
+}
+
+#[methods]
+impl ThemeProviderApi {
+    /// Patch colors and design defaults, generate a palette, or pass `null` to resume the provider props.
+    pub fn set_theme(&self, options: Option<ThemeOptions>) {
+        let Some(options) = options else {
+            self.overrides.set(LocalOverrides::default());
+            return;
+        };
+        let generate = options.seed.is_some()
+            || options.scheme.is_some()
+            || options.contrast.is_some()
+            || (options.colors.is_none()
+                && options.shapes.is_none()
+                && options.typography.is_none()
+                && options.components.is_none());
+        let palette = generate.then(|| Rc::new(options.palette()));
+        self.overrides.update(|local| {
+            if let Some(palette) = palette {
+                local.palette = Some(palette);
+                local.colors = None;
+            }
+            if let Some(colors) = options.colors {
+                local.colors.get_or_insert_default().merge(colors);
+            }
+            local
+                .design
+                .apply(options.shapes, options.typography, options.components);
+        });
+    }
+}
+
+/// Provide a themed surface, inheriting its foreground into child text.
+#[component(methods = ThemeProviderApi)]
+pub fn ThemeProvider(props: ThemeProviderProps, cx: Scope<NoEvent>) -> impl IntoElement {
+    // Capture the enclosing scope before installing our own context.
+    let parent = use_context::<Memo<Rc<Theme>>>();
+    let overrides = signal(LocalOverrides::default());
+    cx.methods(ThemeProviderApi { overrides });
+    let parent_design = use_context::<Memo<Design>>();
+    let settings = computed(move || {
+        let mut design = parent_design.map(|parent| parent.get()).unwrap_or_default();
+        props.theme.with(|local| {
+            if let Some(local) = local {
+                design.apply(local.shapes, local.typography, local.components);
+            }
+        });
+        design.apply(
+            props.shapes.get(),
+            props.typography.get(),
+            props.components.get(),
+        );
+        overrides.with(|local| {
+            let patch = &local.design;
+            design.apply(
+                Some(patch.shapes),
+                Some(patch.typography),
+                Some(patch.components),
+            );
+        });
+        design
+    });
+    provide_context(settings);
+    let configured = computed(move || {
+        props.theme.with(|local| {
+            let mut palette = match props.seed.get() {
+                Some(seed) => Theme::from_seed(seed, props.scheme.get(), props.contrast.get()),
+                None if local.is_some() => (*parent.unwrap_or_else(app_theme).get()).clone(),
+                None if props.shapes.with(Option::is_some)
+                    || props.typography.with(Option::is_some)
+                    || props.components.with(Option::is_some) =>
+                {
+                    return parent.unwrap_or_else(app_theme).get();
+                }
+                None => Theme::from_system(props.scheme.get(), props.contrast.get()),
+            };
+            if let Some(local) = local {
+                palette.light.apply_vars(&local.css_vars.light);
+                palette.dark.apply_vars(&local.css_vars.dark);
+            }
+            Rc::new(palette)
+        })
+    });
+    let colors = computed(move || {
+        overrides.with(|local| {
+            let mut palette = local.palette.clone().unwrap_or_else(|| configured.get());
+            if let Some(colors) = &local.colors {
+                colors.apply(Rc::make_mut(&mut palette));
+            }
+            palette
+        })
+    });
+    provide_context(colors);
+    view()
+        .bg(move || colors.get().adaptive(|c| c.surface))
+        .text_color(move || colors.get().adaptive(|c| c.on_surface))
+        .child(dynamic(move || {
+            let render = props.render.get()?;
+            let palette = colors.get();
+            let current = if dark() {
+                &palette.dark
+            } else {
+                &palette.light
+            };
+            Some(render.render("colors", current.clone()))
+        }))
+        .child(props.children)
+}
