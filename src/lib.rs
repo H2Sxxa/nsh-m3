@@ -5,6 +5,8 @@ mod components;
 /// Material Symbols and themed icon components.
 pub mod icon;
 mod interaction;
+/// Reusable Material 3 expressive shape geometry.
+pub mod shape;
 pub mod theme;
 
 pub use components::app_bar::{AppBar, AppBarProps, app_bar};
@@ -15,8 +17,8 @@ pub use components::button::{
 pub use components::card::{Card, CardProps, CardVariant, card};
 pub use components::drawer::{Drawer, DrawerEvent, DrawerProps, drawer};
 pub use components::loading_indicator::{
-    ContainedLoadingIndicator, LoadingIndicator, LoadingIndicatorProps, SpinnerShape,
-    contained_loading_indicator, loading_indicator,
+    ContainedLoadingIndicator, LoadingIndicator, LoadingIndicatorProps, contained_loading_indicator,
+    loading_indicator,
 };
 pub use components::sidebar::{
     Sidebar, SidebarGroup, SidebarGroupProps, SidebarItem, SidebarItemProps, SidebarProps, sidebar,
@@ -27,6 +29,7 @@ pub use components::theme_reveal::{
     theme_toggle_button,
 };
 pub use icon::{Icon, IconProps, MaterialSymbol, draw};
+pub use shape::SpinnerShape;
 use nsh_core::prelude::{Registry, native_module};
 
 /// Components exported to TSX as `nsh-m3`.
