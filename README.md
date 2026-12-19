@@ -333,9 +333,23 @@ defaults or reactive bindings use `ButtonSize::Custom(48.0)` and
 `Elevation::Custom(3.5)`.
 
 The round preset uses half the nominal height. The corner morph uses
-`defaultEffects` to avoid bounce. A uniform state layer beneath the
-content uses 8% on hover and 10% on visible focus or press. There is no
-radial ripple. `loading` preserves the content layout, suppresses presses
+`defaultEffects` to avoid bounce. Hover uses an 8% state layer and visible
+focus uses 10%. Button and IconButton default to a bounded ripple on
+press. The wave starts at the pointer, moves to the center and fades out
+after release. Keyboard activation starts at the center. A new press
+restarts the wave. The ripple uses the scoped foreground at 10% opacity.
+
+Use `ripple={false}` in TSX or `.ripple(false)` in Rust to keep the uniform
+10% pressed layer. Reduced motion also uses this static feedback. To set
+defaults for a scope, pass `components={{ button: { ripple: false },
+iconButton: { ripple: false } }}` to ThemeProvider or use its ref.
+
+```tsx
+scope.setTheme({ components: { button: { ripple: false } } });
+<Button label="Preview" ripple={true} />
+```
+
+`loading` preserves the content layout, suppresses presses
 and marks the button busy. The indicator stays still under reduced motion.
 
 ```tsx

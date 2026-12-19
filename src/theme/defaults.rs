@@ -15,6 +15,8 @@ pub struct ButtonDefaults {
     pub shape: Option<ButtonShape>,
     /// Fixed radius unless a pressed radius is also supplied.
     pub radius: Option<f32>,
+    /// Animate a bounded ripple on press. Defaults to true.
+    pub ripple: Option<bool>,
     /// Radius during activation.
     pub pressed_radius: Option<f32>,
 }
@@ -23,6 +25,7 @@ impl ButtonDefaults {
     pub(crate) fn merge(&mut self, patch: Self) {
         self.variant = patch.variant.or(self.variant);
         self.size = patch.size.or(self.size);
+        self.ripple = patch.ripple.or(self.ripple);
         if patch.shape.is_some() || patch.radius.is_some() {
             self.radius = patch.radius;
             self.pressed_radius = None;

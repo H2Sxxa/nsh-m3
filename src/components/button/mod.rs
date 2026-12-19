@@ -2,6 +2,7 @@ mod tokens;
 
 pub use tokens::{ButtonShape, ButtonSize};
 
+use crate::interaction::{Ripple, state_layer};
 use crate::theme::{ButtonDefaults, Elevation, MotionToken, design, theme};
 use nsh_core::prelude::*;
 use tokens::Metrics;
@@ -42,6 +43,8 @@ pub struct ButtonProps {
     pub radius: Prop<Option<f32>>,
     /// Override the corner radius while pressed.
     pub pressed_radius: Prop<Option<f32>>,
+    /// Animate a bounded ripple on press, enabled by default.
+    pub ripple: Prop<Option<bool>>,
     /// Prevent activation while unavailable.
     #[prop(default)]
     pub disabled: Prop<bool>,
@@ -67,6 +70,8 @@ pub struct IconButtonProps {
     pub radius: Prop<Option<f32>>,
     /// Override the corner radius while pressed.
     pub pressed_radius: Prop<Option<f32>>,
+    /// Animate a bounded ripple on press, enabled by default.
+    pub ripple: Prop<Option<bool>>,
     /// Prevent activation while unavailable.
     #[prop(default)]
     pub disabled: Prop<bool>,
@@ -84,23 +89,6 @@ pub enum ButtonEvent {
     Press,
 }
 
-// Composite the state layer below the label, including on transparent
-// outlined and text buttons. Hsla::blend alone preserves the base alpha.
-fn state_layer(base: AdaptiveColor, content: AdaptiveColor, opacity: f32) -> AdaptiveColor {
-    let over = |background: Hsla, ink: Hsla| {
-        let layer = ink.opacity(opacity);
-        if background.a == 0.0 {
-            return layer;
-        }
-        let alpha = layer.a + background.a * (1.0 - layer.a);
-        background.blend(layer.alpha(layer.a / alpha)).alpha(alpha)
-    };
-    AdaptiveColor::new(
-        over(base.light, content.light),
-        over(base.dark, content.dark),
-    )
-}
-
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
     Button,
@@ -111,6 +99,7 @@ enum Kind {
 struct Appearance {
     variant: ButtonVariant,
     metrics: Metrics,
+    ripple: bool,
 }
 
 impl Appearance {
@@ -127,7 +116,11 @@ impl Appearance {
                 Kind::Icon => ButtonVariant::Text,
             });
             let metrics = Metrics::resolve(options, kind, settings);
-            Self { variant, metrics }
+            Self {
+                variant,
+                metrics,
+                ripple: options.ripple.unwrap_or(true),
+            }
         })
     }
 }
@@ -155,7 +148,8 @@ fn surface(
     let radius = move || px(appearance.get().metrics.radius);
     let height = move || px(appearance.get().metrics.height);
 
-    nsh_base::button()
+    let ripple = Ripple::new(move || appearance.get().ripple && !disabled.get() && !loading.get());
+    let button = nsh_base::button()
         .disabled(move || disabled.get() || loading.get())
         .busy(loading)
         .on_press(move || cx.emit(ButtonEvent::Press))
@@ -193,9 +187,16 @@ fn surface(
         .active(|style| {
             style
                 .rounded(move || px(appearance.get().metrics.pressed))
-                .bg(move || state_layer(container(), content(), 0.10))
+                .bg(move || {
+                    if ripple.enabled() {
+                        container()
+                    } else {
+                        state_layer(container(), content(), 0.10)
+                    }
+                })
         })
         .disabled_style(|style| style.bg(container).rounded(radius))
+        .child(ripple.layer(content))
         .child(dynamic(move || {
             loading.get().then(|| {
                 view()
@@ -207,7 +208,8 @@ fn surface(
                     .border_t_color(AdaptiveColor::TRANSPARENT)
                     .style_when(|| !reduce_motion(), |s| s.animate_spin())
             })
-        }))
+        }));
+    ripple.attach(button)
 }
 
 // Keep icon glyphs independent of the label's line height, weight and tracking.
@@ -237,6 +239,7 @@ pub fn Button(props: ButtonProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
                 shape: props.shape.get(),
                 radius: props.radius.get(),
                 pressed_radius: props.pressed_radius.get(),
+                ripple: props.ripple.get(),
             },
         )
     });
@@ -289,6 +292,7 @@ pub fn IconButton(props: IconButtonProps, cx: Scope<ButtonEvent>) -> impl IntoEl
                 shape: props.shape.get(),
                 radius: props.radius.get(),
                 pressed_radius: props.pressed_radius.get(),
+                ripple: props.ripple.get(),
             },
         )
     });

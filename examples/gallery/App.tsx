@@ -43,6 +43,7 @@ function Gallery() {
   const dark = () => colorScheme() === "dark";
   const selected = signal("filled");
   const count = signal(0);
+  const ripple = signal(true);
   let scope!: ThemeProviderRef;
   const seed = signal<string | null>(null);
   const scheme = signal<SchemeVariant>("tonalSpot");
@@ -129,14 +130,23 @@ function Gallery() {
           shapes={{ medium: 10 }}
           typography={{ labelLarge: { ...M3.typography("labelLarge"), fontWeight: 600 } }}
           components={{
-            button: { shape: "square", size: 48 },
-            iconButton: { variant: "tonal", size: 44 },
+            button: { shape: "square", size: 48, ripple: ripple() },
+            iconButton: { variant: "tonal", size: 44, ripple: ripple() },
             card: { shape: "large" },
           }}
           style={{ gap: 12 }}
         >
           <Card variant="elevated" elevation={3.5} style={{ padding: 16, gap: 12 }}>
-            <Text style={M3.typography("titleMedium")}>Local defaults</Text>
+            <View style={row}>
+              <Text style={M3.typography("titleMedium")}>Local defaults</Text>
+              <Button
+                label={ripple() ? "Disable ripple" : "Enable ripple"}
+                variant="text"
+                size="small"
+                ripple={false}
+                onPress={() => ripple.set(!ripple())}
+              />
+            </View>
             <View style={row}>
               <Button
                 label="Set radius"

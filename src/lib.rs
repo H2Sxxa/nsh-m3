@@ -2,6 +2,7 @@
 #[forbid(missing_docs)]
 #[forbid(unsafe_code)]
 mod components;
+mod interaction;
 pub mod theme;
 
 pub use components::button::{
