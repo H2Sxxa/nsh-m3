@@ -61,8 +61,15 @@ pub fn Card(props: CardProps) -> impl IntoElement {
             })
         })
         .text_color(|| theme().adaptive(|c| c.on_surface))
-        .border_color(|| theme().adaptive(|c| c.outline_variant))
-        .style_when(move || variant() == CardVariant::Outlined, |s| s.border_1())
+        .outline(px(1.0))
+        .outline_offset(px(-1.0))
+        .outline_color(move || {
+            if variant() == CardVariant::Outlined {
+                theme().adaptive(|c| c.outline_variant)
+            } else {
+                AdaptiveColor::TRANSPARENT
+            }
+        })
         .state_inline_style(move || {
             let default = match variant() {
                 CardVariant::Elevated => Elevation::Level1,

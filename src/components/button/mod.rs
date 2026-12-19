@@ -153,25 +153,29 @@ fn surface(
         .disabled(move || disabled.get() || loading.get())
         .busy(loading)
         .on_press(move || cx.emit(ButtonEvent::Press))
-        .app_class(
-            "focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-40 \
-             transition-[colors,border-radius,opacity,shadow]",
-        )
-        .outline_color(|| theme().adaptive(|c| c.primary))
+        .app_class("disabled:opacity-40 transition-[colors,border-radius,opacity,shadow]")
+        .style_with(move |style| {
+            let appearance = appearance.get();
+            if appearance.variant == Outlined {
+                style
+                    .outline(px(appearance.metrics.outline))
+                    .outline_offset(px(-appearance.metrics.outline))
+                    .outline_color(move || theme().adaptive(|c| c.outline))
+            } else {
+                style.outline_none()
+            }
+        })
+        .focus_visible(|style| {
+            style
+                .outline(px(2.0))
+                .outline_offset(px(2.0))
+                .outline_color(|| theme().adaptive(|c| c.primary))
+        })
         .min_h(height)
         .flex_row()
         .items_center()
         .justify_center()
         .rounded(radius)
-        .border(move || {
-            let appearance = appearance.get();
-            px(if appearance.variant == Outlined {
-                appearance.metrics.outline
-            } else {
-                0.0
-            })
-        })
-        .border_color(|| theme().adaptive(|c| c.outline))
         .bg(container)
         .text_color(content)
         .state_inline_style(move || {
