@@ -168,17 +168,9 @@ function Gallery() {
                 contentStyle={{ alignItems: "center", padding: compact() ? 16 : wide() ? 40 : 24 }}
               >
                 <View style={{ width: "100%", maxWidth: 1000, gap: wide() ? 24 : 16 }}>
-                  <View class="flex-row items-center gap-3">
-                    <View
-                      class="bg-m3-primary-container text-m3-on-primary-container items-center justify-center"
-                      style={{ width: 48, height: 48, borderRadius: M3.radius("largeIncreased", 48) }}
-                    >
-                      <Image {...icon(current().icon, 26)} />
-                    </View>
-                    <Text style={{ ...M3.typography(wide() ? "displayMedium" : "headlineMedium"), fontWeight: 600, flex: 1 }}>
-                      {current().title}
-                    </Text>
-                  </View>
+                  <Text style={{ ...M3.typography(wide() ? "displayMedium" : "headlineMedium"), fontWeight: 600 }}>
+                    {current().title}
+                  </Text>
                   <Screen />
                 </View>
               </Scroll>

@@ -30,6 +30,8 @@ pub fn Sidebar(props: SidebarProps) -> impl IntoElement {
         .px(px(10.0))
         .py(px(8.0))
         .gap(px(12.0))
+        .transition_colors()
+        .ease_spring(MotionToken::DefaultEffects.spring())
         .bg(move || {
             props
                 .container_color
@@ -180,6 +182,8 @@ pub fn SidebarItem(props: SidebarItemProps, cx: Scope<ButtonEvent>) -> impl Into
         .rounded_full()
         .pointer_events(PointerEvents::None)
         .accessibility_elements_hidden(true)
+        .transition_colors()
+        .ease_spring(MotionToken::DefaultEffects.spring())
         .bg(fill)
         .group_hover(|s| s.bg(move || state_layer(fill(), selected_ink(), 0.08)))
         .group_focus_visible(|s| s.bg(move || state_layer(fill(), selected_ink(), 0.10)))

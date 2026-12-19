@@ -107,6 +107,8 @@ pub fn Drawer(props: DrawerProps, cx: Scope<DrawerEvent>) -> impl IntoElement {
                         .resolve()
                 })
                 .text_color(|| theme().adaptive(|c| c.on_surface))
+                .transition_colors()
+                .ease_spring(MotionToken::DefaultEffects.spring())
                 .bind_translate_x(&offset)
                 .on_layout(move |_: &Bounds<Points>| mounted.set(true))
                 .child(props.children);

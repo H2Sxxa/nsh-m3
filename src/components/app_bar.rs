@@ -1,4 +1,4 @@
-use crate::theme::{ColorRole, TypographyToken, design};
+use crate::theme::{ColorRole, MotionToken, TypographyToken, design};
 use nsh_core::prelude::*;
 
 /// Content of a small top app bar.
@@ -27,6 +27,8 @@ pub fn AppBar(props: AppBarProps) -> impl IntoElement {
         .min_h(px(64.0))
         .px(px(12.0))
         .gap(px(12.0))
+        .transition_colors()
+        .ease_spring(MotionToken::DefaultEffects.spring())
         .bg(move || {
             props
                 .container_color

@@ -3,8 +3,8 @@ use std::rc::Rc;
 use nsh_core::{Color, prelude::*};
 
 use super::{
-    ColorOverrides, ColorScheme, ComponentDefaults, Design, M3Theme, SchemeVariant, Shapes, Theme,
-    ThemeOptions, Typography,
+    ColorOverrides, ColorScheme, ComponentDefaults, Design, M3Theme, MotionToken, SchemeVariant,
+    Shapes, Theme, ThemeOptions, Typography,
 };
 
 // Share the app palette across controls outside a local provider.
@@ -158,6 +158,8 @@ pub fn ThemeProvider(props: ThemeProviderProps, cx: Scope<NoEvent>) -> impl Into
     });
     provide_context(colors);
     view()
+        .transition_colors()
+        .ease_spring(MotionToken::DefaultEffects.spring())
         .bg(move || colors.get().adaptive(|c| c.surface))
         .text_color(move || colors.get().adaptive(|c| c.on_surface))
         .child(dynamic(move || {
