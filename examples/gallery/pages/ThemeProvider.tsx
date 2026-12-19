@@ -1,5 +1,4 @@
-import { colorScheme, mount, Scroll, setColorScheme, signal, Text, View } from "nsh";
-import { Window } from "nsh/desktop";
+import { signal, Text, View } from "nsh";
 import { Button, ThemeProvider, type ColorScheme, type ThemeProviderRef } from "nsh-m3";
 
 function swatch(label: string, colors: ColorScheme) {
@@ -11,19 +10,13 @@ function swatch(label: string, colors: ColorScheme) {
   );
 }
 
-function Scopes() {
+export function ThemeProviderPage() {
   let outer!: ThemeProviderRef;
   const override = signal(true);
-  const dark = () => colorScheme() === "dark";
   const section = { padding: 12, gap: 8, borderRadius: 16 } as const;
   return (
-    <Scroll class="flex-1 bg-m3-surface" contentStyle={{ padding: 16, gap: 12 }}>
+    <View style={{ gap: 12 }}>
       <Button label="Automatic" />
-      <Button
-        label={dark() ? "Light theme" : "Dark theme"}
-        variant="outlined"
-        onPress={() => setColorScheme(dark() ? "light" : "dark")}
-      />
       <ThemeProvider
         style={section}
         ref={outer}
@@ -39,6 +32,11 @@ function Scopes() {
               onPrimary: { light: "#ffffff", dark: "#09284e" },
             },
           })}
+        />
+        <Button
+          label="Change button corners"
+          variant="outlined"
+          onPress={() => outer.setTheme({ components: { button: { radius: 16, pressedRadius: 4 } } })}
         />
         <Button label="Reset outer theme" variant="text" onPress={() => outer.setTheme(null)} />
         <ThemeProvider
@@ -61,8 +59,6 @@ function Scopes() {
         </ThemeProvider>
         <Button label="Sibling" />
       </ThemeProvider>
-    </Scroll>
+    </View>
   );
 }
-
-mount(() => <Window id="main" title="Theme scopes">{Scopes}</Window>);

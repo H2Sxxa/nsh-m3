@@ -390,6 +390,69 @@ Custom Rust controls can read scoped defaults inside bindings with
 `design(|d| d.typography.resolve(TypographyToken::LabelLarge)).style()`
 from `nsh_m3::theme`.
 
+## AppBar and Drawer
+
+`AppBar` takes a `title`, a leading `navigation` slot and trailing actions
+as children. Use `Drawer` for modal navigation on compact screens. Set
+`open` to false on dismissal and after selecting a destination.
+
+```tsx
+import { signal, Text } from "nsh";
+import { AppBar, Drawer, IconButton, Sidebar, SidebarItem } from "nsh-m3";
+
+function Mail() {
+  const open = signal(false);
+  const page = signal("Inbox");
+  return (
+    <>
+      <AppBar title={page()} navigation={
+        <IconButton accessibilityLabel="Open folders" onPress={() => open.set(true)}>
+          <Text>☰</Text>
+        </IconButton>
+      } />
+      <Drawer open={open()} accessibilityLabel="Folders" onDismiss={() => open.set(false)}>
+        <Sidebar style={{ width: "100%", height: "100%" }}>
+          {["Inbox", "Sent"].map((label) => (
+            <SidebarItem label={label} selected={page() === label}
+              onPress={() => {
+                page.set(label);
+                open.set(false);
+              }} />
+          ))}
+        </Sidebar>
+      </Drawer>
+    </>
+  );
+}
+```
+
+Rust builders expose `app_bar().title(...).navigation(...)` and
+`drawer().open(...).accessibility_label(...).on_dismiss(...)`.
+
+## Sidebar
+
+Use `Sidebar` inside a row with a bounded height. Its optional `header` stays
+above the scrolling list. Each `SidebarGroup` owns its expansion state.
+The app selects the destination and renders its page.
+
+```tsx
+import { signal } from "nsh";
+import { Sidebar, SidebarGroup, SidebarItem } from "nsh-m3";
+
+const page = signal("Inbox");
+<Sidebar>
+  <SidebarGroup label="Mail" defaultExpanded>
+    {["Inbox", "Sent"].map((label) => (
+      <SidebarItem label={label} selected={page() === label} onPress={() => page.set(label)} />
+    ))}
+  </SidebarGroup>
+</Sidebar>
+```
+
+The Rust builders are `sidebar()`, `sidebar_group()` and `sidebar_item()`.
+Use `.default_expanded(true)` on a group and bind `.selected(move || ...)`
+on each destination. See `examples/gallery/App.tsx` for responsive navigation.
+
 ## Verify
 
 ```sh

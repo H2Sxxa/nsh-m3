@@ -1,0 +1,69 @@
+import { Image, signal, Text, View } from "nsh";
+import { Button, M3 } from "nsh-m3";
+import { icon, row, Section } from "../shared";
+
+export function Variants() {
+  const selected = signal("filled");
+  return (
+    <Section title="Variants">
+      <View style={row}>
+        {(["filled", "elevated", "tonal", "outlined", "text"] as const).map((variant) => (
+          <Button
+            label={variant[0].toUpperCase() + variant.slice(1)}
+            variant={variant}
+            onPress={() => selected.set(variant)}
+          />
+        ))}
+      </View>
+      <Text class="text-m3-on-surface-variant" style={M3.typography("bodyMedium")}>
+        {() => "Selected variant: " + selected()}
+      </Text>
+    </Section>
+  );
+}
+
+export function ButtonPage() {
+  const ripple = signal(true);
+  const sizeLabel = signal("Small · 40");
+  const additions = signal(0);
+  const sizes = [
+    ["XS", "extraSmall", "Extra small · 32"],
+    ["S", "small", "Small · 40"],
+    ["M", "medium", "Medium · 56"],
+    ["L", "large", "Large · 96"],
+    ["XL", "extraLarge", "Extra large · 136"],
+  ] as const;
+  return (
+    <>
+      <Variants />
+      <Section title="Icons and states">
+        <View style={row}>
+          <Button label={additions() ? "Added " + additions() : "Add"} leadingIcon={<Image {...icon("add")} />} onPress={() => additions.update((n) => n + 1)} />
+          <Button label="Reset" variant="tonal" trailingIcon={<Image {...icon("reset")} />} onPress={() => additions.set(0)} />
+          <Button label="Disabled" disabled />
+          <Button label="Saving" loading />
+        </View>
+      </Section>
+      <Section title="Shape and press feedback">
+        <View style={row}>
+          <Button label="Round" shape="round" ripple={ripple()} />
+          <Button label="Square" shape="square" ripple={ripple()} />
+          <Button label="Fixed radius" radius={6} ripple={ripple()} />
+          <Button label="16 → 4" size={48} radius={16} pressedRadius={4} ripple={ripple()} />
+        </View>
+        <View style={row}>
+          <Button label={ripple() ? "Disable ripple" : "Enable ripple"} variant="outlined"
+            ripple={false} onPress={() => ripple.set(!ripple())} />
+        </View>
+      </Section>
+      <Section title="Sizes">
+        <View style={row}>
+          {sizes.map(([label, size, description]) => (
+            <Button size={size} label={label} onPress={() => sizeLabel.set(description)} />
+          ))}
+        </View>
+        <Text class="text-m3-on-surface-variant">{sizeLabel()}</Text>
+      </Section>
+    </>
+  );
+}

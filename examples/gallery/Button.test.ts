@@ -10,8 +10,14 @@ test("a native button updates the TSX selection", async () => {
 });
 
 test("themed controls follow seed, scheme, contrast and appearance", async () => {
-  const app = await open("./App.tsx", { platform: "windows", width: 720, height: 420 });
+  const app = await open("./App.tsx", { platform: "windows", width: 1120, height: 920 });
   await app.waitFor("Selected variant: filled");
+  const label = app.layout("text:Colors");
+  if (!label || label.hidden || label.clipped || label.width <= 0) {
+    throw new Error("The sidebar destination label is not visible");
+  }
+  await app.press("role:button[Colors]");
+  await app.waitFor("Seed");
   const primary = () => app.viewStyle("role:button[Filled]")?.backgroundColor;
   const initial = primary();
   if (!initial) throw new Error("Missing filled button background");
