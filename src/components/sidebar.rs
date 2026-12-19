@@ -1,9 +1,11 @@
-use nsh_core::TransformKind;
+use nsh_core::{TransformKind, TransformOrigin};
 
 use crate::ButtonEvent;
 use crate::interaction::{Ripple, state_layer};
 use crate::theme::{ColorRole, MotionToken, SidebarDefaults, TypographyToken, design, theme};
 use nsh_core::prelude::*;
+
+const INDICATOR_COLLAPSED_SCALE: f32 = 0.16;
 
 fn defaults() -> SidebarDefaults {
     design(|d| d.components.sidebar.unwrap_or_default())
@@ -96,7 +98,7 @@ pub fn SidebarGroup(props: SidebarGroupProps) -> impl IntoElement {
             AdaptiveColor::TRANSPARENT
         }
     };
-    let trigger = navigation_button(props.label, None, ink, container)
+    let trigger = navigation_button(props.label, None, ink, container, Ripple::new(|| true))
         .expanded(move || Some(expanded.get()))
         .on_press(move || expanded.set(!expanded.get_untracked()))
         .child(navigation_label(props.label, props.icon))
@@ -145,17 +147,27 @@ pub struct SidebarItemProps {
 #[component]
 pub fn SidebarItem(props: SidebarItemProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
     let selected = props.selected.get_untracked();
-    let stretch = animated_value(if selected { 1.0 } else { 0.48 });
+    let stretch = animated_value(if selected {
+        1.0
+    } else {
+        INDICATOR_COLLAPSED_SCALE
+    });
     let opacity = animated_value(if selected { 1.0 } else { 0.0 });
+    let ripple = Ripple::new(|| true);
+    let press_origin = ripple.press_origin();
     effect(move || {
         let selected = props.selected.get();
-        let width = if selected { 1.0 } else { 0.48 };
+        let width = if selected {
+            1.0
+        } else {
+            INDICATOR_COLLAPSED_SCALE
+        };
         let alpha = if selected { 1.0 } else { 0.0 };
         if reduce_motion() {
             stretch.set(width);
             opacity.set(alpha);
         } else {
-            stretch.spring(width, MotionToken::FastSpatial.spring());
+            stretch.spring(width, MotionToken::DefaultSpatial.spring());
             opacity.spring(alpha, MotionToken::FastEffects.spring());
         }
     });
@@ -197,7 +209,19 @@ pub fn SidebarItem(props: SidebarItemProps, cx: Scope<ButtonEvent>) -> impl Into
             })
         })
         .bind_transform(TransformKind::ScaleX, &stretch)
-        .bind_opacity(&opacity);
+        .bind_opacity(&opacity)
+        .style_with(move |style| {
+            let x = press_origin
+                .get()
+                .map_or(DefiniteLength::Fraction(Percentage(0.5)), |origin| {
+                    DefiniteLength::Absolute(AbsoluteLength::Points(origin.x))
+                });
+            style.transform_origin(TransformOrigin {
+                x,
+                y: DefiniteLength::Fraction(Percentage(0.5)),
+                z: Points::ZERO,
+            })
+        });
     let ink = move || {
         if props.selected.get() {
             selected_ink()
@@ -205,9 +229,13 @@ pub fn SidebarItem(props: SidebarItemProps, cx: Scope<ButtonEvent>) -> impl Into
             theme().adaptive(|c| c.on_surface_variant)
         }
     };
-    navigation_button(props.label, Some(indicator.into_element()), ink, || {
-        AdaptiveColor::TRANSPARENT
-    })
+    navigation_button(
+        props.label,
+        Some(indicator.into_element()),
+        ink,
+        || AdaptiveColor::TRANSPARENT,
+        ripple,
+    )
     .selected(props.selected)
     .disabled(props.disabled)
     .on_press(move || cx.emit(ButtonEvent::Press))
@@ -235,8 +263,8 @@ fn navigation_button(
     indicator: Option<AnyElement>,
     ink: impl Fn() -> AdaptiveColor + Copy + 'static,
     container: impl Fn() -> AdaptiveColor + Copy + 'static,
+    ripple: Ripple,
 ) -> nsh_base::ButtonElement {
-    let ripple = Ripple::new(|| true);
     let button = nsh_base::button()
         .group()
         .accessibility_label(move || label.get())

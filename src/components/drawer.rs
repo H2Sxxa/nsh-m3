@@ -33,28 +33,28 @@ pub fn Drawer(props: DrawerProps, cx: Scope<DrawerEvent>) -> impl IntoElement {
     when(
         move || props.open.get() || mounted.get(),
         move || {
-            let progress = animated_value(0.0);
+            let slide = animated_value(0.0);
+            let fade = animated_value(0.0);
             let width = || (window().width.0 - 56.0).clamp(0.0, 320.0);
             let distance = animated_value(width());
             effect(move || distance.set(width()));
-            let fade = progress.interpolate(&[0.0, 1.0], &[0.0, 1.0]);
-            // Clamp overshoot at the leading edge so the backdrop never shows through.
-            let offset = progress
-                .interpolate(&[0.0, 1.0], &[-1.0, 0.0])
-                .mul(&distance);
+            let offset = slide.interpolate(&[0.0, 1.0], &[-1.0, 0.0]).mul(&distance);
             effect(move || {
                 let open = props.open.get();
                 if reduce_motion() {
-                    progress.set(if open { 1.0 } else { 0.0 });
+                    slide.set(if open { 1.0 } else { 0.0 });
+                    fade.set(if open { 1.0 } else { 0.0 });
                     if !open {
                         untracked(|| mounted.set(false));
                     }
                 } else if mounted.get() {
                     // AndroidX NavigationDrawer uses different springs for entry and exit.
                     if open {
-                        progress.spring(1.0, MotionToken::DefaultSpatial.spring());
+                        slide.spring(1.0, MotionToken::DefaultSpatial.spring());
+                        fade.spring(1.0, MotionToken::DefaultEffects.spring());
                     } else {
-                        let exit = progress.spring(0.0, MotionToken::FastEffects.spring());
+                        let exit = slide.spring(0.0, MotionToken::FastSpatial.spring());
+                        fade.spring(0.0, MotionToken::FastEffects.spring());
                         spawn(async move {
                             if exit.await && !props.open.get_untracked() {
                                 mounted.set(false);

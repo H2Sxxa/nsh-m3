@@ -39,6 +39,10 @@ impl Ripple {
         self.enabled.get()
     }
 
+    pub fn press_origin(self) -> Memo<Option<Point<Points>>> {
+        computed(move || self.press.get().and_then(|press| press.origin))
+    }
+
     fn start(self, origin: Option<Point<Points>>) {
         if !self.enabled() {
             return;

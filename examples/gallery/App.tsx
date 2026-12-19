@@ -68,7 +68,7 @@ function Gallery() {
   let body!: ViewRef;
   function toggleNavigation() {
     if (!compact() && !reduceMotion()) {
-      const spring = M3.motion(pinned() ? "fastEffects" : "defaultSpatial");
+      const spring = M3.motion(pinned() ? "fastSpatial" : "defaultSpatial");
       body.animateLayout({ type: "spring", ...spring });
     }
     const visible = compact() ? menu : pinned;
