@@ -4,9 +4,10 @@ import {
 } from "nsh";
 import { Window } from "nsh/desktop";
 import {
-  MaterialIcon, type MaterialIconName, AppBar, Card, Drawer, IconButton, M3, Sidebar, SidebarGroup, SidebarItem, ThemeProvider,
+  Icon, AppBar, Card, Drawer, IconButton, M3, Sidebar, SidebarGroup, SidebarItem, ThemeProvider,
   ThemeReveal, ThemeToggleButton, type ColorRole, type ComponentDefaults,
 } from "nsh-m3";
+import { outlined } from "../../src/icon/tsx";
 import { AppBarPage } from "./pages/AppBar";
 import { DrawerPage } from "./pages/Drawer";
 import { ButtonPage } from "./pages/Button";
@@ -20,13 +21,13 @@ import { ThemeProviderPage } from "./pages/ThemeProvider";
 
 interface Page {
   title: string;
-  icon: MaterialIconName;
+  icon: string;
   screen: () => JSX.Element;
 }
 
 interface Group {
   title: string;
-  icon: MaterialIconName;
+  icon: string;
   pages: Page[];
 }
 
@@ -39,26 +40,26 @@ function Gallery() {
   const groups: Group[] = [
     {
       title: "Components",
-      icon: "category",
+      icon: outlined.CATEGORY,
       pages: [
-        { title: "Button", icon: "smartButton", screen: ButtonPage },
-        { title: "IconButton", icon: "star", screen: IconButtonPage },
-        { title: "Card", icon: "creditCard", screen: CardPage },
-        { title: "AppBar", icon: "webAsset", screen: AppBarPage },
-        { title: "Drawer", icon: "sideNavigation", screen: DrawerPage },
-        { title: "Sidebar", icon: "viewSidebar", screen: SidebarPage },
-        { title: "Loading indicator", icon: "animation", screen: LoadingIndicatorPage },
-        { title: "ThemeProvider", icon: "layers", screen: ThemeProviderPage },
+        { title: "Button", icon: outlined.SMART_BUTTON, screen: ButtonPage },
+        { title: "IconButton", icon: outlined.STAR, screen: IconButtonPage },
+        { title: "Card", icon: outlined.CREDIT_CARD, screen: CardPage },
+        { title: "AppBar", icon: outlined.WEB_ASSET, screen: AppBarPage },
+        { title: "Drawer", icon: outlined.SIDE_NAVIGATION, screen: DrawerPage },
+        { title: "Sidebar", icon: outlined.VIEW_SIDEBAR, screen: SidebarPage },
+        { title: "Loading indicator", icon: outlined.ANIMATION, screen: LoadingIndicatorPage },
+        { title: "ThemeProvider", icon: outlined.LAYERS, screen: ThemeProviderPage },
       ],
     },
     {
       title: "Foundations",
-      icon: "designServices",
+      icon: outlined.DESIGN_SERVICES,
       pages: [
-        { title: "Colors", icon: "palette", screen: () => <ColorsPage theme={theme} /> },
-        { title: "Typography", icon: "title", screen: TypographyPage },
-        { title: "Shapes", icon: "roundedCorner", screen: ShapesPage },
-        { title: "Motion", icon: "animation", screen: MotionPage },
+        { title: "Colors", icon: outlined.PALETTE, screen: () => <ColorsPage theme={theme} /> },
+        { title: "Typography", icon: outlined.TITLE, screen: TypographyPage },
+        { title: "Shapes", icon: outlined.ROUNDED_CORNER, screen: ShapesPage },
+        { title: "Motion", icon: outlined.ANIMATION, screen: MotionPage },
       ],
     },
   ];
@@ -95,16 +96,16 @@ function Gallery() {
         style={{ width: compact() ? "100%" : sidebarWidth(), height: "100%" }}
         header={compact() ? (
           <IconButton accessibilityLabel="Close navigation" onPress={() => menu.set(false)}>
-            <MaterialIcon name="close" />
+            <Icon source={outlined.CLOSE} />
           </IconButton>
         ) : null}
       >
         {groups.map((group) => (
-          <SidebarGroup label={group.title} icon={<MaterialIcon name={group.icon} />} defaultExpanded>
+          <SidebarGroup label={group.title} icon={<Icon source={group.icon} />} defaultExpanded>
             {group.pages.map((page) => (
               <SidebarItem
                 label={page.title}
-                icon={<MaterialIcon name={page.icon} />}
+                icon={<Icon source={page.icon} />}
                 selected={current() === page}
                 onPress={() => select(page)}
               />
@@ -130,7 +131,7 @@ function Gallery() {
               accessibilityLabel={navigationVisible() ? "Hide navigation" : "Open navigation"}
               onPress={toggleNavigation}
             >
-              <MaterialIcon name={navigationVisible() ? "leftPanelClose" : "menu"} />
+              <Icon source={navigationVisible() ? outlined.LEFT_PANEL_CLOSE : outlined.MENU} />
             </IconButton>
           }
         >

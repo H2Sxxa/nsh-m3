@@ -1,5 +1,6 @@
 import { signal, Text, View } from "nsh";
-import { MaterialIcon, Button, M3 } from "nsh-m3";
+import { Icon, Button, M3 } from "nsh-m3";
+import { outlined } from "../../../src/icon/tsx";
 import { row, Section } from "../shared";
 
 export function Variants() {
@@ -38,8 +39,8 @@ export function ButtonPage() {
       <Variants />
       <Section title="Icons and states">
         <View style={row}>
-          <Button label={additions() ? "Added " + additions() : "Add"} leadingIcon={<MaterialIcon name="add" />} onPress={() => additions.update((n) => n + 1)} />
-          <Button label="Reset" variant="tonal" trailingIcon={<MaterialIcon name="refresh" />} onPress={() => additions.set(0)} />
+          <Button label={additions() ? "Added " + additions() : "Add"} leadingIcon={<Icon source={outlined.ADD} />} onPress={() => additions.update((n) => n + 1)} />
+          <Button label="Reset" variant="tonal" trailingIcon={<Icon source={outlined.REFRESH} />} onPress={() => additions.set(0)} />
           <Button label="Disabled" disabled />
           <Button label="Saving" loading />
         </View>

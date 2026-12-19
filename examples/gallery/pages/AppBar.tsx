@@ -1,5 +1,6 @@
 import { signal, View } from "nsh";
-import { MaterialIcon, AppBar, Button, IconButton, ThemeProvider, type ThemeProviderRef } from "nsh-m3";
+import { Icon, AppBar, Button, IconButton, ThemeProvider, type ThemeProviderRef } from "nsh-m3";
+import { outlined } from "../../../src/icon/tsx";
 import { row, Section } from "../shared";
 
 export function AppBarPage() {
@@ -14,7 +15,7 @@ export function AppBarPage() {
             variant={starred() ? "tonal" : "text"}
             onPress={() => starred.set(!starred())}
           >
-            <MaterialIcon name="star" />
+            <Icon source={outlined.STAR} />
           </IconButton>
         </AppBar>
       </Section>

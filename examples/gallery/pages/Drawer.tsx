@@ -1,5 +1,6 @@
 import { signal } from "nsh";
-import { MaterialIcon, AppBar, Drawer, IconButton, Sidebar, SidebarItem } from "nsh-m3";
+import { Icon, AppBar, Drawer, IconButton, Sidebar, SidebarItem } from "nsh-m3";
+import { outlined } from "../../../src/icon/tsx";
 import { Section } from "../shared";
 
 export function DrawerPage() {
@@ -11,7 +12,7 @@ export function DrawerPage() {
         title={folder()}
         navigation={
           <IconButton accessibilityLabel="Open folders" onPress={() => open.set(true)}>
-            <MaterialIcon name="menu" />
+            <Icon source={outlined.MENU} />
           </IconButton>
         }
       />

@@ -1,5 +1,6 @@
 import { signal, Text, View } from "nsh";
-import { MaterialIcon, Button, Card, M3 } from "nsh-m3";
+import { Icon, Button, Card, M3 } from "nsh-m3";
+import { outlined } from "../../../src/icon/tsx";
 import { row, Section } from "../shared";
 
 export function CardPage() {
@@ -11,7 +12,7 @@ export function CardPage() {
         <View style={row}>
           {(["filled", "elevated", "outlined"] as const).map((variant) => (
             <Card variant={variant} style={{ flexGrow: 1, flexBasis: 168, gap: 24, padding: 20 }}>
-              <MaterialIcon name="creditCard" size={28} />
+              <Icon source={outlined.CREDIT_CARD} size={28} />
               <Text style={M3.typography("titleMedium")}>{variant[0].toUpperCase() + variant.slice(1)}</Text>
             </Card>
           ))}
