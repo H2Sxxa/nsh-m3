@@ -6,7 +6,12 @@ import { Section } from "../shared";
 export function SidebarPage() {
   const selected = signal("Starred");
   return (
-    <Section title="Destinations and collapsible groups">
+    <Section
+      title="Destinations and collapsible groups"
+      code={() =>
+        `<Sidebar header={<Text>Current destination: ${selected()}</Text>}>\n  <SidebarItem label="All files" selected={${selected() === "All files"}} onPress={() => selected.set("All files")} />\n  <SidebarGroup label="Library" defaultExpanded>\n    <SidebarItem label="Starred" selected={${selected() === "Starred"}} onPress={() => selected.set("Starred")} />\n    <SidebarItem label="Recent" selected={${selected() === "Recent"}} onPress={() => selected.set("Recent")} />\n    <SidebarItem label="Shared" disabled />\n  </SidebarGroup>\n</Sidebar>`
+      }
+    >
       <Sidebar style={{ width: "100%", maxWidth: 320, height: 320 }}
         header={<Text>Current destination: {selected()}</Text>}>
         <SidebarItem label="All files" icon={<Icon source={outlined.LAYERS} />}

@@ -6,7 +6,12 @@ import { row, Section } from "../shared";
 export function Variants() {
   const selected = signal("filled");
   return (
-    <Section title="Variants">
+    <Section
+      title="Variants"
+      code={() =>
+        `<Button\n  label="${selected()[0].toUpperCase() + selected().slice(1)}"\n  variant="${selected()}"\n  onPress={() => {}}\n/>`
+      }
+    >
       <View style={row}>
         {(["filled", "elevated", "tonal", "outlined", "text"] as const).map((variant) => (
           <Button
@@ -37,7 +42,12 @@ export function ButtonPage() {
   return (
     <>
       <Variants />
-      <Section title="Icons and states">
+      <Section
+        title="Icons and states"
+        code={() =>
+          `<Button\n  label="${additions() ? "Added " + additions() : "Add"}"\n  leadingIcon={<Icon source={outlined.ADD} />}\n  onPress={() => additions.update((n) => n + 1)}\n/>\n<Button label="Disabled" disabled />\n<Button label="Saving" loading />`
+        }
+      >
         <View style={row}>
           <Button label={additions() ? "Added " + additions() : "Add"} leadingIcon={<Icon source={outlined.ADD} />} onPress={() => additions.update((n) => n + 1)} />
           <Button label="Reset" variant="tonal" trailingIcon={<Icon source={outlined.REFRESH} />} onPress={() => additions.set(0)} />
@@ -45,7 +55,12 @@ export function ButtonPage() {
           <Button label="Saving" loading />
         </View>
       </Section>
-      <Section title="Shape and press feedback">
+      <Section
+        title="Shape and press feedback"
+        code={() =>
+          `<Button label="Round" shape="round" ripple={${ripple()}} />\n<Button label="Square" shape="square" ripple={${ripple()}} />\n<Button label="16 → 4" size={48} radius={16} pressedRadius={4} ripple={${ripple()}} />`
+        }
+      >
         <View style={row}>
           <Button label="Round" shape="round" ripple={ripple()} />
           <Button label="Square" shape="square" ripple={ripple()} />
@@ -57,7 +72,10 @@ export function ButtonPage() {
             ripple={false} onPress={() => ripple.set(!ripple())} />
         </View>
       </Section>
-      <Section title="Sizes">
+      <Section
+        title="Sizes"
+        code={`<Button size="extraSmall" label="XS" />\n<Button size="small" label="S" />\n<Button size="medium" label="M" />\n<Button size="large" label="L" />\n<Button size="extraLarge" label="XL" />`}
+      >
         <View style={row}>
           {sizes.map(([label, size, description]) => (
             <Button size={size} label={label} onPress={() => sizeLabel.set(description)} />

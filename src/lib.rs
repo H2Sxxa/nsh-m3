@@ -32,6 +32,7 @@ pub use components::sidebar::{
     Sidebar, SidebarGroup, SidebarGroupProps, SidebarItem, SidebarItemProps, SidebarProps, sidebar,
     sidebar_group, sidebar_item,
 };
+pub use components::slider::{Slider, SliderEvent, SliderProps, SliderSize, slider};
 pub use components::theme_reveal::{
     ThemeReveal, ThemeRevealProps, ThemeToggleButton, ThemeToggleButtonProps, theme_reveal,
     theme_toggle_button,
@@ -60,6 +61,7 @@ fn native(registry: &mut Registry) {
         .register::<Sidebar>()
         .register::<SidebarGroup>()
         .register::<SidebarItem>()
+        .register::<Slider>()
         .register::<ThemeReveal>()
         .register::<ThemeToggleButton>()
         .register::<theme::ThemeProvider>()

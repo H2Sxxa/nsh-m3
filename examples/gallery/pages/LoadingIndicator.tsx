@@ -5,7 +5,10 @@ import { row, Section } from "../shared";
 export function LoadingIndicatorPage() {
   return (
     <>
-      <Section title="Configurations">
+      <Section
+        title="Configurations"
+        code={`<LoadingIndicator />\n<ContainedLoadingIndicator />`}
+      >
         <View style={row}>
           <View style={{ alignItems: "center", gap: 8 }}>
             <LoadingIndicator />
@@ -17,7 +20,10 @@ export function LoadingIndicatorPage() {
           </View>
         </View>
       </Section>
-      <Section title="Shape sequences">
+      <Section
+        title="Shape sequences"
+        code={`<LoadingIndicator shapes={["softBurst", "pentagon", "oval"]} />\n<LoadingIndicator size={24} shapes={["pill", "sunny", "cookie4Sided"]} />`}
+      >
         <View style={{ ...row, alignItems: "flex-start" }}>
           <View style={{ alignItems: "center", gap: 8 }}>
             <LoadingIndicator shapes={["softBurst", "pentagon", "oval"]} />
@@ -29,7 +35,10 @@ export function LoadingIndicatorPage() {
           </View>
         </View>
       </Section>
-      <Section title="Inside an action">
+      <Section
+        title="Inside an action"
+        code={`<Button\n  label="Saving"\n  variant="tonal"\n  disabled\n  leadingIcon={<LoadingIndicator size={18} shapes={["softBurst", "pill", "oval"]} />}\n/>`}
+      >
         <Button
           label="Saving"
           variant="tonal"

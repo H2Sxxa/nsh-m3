@@ -1,5 +1,6 @@
 import { signal, Text, View } from "nsh";
 import { Button, ThemeProvider, type ColorScheme, type ThemeProviderRef } from "nsh-m3";
+import { Section } from "../shared";
 
 function swatch(label: string, colors: ColorScheme) {
   return (
@@ -15,7 +16,13 @@ export function ThemeProviderPage() {
   const override = signal(true);
   const section = { padding: 12, gap: 8, borderRadius: 16 } as const;
   return (
-    <View style={{ gap: 12 }}>
+    <Section
+      title="Nested theme scopes"
+      code={() =>
+        `<ThemeProvider seed="#008577">\n  <ThemeProvider colors={${override() ? '{ primary: { light: "#61408e", dark: "#d7baff" } }' : "undefined"}}>\n    <Button label="${override() ? "Inherit primary" : "Override primary"}" />\n  </ThemeProvider>\n  <ThemeProvider seed="#6750a4">\n    <Button label="Inner" />\n  </ThemeProvider>\n</ThemeProvider>`
+      }
+    >
+      <View style={{ gap: 12 }}>
       <Button label="Automatic" />
       <ThemeProvider
         style={section}
@@ -55,5 +62,6 @@ export function ThemeProviderPage() {
         <Button label="Sibling" />
       </ThemeProvider>
     </View>
+    </Section>
   );
 }

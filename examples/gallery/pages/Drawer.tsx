@@ -7,7 +7,12 @@ export function DrawerPage() {
   const open = signal(false);
   const folder = signal("Inbox");
   return (
-    <Section title="Modal navigation">
+    <Section
+      title="Modal navigation"
+      code={() =>
+        `<Drawer open={${open()}} accessibilityLabel="Folders" onDismiss={() => open.set(false)}>\n  <Sidebar style={{ width: "100%", height: "100%" }}>\n    <SidebarItem label="${folder()}" selected onPress={() => open.set(false)} />\n  </Sidebar>\n</Drawer>`
+      }
+    >
       <AppBar
         title={folder()}
         navigation={

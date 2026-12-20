@@ -8,7 +8,10 @@ export function CardPage() {
   const elevation = signal(3.5);
   return (
     <>
-      <Section title="Variants">
+      <Section
+        title="Variants"
+        code={`<Card variant="filled" style={{ padding: 20 }}>...</Card>\n<Card variant="elevated" style={{ padding: 20 }}>...</Card>\n<Card variant="outlined" style={{ padding: 20 }}>...</Card>`}
+      >
         <View style={row}>
           {(["filled", "elevated", "outlined"] as const).map((variant) => (
             <Card variant={variant} style={{ flexGrow: 1, flexBasis: 168, gap: 24, padding: 20 }}>
@@ -18,7 +21,12 @@ export function CardPage() {
           ))}
         </View>
       </Section>
-      <Section title="Corners and elevation">
+      <Section
+        title="Corners and elevation"
+        code={() =>
+          `<Card variant="elevated" radius={${radius()}} elevation={${elevation()}} style={{ padding: 28 }}>\n  <Text style={M3.typography("titleLarge")}>Radius ${radius()}</Text>\n  <Text>Elevation ${elevation()}</Text>\n</Card>`
+        }
+      >
         <Card variant="elevated" radius={radius()} elevation={elevation()} style={{ padding: 28, gap: 8 }}>
           <Text style={M3.typography("titleLarge")}>{() => "Radius " + radius()}</Text>
           <Text>{() => "Elevation " + elevation()}</Text>

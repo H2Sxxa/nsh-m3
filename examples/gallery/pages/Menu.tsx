@@ -13,7 +13,12 @@ export function MenuPage() {
 
   return (
     <>
-      <Section title="Basic & destructive actions">
+      <Section
+        title="Basic & destructive actions"
+        code={() =>
+          `<Menu trigger={<Button label="Open menu" variant="tonal" />}>\n  <MenuItem label="Cut" leadingIcon={<Icon source={outlined.CONTENT_CUT} size={20} />} trailingText="Ctrl+X" onSelect={() => {}} />\n  <MenuItem label="Copy" leadingIcon={<Icon source={outlined.CONTENT_COPY} size={20} />} trailingText="Ctrl+C" onSelect={() => {}} />\n  <MenuDivider />\n  <MenuItem label="Delete" leadingIcon={<Icon source={outlined.DELETE} size={20} />} destructive onSelect={() => {}} />\n</Menu>\n// Last selected: ${lastAction()}`
+        }
+      >
         <View style={{ ...row, gap: 16 }}>
           <Menu
             trigger={<Button label="Open menu" variant="tonal" />}
@@ -78,7 +83,12 @@ export function MenuPage() {
         </View>
       </Section>
 
-      <Section title="Checkable & radio items">
+      <Section
+        title="Checkable & radio items"
+        code={() =>
+          `<Menu trigger={<Button label="View options" variant="outlined" />}>\n  <MenuItem label="Line numbers" checked={${showLineNumbers()}} closeOnSelect={false} onSelect={() => {}} />\n  <MenuItem label="Word wrap" checked={${wordWrap()}} closeOnSelect={false} onSelect={() => {}} />\n  <MenuDivider />\n  <MenuItem label="Sort by ${sortOrder()}" role="menuitemradio" checked onSelect={() => {}} />\n</Menu>`
+        }
+      >
         <View style={{ ...row, gap: 16 }}>
           <Menu trigger={<Button label="View options" variant="outlined" />}>
             <MenuItem

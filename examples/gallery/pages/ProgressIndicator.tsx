@@ -30,7 +30,12 @@ export function ProgressIndicatorPage() {
         </View>
       </Section>
 
-      <Section title="Linear progress">
+      <Section
+        title="Linear progress"
+        code={() =>
+          `<LinearProgressIndicator value={${progress()}} wavy={${wavy()}} />\n<LinearProgressIndicator value={${progress()}} wavy={${wavy()}} thickness={8} amplitude={4} />\n<LinearProgressIndicator wavy={${wavy()}} />`
+        }
+      >
         <View style={{ gap: 16 }}>
           <View style={{ gap: 8 }}>
             <Text class="text-m3-on-surface-variant" style={M3.typography("bodySmall")}>
@@ -53,7 +58,12 @@ export function ProgressIndicatorPage() {
         </View>
       </Section>
 
-      <Section title="Circular progress">
+      <Section
+        title="Circular progress"
+        code={() =>
+          `<CircularProgressIndicator value={${progress()}} wavy={${wavy()}} />\n<CircularProgressIndicator value={${progress()}} wavy={${wavy()}} size={64} thickness={6} amplitude={2.2} />\n<CircularProgressIndicator wavy={${wavy()}} />`
+        }
+      >
         <View style={{ ...row, gap: 28 }}>
           <View style={{ alignItems: "center", gap: 8 }}>
             <CircularProgressIndicator value={progress()} wavy={wavy()} />

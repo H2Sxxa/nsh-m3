@@ -8,7 +8,12 @@ export function AppBarPage() {
   const starred = signal(false);
   return (
     <>
-      <Section title="Title and actions">
+      <Section
+        title="Title and actions"
+        code={() =>
+          `<AppBar title="${starred() ? "Starred" : "All files"}">\n  <IconButton\n    accessibilityLabel="Toggle starred files"\n    variant="${starred() ? "tonal" : "text"}"\n    onPress={() => starred.set(!starred())}\n  >\n    <Icon source={outlined.STAR} />\n  </IconButton>\n</AppBar>`
+        }
+      >
         <AppBar title={starred() ? "Starred" : "All files"}>
           <IconButton
             accessibilityLabel="Toggle starred files"
@@ -19,7 +24,10 @@ export function AppBarPage() {
           </IconButton>
         </AppBar>
       </Section>
-      <Section title="Scoped color roles">
+      <Section
+        title="Scoped color roles"
+        code={`<ThemeProvider components={{ appBar: { containerColor: "primaryContainer" } }}>\n  <AppBar title="Theme default" />\n  <AppBar title="Instance override" containerColor="secondaryContainer" />\n</ThemeProvider>`}
+      >
         <ThemeProvider ref={scope} components={{ appBar: { containerColor: "primaryContainer" } }}>
           <AppBar testID="scoped-bar" title="Theme default" />
           <AppBar testID="local-bar" title="Instance override" containerColor="secondaryContainer" />
