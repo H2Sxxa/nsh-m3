@@ -1,6 +1,6 @@
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use nsh_core::TransitionFallback;
+use nsh_core::{time::Instant, TransitionFallback};
 use nsh_core::prelude::*;
 use nsh_core::shader::{Shader, TransitionKey};
 

@@ -1,9 +1,9 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Instant;
 
 use nsh_core::element::ImageSrc;
 use nsh_core::prelude::*;
+use nsh_core::time::Instant;
 
 use crate::shape::{SpinnerShape, morph_markup, morph_sequence, shape_scale_factor};
 use crate::theme::theme;
