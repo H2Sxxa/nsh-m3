@@ -20,6 +20,14 @@ pub use components::loading_indicator::{
     ContainedLoadingIndicator, LoadingIndicator, LoadingIndicatorProps, contained_loading_indicator,
     loading_indicator,
 };
+pub use components::menu::{
+    Menu, MenuDivider, MenuDividerProps, MenuEvent, MenuItem, MenuItemEvent, MenuItemProps,
+    MenuProps, menu, menu_divider, menu_item,
+};
+pub use components::progress_indicator::{
+    CircularProgressIndicator, CircularProgressIndicatorProps, LinearProgressIndicator,
+    LinearProgressIndicatorProps, circular_progress_indicator, linear_progress_indicator,
+};
 pub use components::sidebar::{
     Sidebar, SidebarGroup, SidebarGroupProps, SidebarItem, SidebarItemProps, SidebarProps, sidebar,
     sidebar_group, sidebar_item,
@@ -41,6 +49,11 @@ fn native(registry: &mut Registry) {
         .register::<Icon>()
         .register::<LoadingIndicator>()
         .register::<ContainedLoadingIndicator>()
+        .register::<LinearProgressIndicator>()
+        .register::<CircularProgressIndicator>()
+        .register::<Menu>()
+        .register::<MenuItem>()
+        .register::<MenuDivider>()
         .register::<Button>()
         .register::<IconButton>()
         .register::<Card>()

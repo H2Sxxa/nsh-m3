@@ -59,9 +59,13 @@ impl Elevation {
 
     /// Approximate a raised surface with key and ambient NSH shadows.
     pub fn style(self, shadow: Color) -> Style {
+        self.apply_shadow(StyleRefinement::default(), shadow).into()
+    }
+
+    pub(crate) fn apply_shadow(self, style: StyleRefinement, shadow: Color) -> StyleRefinement {
         let height = self.height();
         if height == 0.0 {
-            return StyleRefinement::default().shadow_none().into();
+            return style.shadow_none();
         }
         let layer = |offset, blur, opacity: f32| BoxShadow {
             offset_x: px(0.0),
@@ -71,11 +75,9 @@ impl Elevation {
             color: Hsla::from(shadow).opacity(opacity).into(),
             inset: false,
         };
-        StyleRefinement::default()
-            .shadow([
-                layer(height, height * 2.0 + 1.0, 0.15),
-                layer(1.0, height.min(4.0) + 1.0, 0.30),
-            ])
-            .into()
+        style.shadow([
+            layer(height, height * 2.0 + 1.0, 0.15),
+            layer(1.0, height.min(4.0) + 1.0, 0.30),
+        ])
     }
 }

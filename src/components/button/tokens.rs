@@ -35,7 +35,7 @@ pub enum ButtonShape {
     Square,
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub(super) struct Metrics {
     pub height: f32,
     pub padding: f32,
@@ -120,8 +120,8 @@ impl Metrics {
             if height < upper.height {
                 let t = (height - lower.height) / (upper.height - lower.height);
                 let mix = |a: f32, b: f32| a + (b - a) * t;
-                let a = lower.label;
-                let b = upper.label;
+                let a = &lower.label;
+                let b = &upper.label;
                 return Self {
                     height,
                     padding: mix(lower.padding, upper.padding),
@@ -135,6 +135,7 @@ impl Metrics {
                         line_height: mix(a.line_height, b.line_height),
                         letter_spacing: mix(a.letter_spacing, b.letter_spacing),
                         font_weight: mix(a.font_weight.into(), b.font_weight.into()).round() as u16,
+                        font_family: a.font_family.clone().or_else(|| b.font_family.clone()),
                     },
                 };
             }

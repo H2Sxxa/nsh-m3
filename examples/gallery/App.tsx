@@ -16,6 +16,8 @@ import { ColorsPage, galleryTheme } from "./pages/Colors";
 import { MotionPage, ShapesPage, TypographyPage } from "./pages/Foundations";
 import { IconButtonPage } from "./pages/IconButton";
 import { LoadingIndicatorPage } from "./pages/LoadingIndicator";
+import { MenuPage } from "./pages/Menu";
+import { ProgressIndicatorPage } from "./pages/ProgressIndicator";
 import { SidebarPage } from "./pages/Sidebar";
 import { ThemeProviderPage } from "./pages/ThemeProvider";
 
@@ -49,6 +51,8 @@ function Gallery() {
         { title: "Drawer", icon: outlined.SIDE_NAVIGATION, screen: DrawerPage },
         { title: "Sidebar", icon: outlined.VIEW_SIDEBAR, screen: SidebarPage },
         { title: "Loading indicator", icon: outlined.ANIMATION, screen: LoadingIndicatorPage },
+        { title: "Progress indicator", icon: outlined.PENDING, screen: ProgressIndicatorPage },
+        { title: "Menu", icon: outlined.MORE_VERT, screen: MenuPage },
         { title: "ThemeProvider", icon: outlined.LAYERS, screen: ThemeProviderPage },
       ],
     },

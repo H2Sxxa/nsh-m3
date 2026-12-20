@@ -1,6 +1,10 @@
 use std::rc::Rc;
 
-use nsh_core::{Color, prelude::*};
+use nsh_core::{
+    Color,
+    element::{Style, StyleRefinement},
+    prelude::*,
+};
 
 use super::{
     ColorOverrides, ColorRole, ColorScheme, ComponentDefaults, Design, M3Theme, MotionToken,
@@ -110,7 +114,7 @@ pub fn ThemeProvider(props: ThemeProviderProps, cx: Scope<NoEvent>) -> impl Into
         let mut design = parent_design.map(|parent| parent.get()).unwrap_or_default();
         props.theme.with(|local| {
             if let Some(local) = local {
-                design.apply(local.shapes, local.typography, local.components);
+                design.apply(local.shapes, local.typography.clone(), local.components);
             }
         });
         design.apply(
@@ -122,7 +126,7 @@ pub fn ThemeProvider(props: ThemeProviderProps, cx: Scope<NoEvent>) -> impl Into
             let patch = &local.design;
             design.apply(
                 Some(patch.shapes),
-                Some(patch.typography),
+                Some(patch.typography.clone()),
                 Some(patch.components),
             );
         });
@@ -183,6 +187,19 @@ pub fn ThemeProvider(props: ThemeProviderProps, cx: Scope<NoEvent>) -> impl Into
             }
         })
         .text_color(move || colors.get().adaptive(|c| c.on_surface))
+        .state_inline_style(move || {
+            settings.with(|design| {
+                design
+                    .typography
+                    .plain_font
+                    .as_ref()
+                    .map_or_else(Style::default, |family| {
+                        StyleRefinement::default()
+                            .font_family(family.clone())
+                            .into()
+                    })
+            })
+        })
         .child(dynamic(move || {
             let render = props.render.get()?;
             let palette = colors.get();

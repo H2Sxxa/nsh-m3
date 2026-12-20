@@ -98,7 +98,7 @@ enum Kind {
     Icon,
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, PartialEq)]
 struct Appearance {
     variant: ButtonVariant,
     metrics: Metrics,

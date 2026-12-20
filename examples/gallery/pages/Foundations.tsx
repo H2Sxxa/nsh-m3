@@ -9,14 +9,24 @@ export function TypographyPage() {
       {roles.map((role) => (
         <Section title={role[0].toUpperCase() + role.slice(1)}>
           {(["Large", "Medium", "Small"] as const).map((size) => {
-            const name: TypographyToken = `${role}${size}`;
-            const style = M3.typography(name);
+            const baseline: TypographyToken = `${role}${size}`;
+            const emphasized: TypographyToken = `${role}${size}Emphasized`;
+            const baseStyle = M3.typography(baseline);
+            const emphStyle = M3.typography(emphasized);
             return (
-              <View style={{ gap: 4 }}>
-                <Text style={style}>Aa {size}</Text>
-                <Text class="text-m3-on-surface-variant" style={M3.typography("bodySmall")}>
-                  {name} · {style.fontSize} / {style.lineHeight} · {style.fontWeight}
-                </Text>
+              <View style={{ ...row, gap: 24, alignItems: "flex-start" }}>
+                <View style={{ flexGrow: 1, flexBasis: 220, gap: 4 }}>
+                  <Text style={baseStyle}>Aa {size}</Text>
+                  <Text class="text-m3-on-surface-variant" style={M3.typography("bodySmall")}>
+                    {baseline} · {baseStyle.fontSize} / {baseStyle.lineHeight} · {baseStyle.fontWeight}
+                  </Text>
+                </View>
+                <View style={{ flexGrow: 1, flexBasis: 220, gap: 4 }}>
+                  <Text style={emphStyle}>Aa {size}</Text>
+                  <Text class="text-m3-on-surface-variant" style={M3.typography("bodySmall")}>
+                    {emphasized} · {emphStyle.fontSize} / {emphStyle.lineHeight} · {emphStyle.fontWeight}
+                  </Text>
+                </View>
               </View>
             );
           })}
