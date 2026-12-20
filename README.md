@@ -1,0 +1,173 @@
+# nsh-m3
+
+**Material 3 Expressive (M3E) components and design system for [Native Shell (NSH)](https://github.com/longbridge/nsh).**
+
+`nsh-m3` is an NSH module (`nshm` crate, `#[native_module("nsh-m3")]`) written in Rust that works in both **TSX** and **pure Rust** NSH apps. It layers Material 3 Expressive visual design, dynamic color schemes, spring motion physics, 35 morphing shapes, and Material Symbols icons over `nsh-core` and `nsh-base` — rendered through each platform's own native views.
+
+---
+
+## Highlights
+
+- **Dynamic Color & Theming** — Seed-based Material You palette generation (`tonalSpot`, `vibrant`, `expressive`, `neutral`, `monochrome`, `fidelity`, `content`), contrast tuning, scoped `ThemeProvider`, `M3` theme API, and circular `ThemeReveal` transitions.
+- **M3E Typography Scale** — All 30 tokens (15 Baseline + 15 Emphasized) with `brandFont` / `plainFont` separation.
+- **Expressive Spring Motion** — Official Spatial & Effects spring tokens (`fastSpatial`, `defaultSpatial`, `slowSpatial`, `fastEffects`, `defaultEffects`, `slowEffects`), honoring `reduceMotion` across every component.
+- **35 Morphing Material Shapes** — Complete AndroidX `MaterialShape` catalog with spring-animated `<Shape>` morphing and polygon `<LoadingIndicator>`.
+- **Native Pointer & Gesture Physics** — Pointer-captured 1:1 dragging for `Switch`, `Slider`, `TimePicker` dial, `Carousel` mask-clipping with fling snap, `BottomSheet` pull-to-dismiss, and `Snackbar` swipe-to-dismiss.
+- **Material Symbols** — Tree-shakable SVG icon catalog (`outlined` / `rounded` / `sharp`) tinted via `currentColor`.
+
+---
+
+## Installation
+
+Install `nsh-m3` as an NSH module (`nshm`) in your app directory:
+
+```sh
+# From crates.io
+nsh add nsh-m3
+
+# From GitHub
+nsh add github:H2Sxxa/nsh-m3
+
+# Or from a local checkout
+nsh add --path ../nsh-m3
+```
+
+`nsh add` records `nsh-m3` in `nsh.json` `"dependencies"`, pins it in `nsh.lock`, and makes it available to both TSX and Rust code.
+
+---
+
+## Quick Start
+
+### In a TSX App (`nsh init my-app --template ts`)
+
+Run `nsh check` after `nsh add` so NSH generates `.nsh/types/nsh-m3.d.ts`, then import components from `"nsh-m3"` in `App.tsx`:
+
+```tsx
+import { mount, signal, View } from "nsh";
+import { Window } from "nsh/desktop";
+import {
+  AppBar,
+  Button,
+  Switch,
+  TextField,
+  ThemeProvider,
+  ThemeReveal,
+  ThemeToggleButton,
+} from "nsh-m3";
+
+function App() {
+  const name = signal("Ada Lovelace");
+  const notifications = signal(true);
+
+  return (
+    <ThemeReveal>
+      <ThemeProvider seed="#6750A4" scheme="expressive" class="flex-1 flex-col">
+        <AppBar title="NSH M3">
+          <ThemeToggleButton />
+        </AppBar>
+        <View class="flex-col gap-4 p-6" style={{ maxWidth: 420 }}>
+          <TextField
+            variant="outlined"
+            label="Full name"
+            value={name()}
+            onChange={({ value }) => name.set(value)}
+          />
+          <Switch
+            checked={notifications()}
+            icons
+            label="Enable notifications"
+            onChange={({ checked }) => notifications.set(checked)}
+          />
+          <Button label="Continue" variant="filled" />
+        </View>
+      </ThemeProvider>
+    </ThemeReveal>
+  );
+}
+
+mount(() => <Window id="main" title="My M3 App">{App}</Window>);
+```
+
+### In a Rust App (`nsh init my-app --template rust`)
+
+Add `nsh-m3` to `Cargo.toml` and compose directly with the Rust builder functions (`theme_provider`, `app_bar`, `button`, `switch`, `text_field`, etc.):
+
+```rust
+use nsh_core::prelude::*;
+use nsh_m3::{ButtonVariant, TextFieldVariant, app_bar, button, switch, text_field, theme_provider};
+
+#[component]
+pub fn App() -> impl IntoElement {
+    let name = signal(SharedString::from("Ada Lovelace"));
+    let notifications = signal(true);
+
+    theme_provider()
+        .flex_1()
+        .flex_col()
+        .child(app_bar().title("NSH M3"))
+        .child(
+            view()
+                .flex_col()
+                .gap(px(16.0))
+                .p(px(24.0))
+                .max_w(px(420.0))
+                .child(
+                    text_field()
+                        .variant(TextFieldVariant::Outlined)
+                        .label(Some("Full name".into()))
+                        .value(name)
+                        .on_change(move |v: &String| name.set(SharedString::from(v.clone()))),
+                )
+                .child(
+                    switch()
+                        .checked(notifications)
+                        .icons(true)
+                        .label(Some("Enable notifications".into()))
+                        .on_change(move |checked: &bool| notifications.set(*checked)),
+                )
+                .child(button().label("Continue").variant(Some(ButtonVariant::Filled))),
+        )
+}
+```
+
+---
+
+## Components
+
+| Category | Exports (`nsh-m3`) |
+| :--- | :--- |
+| **Foundations** | `ThemeProvider`, `ThemeReveal`, `ThemeToggleButton`, `Shape` (35 M3E shapes), `Icon`, `M3` |
+| **Actions** | `Button`, `IconButton` (toggle + narrow/default/wide), `ButtonGroup`, `ButtonGroupItem`, `SplitButton`, `Fab`, `ExtendedFab`, `FabMenu`, `FabMenuItem`, `Toolbar` |
+| **Selection & Inputs** | `Switch`, `Checkbox`, `RadioGroup`, `RadioButton`, `Chip`, `Slider`, `TextField`, `Menu`, `MenuItem`, `MenuDivider`, `Submenu`, `ContextMenu`, `DatePicker`, `DatePickerDialog`, `DatePickerPopover`, `TimePicker`, `TimePickerDialog`, `TimePickerPopover` |
+| **Communication** | `LoadingIndicator`, `ContainedLoadingIndicator`, `LinearProgressIndicator`, `CircularProgressIndicator`, `Badge`, `Snackbar`, `Tooltip` |
+| **Containment** | `Card`, `List`, `ListItem`, `Dialog`, `BottomSheet`, `SideSheet`, `Carousel`, `CarouselItem`, `Divider` |
+| **Navigation** | `AppBar`, `Drawer`, `Sidebar`, `SidebarGroup`, `SidebarItem`, `NavigationRail`, `NavigationRailItem`, `NavigationBar`, `NavigationBarItem`, `Tabs`, `Tab`, `SearchBar`, `SearchView` |
+
+---
+
+## Running & Checking the Gallery
+
+The interactive gallery in `examples/gallery` demonstrates every component with live, reactive code snippets:
+
+```sh
+cd examples/gallery
+nsh check    # cargo check + tsc against generated .nsh/types
+nsh build    # bundle & validate TSX + native crate
+nsh test     # run headless tests
+nsh run      # launch the gallery (--target windows, macos, linux, ios, android, web)
+```
+
+For the Rust crate alone:
+
+```sh
+cargo check --all-targets
+cargo test
+```
+
+---
+
+## Roadmap
+
+See [docs/m3e-components-todo.md](docs/m3e-components-todo.md) for the full Material 3 Expressive checklist.
+
+- Variable font custom axes (`GRAD` / `ROND` / `opsz` / `wdth`) will be enabled once upstream [`longbridge/nsh`](https://github.com/longbridge/nsh) adds `font-variation-settings` support.

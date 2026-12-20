@@ -1,0 +1,216 @@
+use crate::components::button::ButtonEvent;
+use crate::interaction::{Ripple, state_layer};
+use crate::theme::{MotionToken, ShapeToken, TypographyToken, design, theme};
+use nsh_core::prelude::*;
+
+/// Visual style of a Material 3 [`List`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PropEnum)]
+pub enum ListVariant {
+    /// Standard contiguous list on surface.
+    #[default]
+    Standard,
+    /// M3 Expressive segmented card list with 2dp gaps, outer 16dp / inner 4dp corners, and selection shape morph.
+    Segmented,
+}
+
+#[derive(Clone, Copy)]
+struct ListContext {
+    variant: Prop<ListVariant>,
+    count: Signal<usize>,
+}
+
+/// Properties for [`List`].
+#[derive(Debug, Clone, PartialEq, Props)]
+pub struct ListProps {
+    /// `standard` or M3 Expressive `segmented` list style.
+    #[prop(default)]
+    pub variant: Prop<ListVariant>,
+    /// [`ListItem`] children.
+    pub children: Prop<Children>,
+}
+
+/// A Material 3 List supporting Standard and M3 Expressive Segmented styles.
+#[component]
+pub fn List(props: ListProps) -> impl IntoElement {
+    let count = signal(0usize);
+    provide_context(ListContext {
+        variant: props.variant,
+        count,
+    });
+
+    view()
+        .flex_col()
+        .w_full()
+        .style_with(move |s| match props.variant.get() {
+            ListVariant::Standard => s.gap(px(0.0)),
+            ListVariant::Segmented => s.gap(px(2.0)),
+        })
+        .child(props.children)
+}
+
+/// Properties for [`ListItem`].
+#[derive(Debug, Clone, PartialEq, Props)]
+pub struct ListItemProps {
+    /// Primary headline text.
+    pub headline: Prop<SharedString>,
+    /// Optional supporting description below the headline.
+    pub supporting_text: Prop<Option<SharedString>>,
+    /// Optional small overline text above the headline.
+    pub overline: Prop<Option<SharedString>>,
+    /// Optional leading avatar, icon, or control slot.
+    pub leading: Prop<Option<Slot>>,
+    /// Optional trailing icon, metadata, or control slot.
+    pub trailing: Prop<Option<Slot>>,
+    /// Whether this item is selected.
+    #[prop(default)]
+    pub selected: Prop<bool>,
+    /// Disable interaction.
+    #[prop(default)]
+    pub disabled: Prop<bool>,
+    /// Enable press interaction and ripple (`true` by default).
+    #[prop(default = true)]
+    pub interactive: Prop<bool>,
+}
+
+/// A Material 3 ListItem with headline, overline, supporting text, leading/trailing slots,
+/// and true M3E Segmented per-item corner morphing.
+#[component]
+pub fn ListItem(props: ListItemProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
+    let ctx = use_context::<ListContext>();
+    let my_index = ctx
+        .map(|c| {
+            let idx = c.count.get_untracked();
+            c.count.set(idx + 1);
+            idx
+        })
+        .unwrap_or(0);
+
+    let segmented = move || {
+        ctx.map(|c| c.variant.get() == ListVariant::Segmented)
+            .unwrap_or(false)
+    };
+    let ripple = Ripple::new(move || props.interactive.get() && !props.disabled.get());
+
+    let bg = move || {
+        if props.selected.get() {
+            theme().adaptive(|c| c.secondary_container)
+        } else if segmented() {
+            theme().adaptive(|c| c.surface_container_low)
+        } else {
+            AdaptiveColor::TRANSPARENT
+        }
+    };
+    let fg = move || {
+        if props.disabled.get() {
+            theme().adaptive(|c| c.on_surface).opacity(0.38)
+        } else if props.selected.get() {
+            theme().adaptive(|c| c.on_secondary_container)
+        } else {
+            theme().adaptive(|c| c.on_surface)
+        }
+    };
+
+    let overline_el = dynamic(move || {
+        let overline = props.overline.get()?;
+        Some(
+            text(overline)
+                .text_color(|| theme().adaptive(|c| c.on_surface_variant))
+                .state_inline_style(|| {
+                    design(|d| d.typography.resolve(TypographyToken::LabelSmall).style())
+                }),
+        )
+    });
+
+    let supporting_el = dynamic(move || {
+        let sup = props.supporting_text.get()?;
+        Some(
+            text(sup)
+                .text_color(|| theme().adaptive(|c| c.on_surface_variant))
+                .state_inline_style(|| {
+                    design(|d| d.typography.resolve(TypographyToken::BodyMedium).style())
+                }),
+        )
+    });
+
+    let button = nsh_base::button()
+        .disabled(move || props.disabled.get() || !props.interactive.get())
+        .selected(props.selected)
+        .accessibility_label(move || Some(props.headline.get()))
+        .flex_row()
+        .items_center()
+        .w_full()
+        .min_h(px(56.0))
+        .px(px(16.0))
+        .py(px(10.0))
+        .bg(bg)
+        .text_color(fg)
+        .style_with(move |s| {
+            if !segmented() {
+                return s.rounded_t(px(0.0)).rounded_b(px(0.0));
+            }
+            let outer = design(|d| d.shapes.corner(ShapeToken::Large));
+            let inner = design(|d| d.shapes.corner(ShapeToken::ExtraSmall));
+            if props.selected.get() {
+                // M3E selected segmented list item morphs all 4 corners to large pill-card radius.
+                s.rounded_t(px(outer)).rounded_b(px(outer))
+            } else {
+                let total = ctx.map(|c| c.count.get()).unwrap_or(1).max(1);
+                let top_r = if my_index == 0 { outer } else { inner };
+                let bot_r = if my_index + 1 >= total { outer } else { inner };
+                s.rounded_t(px(top_r)).rounded_b(px(bot_r))
+            }
+        })
+        .app_class("transition-[colors,border-radius]")
+        .ease_spring(MotionToken::FastSpatial.spring())
+        .hover(|s| {
+            s.bg(move || {
+                if props.interactive.get() {
+                    state_layer(bg(), fg(), 0.08)
+                } else {
+                    bg()
+                }
+            })
+        })
+        .focus_visible(|s| {
+            s.outline(px(2.0))
+                .outline_offset(px(-2.0))
+                .outline_color(|| theme().adaptive(|c| c.primary))
+        })
+        .on_press(move || cx.emit(ButtonEvent::Press))
+        .child(ripple.layer(fg))
+        .child(
+            // Keep leading/trailing slots inside a plain view so NSH does not forward them to nsh_base::Button.
+            view()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex_row()
+                .items_center()
+                .gap(px(16.0))
+                .child(props.leading.place(|slot| {
+                    slot.flex_shrink_0()
+                        .items_center()
+                        .justify_center()
+                        .text_color(|| theme().adaptive(|c| c.on_surface_variant))
+                }))
+                .child(
+                    view()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .flex_col()
+                        .gap(px(2.0))
+                        .child(overline_el)
+                        .child(text(props.headline).state_inline_style(|| {
+                            design(|d| d.typography.resolve(TypographyToken::BodyLarge).style())
+                        }))
+                        .child(supporting_el),
+                )
+                .child(props.trailing.place(|slot| {
+                    slot.flex_shrink_0()
+                        .items_center()
+                        .justify_center()
+                        .text_color(|| theme().adaptive(|c| c.on_surface_variant))
+                })),
+        );
+
+    ripple.attach(button)
+}

@@ -1013,30 +1013,62 @@ fn match_paths(start: &ShapePath, end: &ShapePath) -> Vec<(Cubic, Cubic)> {
     let mut end_cubic = end.cubics.get(end_index).cloned();
     let mut result = Vec::new();
 
+    let mut prev_matched = 0.0_f32;
     while let (Some(start_cubic_value), Some(end_cubic_value)) =
         (start_cubic.as_ref(), end_cubic.as_ref())
     {
-        let start_end = if start_index + 1 == start.cubics.len() {
+        let start_is_last = start_index + 1 == start.cubics.len();
+        let end_is_last = end_index + 1 == end.cubics.len();
+
+        let start_end = if start_is_last {
             1.0
         } else {
-            start_cubic_value.end_progress
+            start_cubic_value.end_progress.clamp(prev_matched, 1.0)
         };
-        let end_end = if end_index + 1 == end.cubics.len() {
+        let end_end = if end_is_last {
             1.0
         } else {
-            mapper.map_back(positive_mod(end_cubic_value.end_progress + cut_point, 1.0))
+            let mapped =
+                mapper.map_back(positive_mod(end_cubic_value.end_progress + cut_point, 1.0));
+            // Guard against float wrap-around past 1.0 back to ~0.0 near the end of the outline.
+            if mapped < prev_matched && prev_matched > 0.5 {
+                1.0
+            } else {
+                mapped.clamp(prev_matched, 1.0)
+            }
         };
         let matched_end = start_end.min(end_end);
+        prev_matched = matched_end;
 
-        let (start_segment, next_start) = if start_end > matched_end + 0.0001 {
-            let (left, right) = start_cubic_value.cut_at(matched_end);
+        // Never exhaust the last cubic of one outline while the other outline still has cubics left.
+        let cut_start =
+            start_end > matched_end + 0.0001 || (start_is_last && !end_is_last);
+        let cut_end =
+            end_end > matched_end + 0.0001 || (end_is_last && !start_is_last);
+
+        let (start_segment, next_start) = if cut_start {
+            let target = matched_end.clamp(
+                start_cubic_value.start_progress,
+                start_cubic_value.end_progress,
+            );
+            let (left, right) = start_cubic_value.cut_at(target);
             (left.cubic, Some(right))
         } else {
             (start_cubic_value.cubic, None)
         };
         let end_progress = positive_mod(mapper.map(matched_end) - cut_point, 1.0);
-        let (end_segment, next_end) = if end_end > matched_end + 0.0001 {
-            let (left, right) = end_cubic_value.cut_at(end_progress);
+        let (end_segment, next_end) = if cut_end {
+            let target = if end_progress < end_cubic_value.start_progress
+                && end_cubic_value.end_progress > 0.5
+            {
+                end_cubic_value.end_progress
+            } else {
+                end_progress.clamp(
+                    end_cubic_value.start_progress,
+                    end_cubic_value.end_progress,
+                )
+            };
+            let (left, right) = end_cubic_value.cut_at(target);
             (left.cubic, Some(right))
         } else {
             (end_cubic_value.cubic, None)
@@ -1570,6 +1602,19 @@ mod tests {
                         assert!((-0.001..=1.001).contains(&point.y));
                     }
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn all_35_material_shapes_morph_without_panicking() {
+        for &from in &MaterialShape::ALL {
+            for &to in &MaterialShape::ALL {
+                let morph = morph_pair(from, to);
+                assert!(
+                    !morph.cubics.is_empty(),
+                    "empty morph from {from:?} to {to:?}"
+                );
             }
         }
     }

@@ -1,0 +1,132 @@
+use crate::theme::{ColorRole, MotionToken};
+use nsh_core::{TransformKind, prelude::*};
+
+/// Properties for [`Badge`].
+#[derive(Debug, Clone, PartialEq, Props)]
+pub struct BadgeProps {
+    /// Numeric count for a large badge. When `None`, renders a small 6dp dot.
+    pub count: Prop<Option<u32>>,
+    /// Maximum displayed number before showing `{max}+` (default `999`).
+    pub max_count: Prop<Option<u32>>,
+    /// Custom label override (renders a large pill badge).
+    pub label: Prop<Option<SharedString>>,
+    /// Hide the badge while still rendering any anchored `children`.
+    #[prop(default)]
+    pub hidden: Prop<bool>,
+    /// Container color role, `error` by default.
+    pub container_color: Prop<Option<ColorRole>>,
+    /// Text color role, `onError` by default.
+    pub content_color: Prop<Option<ColorRole>>,
+    /// Render inline as a standalone badge instead of anchoring to top-right of `children`.
+    #[prop(default)]
+    pub inline: Prop<bool>,
+    /// Optional anchor element. When provided (and `inline` is false), the badge is positioned at its top-right corner.
+    pub children: Prop<Children>,
+}
+
+/// A Material 3 badge: a small dot or large numeric counter, standalone or anchored to a child.
+#[component]
+pub fn Badge(props: BadgeProps) -> impl IntoElement {
+    let badge_scale = animated_value(if props.hidden.get_untracked() {
+        0.0
+    } else {
+        1.0
+    });
+    effect(move || {
+        let target = if props.hidden.get() { 0.0 } else { 1.0 };
+        if reduce_motion() {
+            badge_scale.set(target);
+        } else {
+            badge_scale.spring(target, MotionToken::FastSpatial.spring());
+        }
+    });
+
+    let badge_text = computed(move || {
+        if let Some(label) = props.label.get() {
+            return Some(label);
+        }
+        let count = props.count.get()?;
+        let max = props.max_count.get().unwrap_or(999);
+        if count > max {
+            Some(SharedString::from(format!("{max}+")))
+        } else {
+            Some(SharedString::from(count.to_string()))
+        }
+    });
+
+    let pill = dynamic(move || {
+        if props.hidden.get() {
+            return None;
+        }
+        let text_val = badge_text.get();
+        let bg = move || {
+            props
+                .container_color
+                .get()
+                .unwrap_or(ColorRole::Error)
+                .resolve()
+        };
+        let fg = move || {
+            props
+                .content_color
+                .get()
+                .unwrap_or(ColorRole::OnError)
+                .resolve()
+        };
+        if let Some(label) = text_val {
+            let single_char = label.chars().count() <= 1;
+            Some(
+                view()
+                    .h(px(16.0))
+                    .min_w(px(16.0))
+                    .px(px(if single_char { 0.0 } else { 4.0 }))
+                    .rounded_full()
+                    .items_center()
+                    .justify_center()
+                    .bg(bg)
+                    .text_color(fg)
+                    .transition_colors()
+                    .ease_spring(MotionToken::FastEffects.spring())
+                    .child(
+                        text(label)
+                            .number_of_lines(1)
+                            .text_center()
+                            .text_size(px(11.0))
+                            .line_height(px(11.0))
+                            .font_weight(FontWeight::MEDIUM)
+                            .letter_spacing(px(0.0)),
+                    ),
+            )
+        } else {
+            Some(
+                view()
+                    .size(px(6.0))
+                    .rounded_full()
+                    .bg(bg)
+                    .transition_colors()
+                    .ease_spring(MotionToken::FastEffects.spring()),
+            )
+        }
+    });
+
+    view()
+        .relative()
+        .flex_row()
+        .items_center()
+        .child(props.children)
+        .child(
+            view()
+                .pointer_events(PointerEvents::None)
+                .bind_transform(TransformKind::Scale, &badge_scale)
+                .style_with(move |s| {
+                    if props.inline.get() {
+                        s
+                    } else if badge_text.get().is_some() {
+                        s.absolute().top(px(-4.0)).right(px(-6.0))
+                    } else {
+                        s.absolute().top(px(0.0)).right(px(0.0))
+                    }
+                })
+                .child(pill),
+        )
+}

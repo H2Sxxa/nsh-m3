@@ -8,18 +8,27 @@ import {
   ThemeReveal, ThemeToggleButton, type ColorRole, type ComponentDefaults,
 } from "nsh-m3";
 import { outlined } from "../../src/icon/tsx";
+import { ActionsM3EPage } from "./pages/ActionsM3E";
 import { AppBarPage } from "./pages/AppBar";
 import { DrawerPage } from "./pages/Drawer";
 import { ButtonPage } from "./pages/Button";
 import { CardPage } from "./pages/Card";
+import { ChipPage } from "./pages/Chip";
 import { ColorsPage, galleryTheme } from "./pages/Colors";
+import { ContainmentPage } from "./pages/Containment";
+import { FeedbackPage } from "./pages/Feedback";
 import { MotionPage, ShapesPage, TypographyPage } from "./pages/Foundations";
 import { IconButtonPage } from "./pages/IconButton";
 import { LoadingIndicatorPage } from "./pages/LoadingIndicator";
 import { MenuPage } from "./pages/Menu";
+import { NavigationM3EPage } from "./pages/NavigationM3E";
+import { OverlaysPage } from "./pages/Overlays";
+import { PickersPage } from "./pages/Pickers";
 import { ProgressIndicatorPage } from "./pages/ProgressIndicator";
+import { SelectionControlsPage } from "./pages/SelectionControls";
 import { SidebarPage } from "./pages/Sidebar";
 import { SliderPage } from "./pages/Slider";
+import { TextFieldPage } from "./pages/TextField";
 import { ThemeProviderPage } from "./pages/ThemeProvider";
 
 const GITHUB_REPO = "https://github.com/H2Sxxa/nsh-m3";
@@ -51,20 +60,52 @@ function Gallery() {
   const inset = () => compact() ? 8 : 16;
   const groups: Group[] = [
     {
-      title: "Components",
-      icon: outlined.CATEGORY,
+      title: "Actions",
+      icon: outlined.TOUCH_APP,
       pages: [
         { title: "Button", icon: outlined.SMART_BUTTON, screen: ButtonPage },
         { title: "IconButton", icon: outlined.STAR, screen: IconButtonPage },
-        { title: "Card", icon: outlined.CREDIT_CARD, screen: CardPage },
-        { title: "AppBar", icon: outlined.WEB_ASSET, screen: AppBarPage },
-        { title: "Drawer", icon: outlined.SIDE_NAVIGATION, screen: DrawerPage },
-        { title: "Sidebar", icon: outlined.VIEW_SIDEBAR, screen: SidebarPage },
-        { title: "Loading indicator", icon: outlined.ANIMATION, screen: LoadingIndicatorPage },
-        { title: "Progress indicator", icon: outlined.PENDING, screen: ProgressIndicatorPage },
+        { title: "M3E Actions & Toolbar", icon: outlined.BOLT, screen: ActionsM3EPage },
+      ],
+    },
+    {
+      title: "Selection & Inputs",
+      icon: outlined.CHECK_BOX,
+      pages: [
+        { title: "Switch, Checkbox & Radio", icon: outlined.TOGGLE_ON, screen: SelectionControlsPage },
+        { title: "TextField", icon: outlined.TEXT_FIELDS, screen: TextFieldPage },
+        { title: "Chip", icon: outlined.LABEL, screen: ChipPage },
         { title: "Slider", icon: outlined.TUNE, screen: SliderPage },
         { title: "Menu", icon: outlined.MORE_VERT, screen: MenuPage },
-        { title: "ThemeProvider", icon: outlined.LAYERS, screen: ThemeProviderPage },
+        { title: "Date & Time Pickers", icon: outlined.CALENDAR_MONTH, screen: PickersPage },
+      ],
+    },
+    {
+      title: "Communication",
+      icon: outlined.NOTIFICATIONS,
+      pages: [
+        { title: "Badge, Tooltip & Snackbar", icon: outlined.CHAT_BUBBLE, screen: FeedbackPage },
+        { title: "Progress indicator", icon: outlined.PENDING, screen: ProgressIndicatorPage },
+        { title: "Loading indicator", icon: outlined.ANIMATION, screen: LoadingIndicatorPage },
+      ],
+    },
+    {
+      title: "Containment",
+      icon: outlined.DASHBOARD,
+      pages: [
+        { title: "Card", icon: outlined.CREDIT_CARD, screen: CardPage },
+        { title: "List, Divider & Carousel", icon: outlined.VIEW_LIST, screen: ContainmentPage },
+        { title: "Dialog & Sheets", icon: outlined.WEB_ASSET, screen: OverlaysPage },
+      ],
+    },
+    {
+      title: "Navigation",
+      icon: outlined.EXPLORE,
+      pages: [
+        { title: "AppBar", icon: outlined.WEB_ASSET, screen: AppBarPage },
+        { title: "Tabs, NavBar, Rail & Search", icon: outlined.TAB, screen: NavigationM3EPage },
+        { title: "Drawer", icon: outlined.SIDE_NAVIGATION, screen: DrawerPage },
+        { title: "Sidebar", icon: outlined.VIEW_SIDEBAR, screen: SidebarPage },
       ],
     },
     {
@@ -75,6 +116,7 @@ function Gallery() {
         { title: "Typography", icon: outlined.TITLE, screen: TypographyPage },
         { title: "Shapes", icon: outlined.ROUNDED_CORNER, screen: ShapesPage },
         { title: "Motion", icon: outlined.ANIMATION, screen: MotionPage },
+        { title: "ThemeProvider", icon: outlined.LAYERS, screen: ThemeProviderPage },
       ],
     },
   ];

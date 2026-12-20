@@ -55,6 +55,18 @@ pub struct ButtonProps {
     pub children: Prop<Children>,
 }
 
+/// Width proportion of an M3 Expressive [`IconButton`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PropEnum)]
+pub enum IconButtonWidth {
+    /// Square container (`1.0x` height).
+    #[default]
+    Default,
+    /// Compact horizontal width (`0.8x` height).
+    Narrow,
+    /// Expanded horizontal width (`1.3x` height).
+    Wide,
+}
+
 /// Properties of an icon-only action.
 #[derive(Clone, Copy, Debug, PartialEq, Props)]
 pub struct IconButtonProps {
@@ -66,6 +78,11 @@ pub struct IconButtonProps {
     pub size: Prop<Option<ButtonSize>>,
     /// Round or square resting shape.
     pub shape: Prop<Option<ButtonShape>>,
+    /// Narrow, default, or wide container width.
+    #[prop(default)]
+    pub width: Prop<IconButtonWidth>,
+    /// Optional toggle selection state. When `Some`, activates M3E toggle icon button styling and shape morph.
+    pub selected: Prop<Option<bool>>,
     /// Fixed radius unless a pressed radius is supplied.
     pub radius: Prop<Option<f32>>,
     /// Override the corner radius while pressed.
@@ -296,25 +313,91 @@ pub fn Button(props: ButtonProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
         .child(content)
 }
 
-/// An icon-only action with an explicit accessible name.
+/// An icon-only action with an explicit accessible name, optional toggle state, and M3E width variants.
 #[component]
 pub fn IconButton(props: IconButtonProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
     let appearance = computed(move || {
+        let base_shape = props.shape.get();
+        // M3E toggle icon buttons morph between round and square when selected.
+        let effective_shape = match props.selected.get() {
+            Some(true) => Some(match base_shape.unwrap_or(ButtonShape::Round) {
+                ButtonShape::Round => ButtonShape::Square,
+                ButtonShape::Square => ButtonShape::Round,
+            }),
+            _ => base_shape,
+        };
         Appearance::resolve(
             Kind::Icon,
             ButtonDefaults {
                 variant: props.variant.get(),
                 size: props.size.get(),
-                shape: props.shape.get(),
+                shape: effective_shape,
                 radius: props.radius.get(),
                 pressed_radius: props.pressed_radius.get(),
                 ripple: props.ripple.get(),
             },
         )
     });
+    let width_px = move || {
+        let h = appearance.get().metrics.height;
+        let factor = match props.width.get() {
+            IconButtonWidth::Default => 1.0,
+            IconButtonWidth::Narrow => 0.8,
+            IconButtonWidth::Wide => 1.3,
+        };
+        px((h * factor).round())
+    };
+    let toggle_colors = move || -> Option<(AdaptiveColor, AdaptiveColor)> {
+        let selected = props.selected.get()?;
+        let variant = appearance.get().variant;
+        let pair = match (variant, selected) {
+            (ButtonVariant::Filled, true) => (
+                theme().adaptive(|c| c.primary),
+                theme().adaptive(|c| c.on_primary),
+            ),
+            (ButtonVariant::Filled, false) => (
+                theme().adaptive(|c| c.surface_container_highest),
+                theme().adaptive(|c| c.primary),
+            ),
+            (ButtonVariant::Tonal, true) => (
+                theme().adaptive(|c| c.secondary_container),
+                theme().adaptive(|c| c.on_secondary_container),
+            ),
+            (ButtonVariant::Tonal, false) => (
+                theme().adaptive(|c| c.surface_container_highest),
+                theme().adaptive(|c| c.on_surface_variant),
+            ),
+            (ButtonVariant::Outlined, true) => (
+                theme().adaptive(|c| c.inverse_surface),
+                theme().adaptive(|c| c.inverse_on_surface),
+            ),
+            (ButtonVariant::Outlined, false) => (
+                AdaptiveColor::TRANSPARENT,
+                theme().adaptive(|c| c.on_surface_variant),
+            ),
+            (ButtonVariant::Text | ButtonVariant::Elevated, true) => (
+                AdaptiveColor::TRANSPARENT,
+                theme().adaptive(|c| c.primary),
+            ),
+            (ButtonVariant::Text | ButtonVariant::Elevated, false) => (
+                AdaptiveColor::TRANSPARENT,
+                theme().adaptive(|c| c.on_surface_variant),
+            ),
+        };
+        Some(pair)
+    };
+
     surface(Kind::Icon, appearance, props.disabled, props.loading, cx)
         .accessibility_label(move || props.accessibility_label.get())
-        .w(move || px(appearance.get().metrics.height))
+        .selected(move || props.selected.get().unwrap_or(false))
+        .w(width_px)
+        .style_with(move |s| {
+            if let Some((bg, fg)) = toggle_colors() {
+                s.bg(bg).text_color(fg)
+            } else {
+                s
+            }
+        })
         .child(
             icon_box(view(), appearance)
                 .opacity(move || if props.loading.get() { 0.0 } else { 1.0_f32 })

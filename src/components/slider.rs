@@ -190,7 +190,6 @@ struct SpringState {
     target_start_frac: f32,
     target_end_frac: f32,
     last_tick: Instant,
-    running: bool,
 }
 
 fn step_slider_spring(
@@ -213,7 +212,6 @@ fn step_slider_spring(
                 pos: st.target_end_frac,
                 vel: 0.0,
             };
-            st.running = false;
             let snapped = (st.target_start_frac, st.target_end_frac);
             drop(st);
             visual_fractions.set(snapped);
@@ -230,9 +228,6 @@ fn step_slider_spring(
             let done_start = st.start.step(ts, dt, spring);
             let done_end = st.end.step(te, dt, spring);
             let done = done_start && done_end;
-            if done {
-                st.running = false;
-            }
             ((st.start.pos.clamp(0.0, 1.0), st.end.pos.clamp(0.0, 1.0)), done)
         };
         visual_fractions.set(next_pair);
@@ -697,7 +692,6 @@ pub fn Slider(props: SliderProps, cx: Scope<SliderEvent>) -> impl IntoElement {
         target_start_frac: init_start,
         target_end_frac: init_end,
         last_tick: Instant::now(),
-        running: false,
     }));
     let spring_gen = Arc::new(AtomicU64::new(0));
     {
@@ -716,14 +710,14 @@ pub fn Slider(props: SliderProps, cx: Scope<SliderEvent>) -> impl IntoElement {
             if immediate {
                 st.start = SpringAxis { pos: ts, vel: 0.0 };
                 st.end = SpringAxis { pos: te, vel: 0.0 };
-                st.running = false;
+                drop(st);
                 spring_gen.fetch_add(1, Ordering::Relaxed);
+                visual_fractions.set((ts, te));
                 return;
             }
             let delta = (st.start.pos - ts).abs().max((st.end.pos - te).abs());
-            if delta > 1e-4 && !st.running {
+            if delta > 1e-4 {
                 st.last_tick = Instant::now();
-                st.running = true;
                 let next_gen = spring_gen.fetch_add(1, Ordering::Relaxed) + 1;
                 drop(st);
                 step_slider_spring(
@@ -828,7 +822,6 @@ pub fn Slider(props: SliderProps, cx: Scope<SliderEvent>) -> impl IntoElement {
                     st.target = *next;
                     st.target_start_frac = pair.0;
                     st.target_end_frac = pair.1;
-                    st.running = false;
                     drop(st);
                     spring_gen.fetch_add(1, Ordering::Relaxed);
                     visual_fractions.set(pair);
@@ -961,11 +954,36 @@ pub fn Slider(props: SliderProps, cx: Scope<SliderEvent>) -> impl IntoElement {
                 }))
         });
 
+    {
+        let generation = Arc::clone(&generation);
+        let spring_gen = Arc::clone(&spring_gen);
+        cleanup(move || {
+            generation.fetch_add(1, Ordering::Relaxed);
+            spring_gen.fetch_add(1, Ordering::Relaxed);
+        });
+    }
+
+    let in_drag_up = Rc::clone(&in_drag);
+    let in_drag_leave = Rc::clone(&in_drag);
     view()
         .relative()
         .map(|v| match axis {
             Axis::Horizontal => v.w_full().h(move || px(cross_extent())),
             Axis::Vertical => v.h(px(DEFAULT_LENGTH)).w(move || px(cross_extent())),
+        })
+        .on_mouse_up(move |_: &MouseEvent| {
+            in_drag_up.set(false);
+            if drag_pending.get_untracked().is_some() {
+                drag_pending.set(None);
+            }
+        })
+        .on_mouse_leave(move |e: &MouseEvent| {
+            if e.pressed_button.is_none() {
+                in_drag_leave.set(false);
+                if drag_pending.get_untracked().is_some() {
+                    drag_pending.set(None);
+                }
+            }
         })
         .on_layout(move |bounds: &Bounds<Points>| {
             if bounds.size.width.0 > 0.0 && bounds.size.height.0 > 0.0 {

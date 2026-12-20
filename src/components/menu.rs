@@ -86,6 +86,141 @@ pub enum MenuItemEvent {
     Select,
 }
 
+/// Properties for [`Submenu`], a cascading submenu inside a [`Menu`] or [`ContextMenu`].
+#[derive(Debug, Clone, PartialEq, Props)]
+pub struct SubmenuProps {
+    /// Label of the trigger row.
+    pub label: Prop<SharedString>,
+    /// Optional leading icon slot on the trigger row.
+    pub leading_icon: Prop<Option<Slot>>,
+    /// Controlled open state.
+    pub open: Prop<Option<bool>>,
+    /// Disable opening this submenu.
+    #[prop(default)]
+    pub disabled: Prop<bool>,
+    /// Nested menu items.
+    #[prop(lazy)]
+    pub children: Prop<Children>,
+}
+
+/// Events emitted by [`Submenu`].
+#[derive(Debug, Clone, PartialEq, Event)]
+pub enum SubmenuEvent {
+    /// Submenu open state changed.
+    #[args(open, reason)]
+    OpenChange(bool, OpenChangeReason),
+}
+
+/// A Material 3 cascading submenu inside a [`Menu`] or [`ContextMenu`].
+#[component]
+pub fn Submenu(props: SubmenuProps, cx: Scope<SubmenuEvent>) -> impl IntoElement {
+    let fg = move || {
+        if props.disabled.get() {
+            theme().adaptive(|c| c.on_surface).opacity(0.38)
+        } else {
+            theme().adaptive(|c| c.on_surface)
+        }
+    };
+    let trigger = view()
+        .flex_row()
+        .items_center()
+        .gap(px(12.0))
+        .min_h(px(40.0))
+        .px(px(12.0))
+        .rounded(px(design(|d| d.shapes.corner(ShapeToken::Medium))))
+        .text_color(fg)
+        .child(props.leading_icon.place(|slot| {
+            slot.size(px(20.0))
+                .items_center()
+                .justify_center()
+                .flex_shrink_0()
+        }))
+        .child(
+            text(props.label)
+                .flex_1()
+                .min_w(px(0.0))
+                .state_inline_style(|| {
+                    design(|d| d.typography.resolve(TypographyToken::LabelLarge).style())
+                }),
+        )
+        .child(
+            crate::icon::draw(crate::icon::outlined::ARROW_RIGHT)
+                .size(px(18.0))
+                .flex_shrink_0(),
+        );
+
+    nsh_base::submenu()
+        .open(props.open)
+        .disabled(props.disabled)
+        .offset(px(4.0))
+        .on_open_change(move |ev: &nsh_base::SubmenuEvent| {
+            let nsh_base::SubmenuEvent::OpenChange(open, reason) = ev;
+            cx.emit(SubmenuEvent::OpenChange(*open, *reason));
+        })
+        .trigger(trigger)
+        .child(props.children)
+}
+
+/// Properties for [`ContextMenu`], a right-click / long-press Material 3 menu.
+#[derive(Debug, Clone, PartialEq, Props)]
+pub struct ContextMenuProps {
+    /// Controlled open state.
+    pub open: Prop<Option<bool>>,
+    /// Disable opening the context menu.
+    #[prop(default)]
+    pub disabled: Prop<bool>,
+    /// Presentation mode (`auto`, `popover`, or `sheet`).
+    #[prop(default)]
+    pub presentation: Prop<MenuPresentation>,
+    /// Container surface role. Defaults to `surfaceContainer`.
+    pub container_color: Prop<Option<ColorRole>>,
+    /// Container corner role. Defaults to `large`.
+    pub shape: Prop<Option<ShapeToken>>,
+    /// Target region that opens the context menu on secondary click or long press.
+    pub trigger: Prop<Option<Slot>>,
+    /// Menu items (`MenuItem`, `MenuDivider`, `Submenu`).
+    #[prop(lazy)]
+    pub children: Prop<Children>,
+}
+
+/// A Material 3 right-click / long-press context menu built on `nsh_base::ContextMenu`.
+#[component]
+pub fn ContextMenu(props: ContextMenuProps, cx: Scope<MenuEvent>) -> impl IntoElement {
+    let container_color = props.container_color;
+    let shape = props.shape;
+    nsh_base::context_menu()
+        .open(props.open)
+        .disabled(props.disabled)
+        .presentation(props.presentation)
+        .offset(px(4.0))
+        .margin(px(8.0))
+        .popup_style(move |s| apply_menu_surface_style(s, container_color.get(), shape.get()))
+        .popup_starting_style(|s| {
+            if reduce_motion() {
+                s
+            } else {
+                s.opacity(0.0).scale(0.95)
+            }
+        })
+        .popup_ending_style(|s| {
+            if reduce_motion() {
+                s
+            } else {
+                s.opacity(0.0).scale(0.97)
+            }
+        })
+        .on_open_change(move |ev: &nsh_base::ContextMenuEvents| {
+            if let nsh_base::ContextMenuEvents::OpenChange(open, reason) = ev {
+                cx.emit(MenuEvent::OpenChange(*open, *reason));
+            }
+        })
+        .on_open(move || cx.emit(MenuEvent::Open))
+        .on_close(move || cx.emit(MenuEvent::Close))
+        .on_cancel(move || cx.emit(MenuEvent::Cancel))
+        .trigger(props.trigger.place(|slot| slot))
+        .child(props.children)
+}
+
 /// Properties for [`MenuDivider`].
 #[derive(Debug, Clone, Copy, PartialEq, Props)]
 pub struct MenuDividerProps {}
@@ -265,31 +400,41 @@ pub fn MenuItem(props: MenuItemProps, cx: Scope<MenuItemEvent>) -> impl IntoElem
         })
         .transition_colors()
         .ease_spring(MotionToken::FastEffects.spring())
-        .child(icon_slot(props.leading_icon))
         .child(
-            text(props.label)
+            // Keep slots inside a plain view so NSH does not try to forward them to nsh_base::MenuItem.
+            view()
                 .flex_1()
-                .state_inline_style(move || {
-                    let token = if is_checked() {
-                        TypographyToken::LabelLargeEmphasized
-                    } else {
-                        TypographyToken::LabelLarge
-                    };
-                    design(|d| d.typography.resolve(token).style())
-                }),
+                .flex_row()
+                .items_center()
+                .gap(px(12.0))
+                .child(icon_slot(props.leading_icon))
+                .child(
+                    text(props.label)
+                        .flex_1()
+                        .state_inline_style(move || {
+                            let token = if is_checked() {
+                                TypographyToken::LabelLargeEmphasized
+                            } else {
+                                TypographyToken::LabelLarge
+                            };
+                            design(|d| d.typography.resolve(token).style())
+                        }),
+                )
+                .child(dynamic(move || {
+                    let trailing = props.trailing_text.get()?;
+                    Some(
+                        text(trailing)
+                            .flex_shrink_0()
+                            .text_color(|| theme().adaptive(|c| c.on_surface_variant))
+                            .state_inline_style(|| {
+                                design(|d| {
+                                    d.typography.resolve(TypographyToken::LabelMedium).style()
+                                })
+                            }),
+                    )
+                }))
+                .child(icon_slot(props.trailing_icon)),
         )
-        .child(dynamic(move || {
-            let trailing = props.trailing_text.get()?;
-            Some(
-                text(trailing)
-                    .flex_shrink_0()
-                    .text_color(|| theme().adaptive(|c| c.on_surface_variant))
-                    .state_inline_style(|| {
-                        design(|d| d.typography.resolve(TypographyToken::LabelMedium).style())
-                    }),
-            )
-        }))
-        .child(icon_slot(props.trailing_icon))
 }
 
 /// A horizontal divider between groups of items in [`Menu`].

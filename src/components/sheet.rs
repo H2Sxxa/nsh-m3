@@ -1,0 +1,368 @@
+use crate::icon;
+use crate::interaction::state_layer;
+use crate::theme::{Elevation, MotionToken, ShapeToken, TypographyToken, design, theme};
+use nsh_core::prelude::*;
+
+/// Events emitted by [`BottomSheet`] and [`SideSheet`].
+#[derive(Debug, Clone, PartialEq, Event)]
+pub enum SheetEvent {
+    /// Escape, system back, close button, or backdrop press requested dismissal.
+    Dismiss,
+}
+
+/// Properties for [`BottomSheet`].
+#[derive(Debug, Clone, PartialEq, Props)]
+pub struct BottomSheetProps {
+    /// Show the bottom sheet.
+    #[prop(default)]
+    pub open: Prop<bool>,
+    /// Modal presentation with dimmed scrim (`true` by default). When `false`, renders as an inline standard sheet.
+    #[prop(default = true)]
+    pub modal: Prop<bool>,
+    /// Show the Material drag handle pill at the top (`true` by default).
+    #[prop(default = true)]
+    pub show_handle: Prop<bool>,
+    /// Optional sheet title.
+    pub title: Prop<Option<SharedString>>,
+    /// Accessible name of the sheet.
+    pub accessibility_label: Prop<Option<SharedString>>,
+    /// Sheet content.
+    pub children: Prop<Children>,
+}
+
+/// A Material 3 Standard or Modal Bottom Sheet with spring slide animation.
+#[component]
+pub fn BottomSheet(props: BottomSheetProps, cx: Scope<SheetEvent>) -> impl IntoElement {
+    let mounted = signal(false);
+
+    when(
+        move || props.open.get() || mounted.get(),
+        move || {
+            let handle = dynamic(move || {
+                if !props.show_handle.get() {
+                    return None;
+                }
+                Some(
+                    view()
+                        .w_full()
+                        .py(px(12.0))
+                        .items_center()
+                        .justify_center()
+                        .child(
+                            view()
+                                .w(px(32.0))
+                                .h(px(4.0))
+                                .rounded_full()
+                                .bg(|| theme().adaptive(|c| c.on_surface_variant).opacity(0.4)),
+                        ),
+                )
+            });
+
+            let title_el = dynamic(move || {
+                let title = props.title.get()?;
+                Some(
+                    text(title)
+                        .px(px(24.0))
+                        .pb(px(12.0))
+                        .text_color(|| theme().adaptive(|c| c.on_surface))
+                        .state_inline_style(|| {
+                            design(|d| d.typography.resolve(TypographyToken::TitleLarge).style())
+                        }),
+                )
+            });
+
+            let slide = animated_value(0.0);
+            let drag_y = animated_value(0.0);
+            let fade = animated_value(0.0);
+            let offset_y = slide.interpolate(&[0.0, 1.0], &[320.0, 0.0]).add(&drag_y);
+
+            effect(move || {
+                let open = props.open.get();
+                if reduce_motion() {
+                    slide.set(if open { 1.0 } else { 0.0 });
+                    fade.set(if open { 1.0 } else { 0.0 });
+                    if !open {
+                        untracked(|| mounted.set(false));
+                    }
+                } else if mounted.get() {
+                    if open {
+                        slide.spring(1.0, MotionToken::DefaultSpatial.spring());
+                        fade.spring(1.0, MotionToken::DefaultEffects.spring());
+                    } else {
+                        let exit = slide.spring(0.0, MotionToken::FastSpatial.spring());
+                        fade.spring(0.0, MotionToken::FastEffects.spring());
+                        spawn(async move {
+                            if exit.await && !props.open.get_untracked() {
+                                mounted.set(false);
+                            }
+                        });
+                    }
+                }
+            });
+
+            let dismiss = move || {
+                if props.open.get_untracked() {
+                    cx.emit(SheetEvent::Dismiss);
+                }
+            };
+
+            let sheet_card = view()
+                .w_full()
+                .max_w(px(640.0))
+                .flex_col()
+                .rounded_t(px(design(|d| d.shapes.corner(ShapeToken::ExtraLarge))))
+                .bg(|| theme().adaptive(|c| c.surface_container_low))
+                .text_color(|| theme().adaptive(|c| c.on_surface))
+                .state_inline_style(|| Elevation::Level1.surface_style())
+                .bind_translate_y(&offset_y)
+                .on_layout(move |_: &Bounds<Points>| mounted.set(true))
+                // Pull-down gesture on the sheet/handle to dismiss with rubber-band resistance.
+                .claim_touches(TouchClaim::on_move().ask(|req: &ClaimRequest| {
+                    let d = req.event.gesture.delta;
+                    if d.y.0.abs() > d.x.0.abs() && d.y.0.abs() > 4.0 {
+                        req.claim();
+                    }
+                }))
+                .keep_touches(true)
+                .on_responder_move(move |e: &ResponderEvent| {
+                    let dy = e.gesture.delta.y.0;
+                    // Downward 1:1 follow; upward soft rubber-band resistance.
+                    let clamped = if dy < 0.0 { dy * 0.18 } else { dy };
+                    drag_y.set(clamped);
+                })
+                .on_responder_release(move |e: &ResponderEvent| {
+                    let dy = e.gesture.delta.y.0;
+                    let vy = e.gesture.vy;
+                    if dy > 80.0 || vy > 420.0 {
+                        dismiss();
+                    } else if reduce_motion() {
+                        drag_y.set(0.0);
+                    } else {
+                        drag_y.spring(0.0, MotionToken::FastSpatial.spring());
+                    }
+                })
+                .on_responder_terminate(move |_: &ResponderEvent| {
+                    if reduce_motion() {
+                        drag_y.set(0.0);
+                    } else {
+                        drag_y.spring(0.0, MotionToken::FastSpatial.spring());
+                    }
+                })
+                .child(handle)
+                .child(title_el)
+                .child(
+                    view()
+                        .flex_col()
+                        .px(px(24.0))
+                        .pb(px(24.0))
+                        .child(props.children),
+                );
+
+            if props.modal.get_untracked() {
+                let backdrop = overlay()
+                    .inset_0()
+                    .focusable(false)
+                    .accessibility_elements_hidden(true)
+                    .bg(|| theme().adaptive(|c| c.scrim).opacity(0.32))
+                    .bind_opacity(&fade)
+                    .on_press(dismiss);
+
+                nsh_base::dialog()
+                    .label(move || {
+                        props
+                            .accessibility_label
+                            .get()
+                            .or_else(|| props.title.get())
+                            .unwrap_or_else(|| SharedString::from("Bottom sheet"))
+                    })
+                    .status_bar_translucent(true)
+                    .animation(nsh_core::ModalAnimation::None)
+                    .close_on_escape(false)
+                    .close_on_swipe(false)
+                    .close_on_backdrop_press(false)
+                    .auto_focus(true)
+                    .on_cancel(dismiss)
+                    .child(backdrop)
+                    .child(
+                        overlay()
+                            .left_0()
+                            .right_0()
+                            .bottom_0()
+                            .items_center()
+                            .pointer_events(PointerEvents::BoxNone)
+                            .child(sheet_card),
+                    )
+                    .into_element()
+            } else {
+                sheet_card.into_element()
+            }
+        },
+    )
+}
+
+/// Properties for [`SideSheet`].
+#[derive(Debug, Clone, PartialEq, Props)]
+pub struct SideSheetProps {
+    /// Show the side sheet.
+    #[prop(default)]
+    pub open: Prop<bool>,
+    /// Modal presentation with dimmed scrim (`true` by default). When `false`, renders inline.
+    #[prop(default = true)]
+    pub modal: Prop<bool>,
+    /// Sheet header title.
+    pub title: Prop<Option<SharedString>>,
+    /// Optional footer action buttons slot.
+    pub actions: Prop<Option<Slot>>,
+    /// Panel width in logical pixels (default `360`).
+    #[prop(default = 360.0)]
+    pub width: Prop<f32>,
+    /// Accessible name of the side sheet.
+    pub accessibility_label: Prop<Option<SharedString>>,
+    /// Side sheet body content.
+    pub children: Prop<Children>,
+}
+
+/// A Material 3 Standard or Modal Side Sheet sliding in from the trailing edge.
+#[component]
+pub fn SideSheet(props: SideSheetProps, cx: Scope<SheetEvent>) -> impl IntoElement {
+    let mounted = signal(false);
+
+    when(
+        move || props.open.get() || mounted.get(),
+        move || {
+            let slide = animated_value(0.0);
+            let fade = animated_value(0.0);
+            let width_fn = move || props.width.get().clamp(240.0, (window().width.0 - 48.0).max(240.0));
+            let distance = animated_value(width_fn());
+            effect(move || distance.set(width_fn()));
+            let offset_x = slide.interpolate(&[0.0, 1.0], &[1.0, 0.0]).mul(&distance);
+
+            effect(move || {
+                let open = props.open.get();
+                if reduce_motion() {
+                    slide.set(if open { 1.0 } else { 0.0 });
+                    fade.set(if open { 1.0 } else { 0.0 });
+                    if !open {
+                        untracked(|| mounted.set(false));
+                    }
+                } else if mounted.get() {
+                    if open {
+                        slide.spring(1.0, MotionToken::DefaultSpatial.spring());
+                        fade.spring(1.0, MotionToken::DefaultEffects.spring());
+                    } else {
+                        let exit = slide.spring(0.0, MotionToken::FastSpatial.spring());
+                        fade.spring(0.0, MotionToken::FastEffects.spring());
+                        spawn(async move {
+                            if exit.await && !props.open.get_untracked() {
+                                mounted.set(false);
+                            }
+                        });
+                    }
+                }
+            });
+
+            let dismiss = move || {
+                if props.open.get_untracked() {
+                    cx.emit(SheetEvent::Dismiss);
+                }
+            };
+
+            let header = view()
+                .flex_row()
+                .items_center()
+                .justify_between()
+                .px(px(20.0))
+                .py(px(16.0))
+                .gap(px(12.0))
+                .child(
+                    text(move || props.title.get().unwrap_or_default())
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .text_color(|| theme().adaptive(|c| c.on_surface_variant))
+                        .state_inline_style(|| {
+                            design(|d| d.typography.resolve(TypographyToken::TitleLarge).style())
+                        }),
+                )
+                .child(
+                    nsh_base::button()
+                        .accessibility_label("Close")
+                        .size(px(40.0))
+                        .rounded_full()
+                        .items_center()
+                        .justify_center()
+                        .text_color(|| theme().adaptive(|c| c.on_surface_variant))
+                        .hover(|s| {
+                            s.bg(|| {
+                                state_layer(
+                                    AdaptiveColor::TRANSPARENT,
+                                    theme().adaptive(|c| c.on_surface_variant),
+                                    0.08,
+                                )
+                            })
+                        })
+                        .on_press(dismiss)
+                        .child(icon::draw(icon::outlined::CLOSE).size(px(22.0))),
+                );
+
+            let panel = view()
+                .flex_col()
+                .w(move || px(width_fn()))
+                .h_full()
+                .rounded_l(px(design(|d| d.shapes.corner(ShapeToken::Large))))
+                .overflow_hidden()
+                .bg(|| theme().adaptive(|c| c.surface_container_low))
+                .text_color(|| theme().adaptive(|c| c.on_surface))
+                .state_inline_style(|| Elevation::Level1.surface_style())
+                .bind_translate_x(&offset_x)
+                .on_layout(move |_: &Bounds<Points>| mounted.set(true))
+                .child(header)
+                .child(
+                    scroll()
+                        .flex_1()
+                        .min_h(px(0.0))
+                        .child(view().flex_col().px(px(20.0)).pb(px(20.0)).child(props.children)),
+                )
+                .child(props.actions.place(|slot| {
+                    slot.flex_row()
+                        .items_center()
+                        .justify_end()
+                        .gap(px(8.0))
+                        .px(px(20.0))
+                        .py(px(16.0))
+                        .border_t_1()
+                        .border_color(|| theme().adaptive(|c| c.outline_variant))
+                }));
+
+            if props.modal.get_untracked() {
+                let backdrop = overlay()
+                    .inset_0()
+                    .focusable(false)
+                    .accessibility_elements_hidden(true)
+                    .bg(|| theme().adaptive(|c| c.scrim).opacity(0.32))
+                    .bind_opacity(&fade)
+                    .on_press(dismiss);
+
+                nsh_base::dialog()
+                    .label(move || {
+                        props
+                            .accessibility_label
+                            .get()
+                            .or_else(|| props.title.get())
+                            .unwrap_or_else(|| SharedString::from("Side sheet"))
+                    })
+                    .status_bar_translucent(true)
+                    .animation(nsh_core::ModalAnimation::None)
+                    .close_on_escape(false)
+                    .close_on_swipe(false)
+                    .close_on_backdrop_press(false)
+                    .auto_focus(true)
+                    .on_cancel(dismiss)
+                    .child(backdrop)
+                    .child(overlay().right_0().top_0().bottom_0().child(panel))
+                    .into_element()
+            } else {
+                panel.into_element()
+            }
+        },
+    )
+}

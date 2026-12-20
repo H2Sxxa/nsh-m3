@@ -111,9 +111,12 @@ pub fn SidebarGroup(props: SidebarGroupProps) -> impl IntoElement {
                 .bind_rotate(&rotation),
         );
     nsh_base::collapsible()
+        .flex_shrink_0()
         .open(expanded)
         .reveal(true)
-        .reveal_spring(MotionToken::DefaultSpatial.spring())
+        // Use critically damped DefaultEffects spring so collapsible height never overshoots
+        // and shifts the enclosing Sidebar scroll offset.
+        .reveal_spring(MotionToken::DefaultEffects.spring())
         .child(trigger)
         .content(
             view()
