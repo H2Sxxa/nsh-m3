@@ -1,5 +1,5 @@
 import {
-  colorScheme, computed, mount, reduceMotion, Scroll, signal, Text, token, View,
+  colorScheme, computed, mount, reduceMotion, Scroll, signal, Text, View,
   windowSize, type JSX, type ViewRef,
 } from "nsh";
 import { Window } from "nsh/desktop";
@@ -120,8 +120,7 @@ function Gallery() {
     <ThemeReveal>
       <ThemeProvider
         components={navigationTheme()}
-        class="flex-1 flex-col text-m3-on-surface"
-        style={{ backgroundColor: token(dark() ? "m3-surface-container-low" : "m3-surface-container") }}
+        class={`flex-1 flex-col text-m3-on-surface ${dark() ? "bg-m3-surface-container-low" : "bg-m3-surface-container"}`}
       >
         <AppBar
           testID="gallery-appbar"
@@ -150,11 +149,11 @@ function Gallery() {
             testID="gallery-panel"
             shape={compact() ? "extraLarge" : "extraLargeIncreased"}
             elevation={0}
+            class="bg-m3-surface-container-lowest"
             style={{
               flex: 1, minWidth: 0, overflow: "hidden",
               marginLeft: compact() || !pinned() ? inset() : 0,
               marginRight: inset(), marginBottom: inset(),
-              backgroundColor: token("m3-surface-container-lowest"),
             }}
           >
             {(() => {

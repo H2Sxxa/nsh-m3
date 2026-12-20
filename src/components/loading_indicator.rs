@@ -1,11 +1,10 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use nsh_core::element::ImageSrc;
 use nsh_core::prelude::*;
 use nsh_core::time::Instant;
 
-use crate::shape::{SpinnerShape, morph_markup, morph_sequence, shape_scale_factor};
+use crate::shape::{SpinnerShape, morph_drawing, morph_sequence, shape_scale_factor};
 use crate::theme::theme;
 
 const MORPH_DURATION_MS: f64 = 650.0;
@@ -138,15 +137,16 @@ fn indicator(props: LoadingIndicatorProps, variant: LoadingIndicatorVariant) -> 
         }
         LoadingIndicatorVariant::Uncontained => move || theme().adaptive(|colors| colors.primary),
     };
-    let content = svg(move || {
+    let content = canvas(move || {
         let current = frame.get();
         morphs.with(|morphs| {
             let index = (current.morph_index % morphs.len() as u64) as usize;
-            ImageSrc::svg_markup(&morph_markup(
+            morph_drawing(
                 &morphs[index],
                 current.morph_progress.clamp(0.0, 1.0),
                 scale_factor.get(),
-            ))
+                container_size(),
+            )
         })
     })
     .size(move || px(container_size()))

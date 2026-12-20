@@ -5,7 +5,7 @@
 use std::f32::consts::TAU;
 use std::ops::{Add, Mul, Sub};
 
-use nsh_core::prelude::PropEnum;
+use nsh_core::{Points, SvgPaint, element::Painter, prelude::PropEnum};
 
 /// Shapes in the default M3 Expressive loading-indicator sequence.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PropEnum)]
@@ -475,7 +475,8 @@ pub(crate) fn morph_sequence(shapes: &[SpinnerShape]) -> Vec<MorphPath> {
         .collect()
 }
 
-pub(crate) fn morph_markup(morph: &MorphPath, progress: f32, scale: f32) -> String {
+#[cfg(test)]
+fn morph_markup(morph: &MorphPath, progress: f32, scale: f32) -> String {
     let center = Point { x: 0.5, y: 0.5 };
     let cubics = morph
         .cubics
@@ -498,6 +499,38 @@ pub(crate) fn morph_markup(morph: &MorphPath, progress: f32, scale: f32) -> Stri
     }
     path.push_str("Z\"/></svg>");
     path
+}
+
+pub(crate) fn morph_drawing(
+    morph: &MorphPath,
+    progress: f32,
+    scale: f32,
+    extent: f32,
+) -> Painter {
+    let center = Point { x: 0.5, y: 0.5 };
+    let cubics = morph
+        .cubics
+        .iter()
+        .map(|(start, end)| interpolate_cubic(*start, *end, progress))
+        .collect::<Vec<_>>();
+    let to_canvas = |point: Point| {
+        let point = svg_point(point, scale, center);
+        nsh_core::Point::new(Points(point.x * extent), Points(point.y * extent))
+    };
+
+    let first = to_canvas(cubics[0].start);
+    let mut painter = Painter::new().begin_path().move_to(first.x, first.y);
+    for cubic in cubics {
+        painter = painter.bezier_curve_to(
+            to_canvas(cubic.control1),
+            to_canvas(cubic.control2),
+            to_canvas(cubic.end),
+        );
+    }
+    painter
+        .close_path()
+        .fill_style_from_view(SvgPaint::CurrentColor)
+        .fill()
 }
 
 fn svg_point(point: Point, scale: f32, center: Point) -> Point {
