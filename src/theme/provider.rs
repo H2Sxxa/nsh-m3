@@ -3,8 +3,8 @@ use std::rc::Rc;
 use nsh_core::{Color, prelude::*};
 
 use super::{
-    ColorOverrides, ColorScheme, ComponentDefaults, Design, M3Theme, MotionToken, SchemeVariant,
-    Shapes, Theme, ThemeOptions, Typography,
+    ColorOverrides, ColorRole, ColorScheme, ComponentDefaults, Design, M3Theme, MotionToken,
+    SchemeVariant, Shapes, Theme, ThemeOptions, Typography,
 };
 
 // Share the app palette across controls outside a local provider.
@@ -33,14 +33,16 @@ pub struct ThemeProviderProps {
     /// Generate a new palette before applying any local theme colors.
     #[prop(default)]
     pub seed: Prop<Option<Color>>,
-    /// Palette style, defaulting to tonal spot.
-    #[prop(default)]
-    pub scheme: Prop<SchemeVariant>,
-    /// Contrast between -1 and 1. Defaults to 0.
-    #[prop(default)]
-    pub contrast: Prop<f64>,
+    /// Palette style. Defaults to tonal spot when generating a palette.
+    pub scheme: Prop<Option<SchemeVariant>>,
+    /// Contrast between -1 and 1. Defaults to 0 when generating a palette.
+    pub contrast: Prop<Option<f64>>,
+    /// Exact role colors, applied after palette generation or inheritance.
+    pub colors: Prop<Option<ColorOverrides>>,
     /// Local `m3-*` colors. Without a seed, unspecified roles inherit from the enclosing theme.
     pub theme: Prop<Option<M3Theme>>,
+    /// Background role for the provider's own surface, `surface` by default.
+    pub container_color: Prop<Option<ColorRole>>,
     /// Custom corner scale.
     pub shapes: Prop<Option<Shapes>>,
     /// Replacements for Material type roles.
@@ -128,23 +130,36 @@ pub fn ThemeProvider(props: ThemeProviderProps, cx: Scope<NoEvent>) -> impl Into
     });
     provide_context(settings);
     let configured = computed(move || {
+        let seed = props.seed.get();
+        let scheme = props.scheme.get();
+        let contrast = props.contrast.get();
+        let generated = seed.is_some() || scheme.is_some() || contrast.is_some();
         props.theme.with(|local| {
-            let mut palette = match props.seed.get() {
-                Some(seed) => Theme::from_seed(seed, props.scheme.get(), props.contrast.get()),
-                None if local.is_some() => (*parent.unwrap_or_else(app_theme).get()).clone(),
-                None if props.shapes.with(Option::is_some)
-                    || props.typography.with(Option::is_some)
-                    || props.components.with(Option::is_some) =>
-                {
+            props.colors.with(|color_overrides| {
+                if !generated && local.is_none() && color_overrides.is_none() {
                     return parent.unwrap_or_else(app_theme).get();
                 }
-                None => Theme::from_system(props.scheme.get(), props.contrast.get()),
-            };
-            if let Some(local) = local {
-                palette.light.apply_vars(&local.css_vars.light);
-                palette.dark.apply_vars(&local.css_vars.dark);
-            }
-            Rc::new(palette)
+                let mut palette = match seed {
+                    Some(seed) => Theme::from_seed(
+                        seed,
+                        scheme.unwrap_or_default(),
+                        contrast.unwrap_or_default(),
+                    ),
+                    None if generated => Theme::from_system(
+                        scheme.unwrap_or_default(),
+                        contrast.unwrap_or_default(),
+                    ),
+                    None => (*parent.unwrap_or_else(app_theme).get()).clone(),
+                };
+                if let Some(local) = local {
+                    palette.light.apply_vars(&local.css_vars.light);
+                    palette.dark.apply_vars(&local.css_vars.dark);
+                }
+                if let Some(color_overrides) = color_overrides {
+                    color_overrides.apply(&mut palette);
+                }
+                Rc::new(palette)
+            })
         })
     });
     let colors = computed(move || {
@@ -160,7 +175,13 @@ pub fn ThemeProvider(props: ThemeProviderProps, cx: Scope<NoEvent>) -> impl Into
     view()
         .transition_colors()
         .ease_spring(MotionToken::DefaultEffects.spring())
-        .bg(move || colors.get().adaptive(|c| c.surface))
+        .bg(move || {
+            let palette = colors.get();
+            match props.container_color.get() {
+                Some(role) => role.resolve_in(&palette),
+                None => palette.adaptive(|c| c.surface),
+            }
+        })
         .text_color(move || colors.get().adaptive(|c| c.on_surface))
         .child(dynamic(move || {
             let render = props.render.get()?;

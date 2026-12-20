@@ -1,4 +1,4 @@
-use crate::theme::{CardDefaults, Elevation, MotionToken, ShapeToken, design, theme};
+use crate::theme::{CardDefaults, ColorRole, Elevation, MotionToken, ShapeToken, design, theme};
 use nsh_core::prelude::*;
 
 /// Surface treatment of a card.
@@ -24,6 +24,8 @@ pub struct CardProps {
     pub radius: Prop<Option<f32>>,
     /// Override the variant's shadow level.
     pub elevation: Prop<Option<Elevation>>,
+    /// Override the surface role used by the card container.
+    pub container_color: Prop<Option<ColorRole>>,
     /// Card content, including any interactive controls.
     pub children: Prop<Children>,
 }
@@ -39,6 +41,7 @@ pub fn Card(props: CardProps) -> impl IntoElement {
                 shape: props.shape.get(),
                 radius: props.radius.get(),
                 elevation: props.elevation.get(),
+                container_color: props.container_color.get(),
             });
             card
         })
@@ -54,11 +57,17 @@ pub fn Card(props: CardProps) -> impl IntoElement {
                 .max(0.0))
         })
         .bg(move || {
-            theme().adaptive(|colors| match variant() {
-                CardVariant::Filled => colors.surface_container_highest,
-                CardVariant::Elevated => colors.surface_container_low,
-                CardVariant::Outlined => colors.surface,
-            })
+            options
+                .get()
+                .container_color
+                .map(ColorRole::resolve)
+                .unwrap_or_else(|| {
+                    theme().adaptive(|colors| match variant() {
+                        CardVariant::Filled => colors.surface_container_highest,
+                        CardVariant::Elevated => colors.surface_container_low,
+                        CardVariant::Outlined => colors.surface,
+                    })
+                })
         })
         .text_color(|| theme().adaptive(|c| c.on_surface))
         .outline(px(1.0))

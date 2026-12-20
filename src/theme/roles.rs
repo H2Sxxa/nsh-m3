@@ -20,7 +20,11 @@ macro_rules! color_roles {
         impl ColorRole {
             /// Read this role from both appearances of the nearest theme.
             pub fn resolve(self) -> AdaptiveColor {
-                super::theme().adaptive(|colors| match self {
+                self.resolve_in(&super::theme())
+            }
+
+            pub(crate) fn resolve_in(self, palette: &Theme) -> AdaptiveColor {
+                palette.adaptive(|colors| match self {
                     $(Self::$variant => colors.$role,)+
                 })
             }

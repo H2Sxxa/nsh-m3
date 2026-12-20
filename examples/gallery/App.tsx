@@ -77,8 +77,9 @@ function Gallery() {
     visible.set(!visible());
   }
   const dark = () => colorScheme() === "dark";
+  const shellSurface = (): ColorRole => dark() ? "surfaceContainerLow" : "surfaceContainer";
   const navigationTheme = computed((): ComponentDefaults => {
-    const containerColor: ColorRole = dark() ? "surfaceContainerLow" : "surfaceContainer";
+    const containerColor = shellSurface();
     return {
       appBar: { containerColor },
       sidebar: { containerColor, expandedOpacity: dark() ? 0 : 0.10 },
@@ -119,8 +120,9 @@ function Gallery() {
   return (
     <ThemeReveal>
       <ThemeProvider
+        containerColor={shellSurface()}
         components={navigationTheme()}
-        class={`flex-1 flex-col text-m3-on-surface ${dark() ? "bg-m3-surface-container-low" : "bg-m3-surface-container"}`}
+        class="flex-1 flex-col"
       >
         <AppBar
           testID="gallery-appbar"
@@ -149,7 +151,7 @@ function Gallery() {
             testID="gallery-panel"
             shape={compact() ? "extraLarge" : "extraLargeIncreased"}
             elevation={0}
-            class="bg-m3-surface-container-lowest"
+            containerColor="surfaceContainerLowest"
             style={{
               flex: 1, minWidth: 0, overflow: "hidden",
               marginLeft: compact() || !pinned() ? inset() : 0,

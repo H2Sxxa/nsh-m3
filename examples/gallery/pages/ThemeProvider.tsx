@@ -41,12 +41,7 @@ export function ThemeProviderPage() {
         <Button label="Reset outer theme" variant="text" onPress={() => outer.setTheme(null)} />
         <ThemeProvider
           style={section}
-          theme={{
-            cssVars: {
-              light: override() ? { "m3-primary": "#61408e" } : {},
-              dark: override() ? { "m3-primary": "#d7baff" } : {},
-            },
-          }}
+          colors={override() ? { primary: { light: "#61408e", dark: "#d7baff" } } : undefined}
           render={(colors) => swatch("Inherited container", colors)}
         >
           <Button

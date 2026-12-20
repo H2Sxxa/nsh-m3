@@ -47,12 +47,15 @@ pub struct CardDefaults {
     pub radius: Option<f32>,
     /// Shadow level.
     pub elevation: Option<Elevation>,
+    /// Background role overriding the variant's default surface.
+    pub container_color: Option<ColorRole>,
 }
 
 impl CardDefaults {
     pub(crate) fn merge(&mut self, patch: Self) {
         self.variant = patch.variant.or(self.variant);
         self.elevation = patch.elevation.or(self.elevation);
+        self.container_color = patch.container_color.or(self.container_color);
         if patch.shape.is_some() || patch.radius.is_some() {
             self.radius = patch.radius;
         }
