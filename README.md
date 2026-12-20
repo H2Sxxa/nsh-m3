@@ -6,6 +6,7 @@
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Gallery-6750A4?style=for-the-badge&logo=materialdesign&logoColor=white)](https://h2sxxa.github.io/nsh-m3/)
 [![Crates.io](https://img.shields.io/crates/v/nsh-m3?style=for-the-badge&logo=rust&color=B3261E)](https://crates.io/crates/nsh-m3)
+[![License: MIT](https://img.shields.io/badge/License-MIT-386A20?style=for-the-badge)](LICENSE)
 [![NSH](https://img.shields.io/badge/NSH-0.10-006A6A?style=for-the-badge)](https://github.com/longbridge/nsh)
 
 <br />

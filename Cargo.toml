@@ -2,9 +2,20 @@
 name = "nsh-m3"
 version = "0.1.0"
 edition = "2024"
-description = "Material 3 inspired components for Native Shell"
-keywords = ["nshm", "material", "ui"]
-exclude = ["examples/gallery"]
+description = "Material 3 Expressive (M3E) components and design system for Native Shell (NSH)"
+license = "MIT"
+repository = "https://github.com/H2Sxxa/nsh-m3"
+homepage = "https://h2sxxa.github.io/nsh-m3/"
+readme = "README.md"
+keywords = ["nshm", "nsh", "material", "m3e", "ui"]
+categories = ["gui"]
+exclude = [
+    "examples/gallery",
+    "docs/assets",
+    ".agents",
+    "scripts",
+    "skills-lock.json",
+]
 
 [dependencies]
 material-colors = "0.5"
