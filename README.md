@@ -1,8 +1,59 @@
+<div align="center">
+
 # nsh-m3
 
 **Material 3 Expressive (M3E) components and design system for [Native Shell (NSH)](https://github.com/longbridge/nsh).**
 
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Gallery-6750A4?style=for-the-badge&logo=materialdesign&logoColor=white)](https://h2sxxa.github.io/nsh-m3/)
+[![Crates.io](https://img.shields.io/crates/v/nsh-m3?style=for-the-badge&logo=rust&color=B3261E)](https://crates.io/crates/nsh-m3)
+[![NSH](https://img.shields.io/badge/NSH-0.10-006A6A?style=for-the-badge)](https://github.com/longbridge/nsh)
+
+<br />
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light.png" />
+  <img alt="nsh-m3 Interactive Gallery" src="docs/assets/hero-light.png" width="100%" />
+</picture>
+
+</div>
+
+<br />
+
 `nsh-m3` is an NSH module (`nshm` crate, `#[native_module("nsh-m3")]`) written in Rust that works in both **TSX** and **pure Rust** NSH apps. It layers Material 3 Expressive visual design, dynamic color schemes, spring motion physics, 35 morphing shapes, and Material Symbols icons over `nsh-core` and `nsh-base` — rendered through each platform's own native views.
+
+---
+
+## Live Demo
+
+Explore every component interactively with live, reactive TSX code snippets in the web gallery:
+
+- **[Launch Live Demo →](https://h2sxxa.github.io/nsh-m3/)**
+
+Or run the native gallery directly on desktop, mobile, or web from [`examples/gallery`](examples/gallery):
+
+```sh
+cd examples/gallery
+nsh run                  # native desktop (macOS / Windows / Linux)
+nsh run --target web     # local browser preview
+nsh package --target web # build static web bundle
+```
+
+---
+
+## Showcase
+
+| Date & Time Pickers | Selection Controls |
+| :---: | :---: |
+| <img src="docs/assets/pickers.png" alt="Date & Time Pickers" width="100%" /> | <img src="docs/assets/controls.png" alt="Switch, Checkbox & Radio" width="100%" /> |
+
+| Outlined & Filled TextField | Carousel & Segmented List |
+| :---: | :---: |
+| <img src="docs/assets/textfield.png" alt="TextField" width="100%" /> | <img src="docs/assets/carousel.png" alt="List, Divider & Carousel" width="100%" /> |
+
+| 35 Morphing M3E Shapes | Light & Dark Dynamic Themes |
+| :---: | :---: |
+| <img src="docs/assets/shapes.png" alt="35 M3E Shapes" width="100%" /> | <img src="docs/assets/hero-dark.png" alt="Dark Theme Gallery" width="100%" /> |
 
 ---
 
@@ -145,9 +196,7 @@ pub fn App() -> impl IntoElement {
 
 ---
 
-## Running & Checking the Gallery
-
-The interactive gallery in `examples/gallery` demonstrates every component with live, reactive code snippets:
+## Development
 
 ```sh
 cd examples/gallery
@@ -168,6 +217,6 @@ cargo test
 
 ## Roadmap
 
-See [docs/m3e-components-todo.md](docs/m3e-components-todo.md) for the full Material 3 Expressive checklist.
+See [docs/m3e-components-todo.md](docs/m3e-components-todo.md) for the complete Material 3 Expressive roadmap and implementation checklist.
 
 - Variable font custom axes (`GRAD` / `ROND` / `opsz` / `wdth`) will be enabled once upstream [`longbridge/nsh`](https://github.com/longbridge/nsh) adds `font-variation-settings` support.
