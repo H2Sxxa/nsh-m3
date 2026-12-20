@@ -15,7 +15,7 @@
 - [x] **Ripple & State Layer**（`src/interaction/ripple.rs`）
 - [x] **Material Symbols Icons**（`src/icon/`）
 - [ ] **Variable Font Custom Axes（`GRAD` / `ROND` / `opsz` / `wdth`）**（等待 NSH 上游 `font-variation-settings` 支持）
-- [ ] **Extended Shape Library（35 种 M3E 完整几何形状裁剪）**
+- [x] **Extended Shape Library（35 种 M3E 完整几何形状与弹簧形变）**（`src/shape.rs`, `src/components/shape_view.rs`）
 
 ---
 

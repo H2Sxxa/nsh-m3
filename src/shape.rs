@@ -7,29 +7,141 @@ use std::ops::{Add, Mul, Sub};
 
 use nsh_core::{Points, SvgPaint, element::Painter, prelude::PropEnum};
 
-/// Shapes in the default M3 Expressive loading-indicator sequence.
+/// All 35 predefined Material 3 Expressive shapes, adapted from AndroidX `MaterialShapes`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PropEnum)]
-pub enum SpinnerShape {
+pub enum MaterialShape {
+    /// Circle.
+    Circle,
+    /// Rounded square.
+    Square,
+    /// Slanted square.
+    Slanted,
+    /// Arch.
+    Arch,
+    /// Fan.
+    Fan,
+    /// Arrow.
+    Arrow,
+    /// Semi-circle.
+    SemiCircle,
+    /// Oval.
+    Oval,
+    /// Pill.
+    Pill,
+    /// Rounded triangle.
+    Triangle,
+    /// Diamond.
+    Diamond,
+    /// Clam-shell.
+    ClamShell,
+    /// Pentagon.
+    Pentagon,
+    /// Gem.
+    Gem,
+    /// Sixteen-point sunny burst.
+    Sunny,
+    /// Sharp eight-point sunny star.
+    VerySunny,
+    /// Four-sided cookie.
+    Cookie4Sided,
+    /// Six-sided cookie.
+    Cookie6Sided,
+    /// Seven-sided cookie.
+    Cookie7Sided,
+    /// Nine-sided cookie.
+    Cookie9Sided,
+    /// Twelve-sided cookie.
+    Cookie12Sided,
+    /// Ghost-ish silhouette.
+    Ghostish,
+    /// Four-leaf clover.
+    Clover4Leaf,
+    /// Eight-leaf clover.
+    Clover8Leaf,
+    /// Twelve-point sharp burst.
+    Burst,
     /// Ten-point soft burst.
     #[default]
     SoftBurst,
-    /// Nine-sided cookie.
-    Cookie9Sided,
-    /// Rounded pentagon.
-    Pentagon,
-    /// Rounded pill.
-    Pill,
-    /// Sixteen-point sunny burst.
-    Sunny,
-    /// Four-sided cookie.
-    Cookie4Sided,
-    /// Oval.
-    Oval,
+    /// Fifteen-point sharp boom.
+    Boom,
+    /// Sixteen-point soft boom.
+    SoftBoom,
+    /// Eight-petal flower.
+    Flower,
+    /// Puffy cloud.
+    Puffy,
+    /// Puffy diamond.
+    PuffyDiamond,
+    /// Pixel-art circle.
+    PixelCircle,
+    /// Pixel-art triangle.
+    PixelTriangle,
+    /// Bun.
+    Bun,
+    /// Heart.
+    Heart,
 }
 
-impl SpinnerShape {
+/// Backwards-compatible alias for [`MaterialShape`].
+pub type SpinnerShape = MaterialShape;
+
+impl MaterialShape {
+    /// All 35 Material 3 Expressive shapes in canonical AndroidX order.
+    pub const ALL: [Self; 35] = [
+        Self::Circle,
+        Self::Square,
+        Self::Slanted,
+        Self::Arch,
+        Self::Fan,
+        Self::Arrow,
+        Self::SemiCircle,
+        Self::Oval,
+        Self::Pill,
+        Self::Triangle,
+        Self::Diamond,
+        Self::ClamShell,
+        Self::Pentagon,
+        Self::Gem,
+        Self::Sunny,
+        Self::VerySunny,
+        Self::Cookie4Sided,
+        Self::Cookie6Sided,
+        Self::Cookie7Sided,
+        Self::Cookie9Sided,
+        Self::Cookie12Sided,
+        Self::Ghostish,
+        Self::Clover4Leaf,
+        Self::Clover8Leaf,
+        Self::Burst,
+        Self::SoftBurst,
+        Self::Boom,
+        Self::SoftBoom,
+        Self::Flower,
+        Self::Puffy,
+        Self::PuffyDiamond,
+        Self::PixelCircle,
+        Self::PixelTriangle,
+        Self::Bun,
+        Self::Heart,
+    ];
+
     fn path(self) -> ShapePath {
         match self {
+            Self::Circle => {
+                let cubics = normalize_cubics(ellipse_cubics(0.5, 0.5, 0.0));
+                let boundaries = cubic_boundaries(&cubics);
+                let features = cubics
+                    .iter()
+                    .enumerate()
+                    .map(|(index, cubic)| FeaturePoint {
+                        progress: boundaries[index],
+                        point: cubic.start,
+                        convex: true,
+                    })
+                    .collect();
+                ShapePath { cubics, features }
+            }
             // MaterialShapes.Oval is a 1 x 0.64 ellipse rotated -45 degrees.
             Self::Oval => {
                 let cubics = normalize_cubics(ellipse_cubics(0.5, 0.32, -TAU / 8.0));
@@ -46,8 +158,11 @@ impl SpinnerShape {
                 ShapePath { cubics, features }
             }
             shape => {
-                let (vertices, rounding) = shape.polygon_geometry();
-                let (raw_cubics, convexity) = rounded_polygon_cubics(&vertices, &rounding);
+                let (vertices, rounding, scale_y) = shape.polygon_geometry();
+                let (mut raw_cubics, convexity) = rounded_polygon_cubics(&vertices, &rounding);
+                if (scale_y - 1.0).abs() > 1e-4 {
+                    raw_cubics = scale_cubics_y(raw_cubics, scale_y);
+                }
                 let cubics = normalize_cubics(raw_cubics);
                 ShapePath {
                     features: corner_features(&cubics, &convexity),
@@ -57,12 +172,52 @@ impl SpinnerShape {
         }
     }
 
-    fn polygon_geometry(self) -> (Vec<Point>, Vec<f32>) {
-        match self {
-            Self::SoftBurst => {
-                repeated_geometry(&[(0.193, 0.277, 0.053), (0.176, 0.055, 0.053)], 10, false)
-            }
-            Self::Cookie9Sided => star_geometry(9, 0.8, 0.5, -TAU / 4.0),
+    fn polygon_geometry(self) -> (Vec<Point>, Vec<f32>, f32) {
+        let (v, r) = match self {
+            Self::Square => rectangle_geometry(1.0, 1.0, [0.3, 0.3, 0.3, 0.3]),
+            Self::Slanted => repeated_geometry(
+                &[(0.926, 0.970, 0.189), (-0.021, 0.967, 0.187)],
+                2,
+                false,
+            ),
+            Self::Arch => regular_polygon_geometry(4, &[1.0, 1.0, 0.2, 0.2], -3.0 * TAU / 8.0),
+            Self::Fan => repeated_geometry(
+                &[
+                    (1.004, 1.000, 0.148),
+                    (0.000, 1.000, 0.151),
+                    (0.000, -0.003, 0.148),
+                    (0.978, 0.020, 0.803),
+                ],
+                1,
+                false,
+            ),
+            Self::Arrow => repeated_geometry(
+                &[
+                    (0.500, 0.892, 0.313),
+                    (-0.216, 1.050, 0.207),
+                    (0.499, -0.160, 0.215),
+                    (1.225, 1.060, 0.211),
+                ],
+                1,
+                false,
+            ),
+            Self::SemiCircle => rectangle_geometry(1.6, 1.0, [0.2, 0.2, 1.0, 1.0]),
+            Self::Pill => pill_geometry(),
+            Self::Triangle => regular_polygon_geometry(3, &[0.2, 0.2, 0.2], -TAU / 4.0),
+            Self::Diamond => repeated_geometry(
+                &[(0.500, 1.096, 0.151), (0.040, 0.500, 0.159)],
+                2,
+                false,
+            ),
+            Self::ClamShell => repeated_geometry(
+                &[
+                    (0.171, 0.841, 0.159),
+                    (-0.020, 0.500, 0.140),
+                    (0.170, 0.159, 0.159),
+                ],
+                2,
+                false,
+            ),
             Self::Pentagon => repeated_geometry(
                 &[
                     (0.500, -0.009, 0.172),
@@ -72,13 +227,174 @@ impl SpinnerShape {
                 1,
                 true,
             ),
-            Self::Pill => pill_geometry(),
+            Self::Gem => repeated_geometry(
+                &[
+                    (0.499, 1.023, 0.241),
+                    (-0.005, 0.792, 0.208),
+                    (0.073, 0.258, 0.228),
+                    (0.433, 0.000, 0.491),
+                ],
+                1,
+                true,
+            ),
             Self::Sunny => star_geometry(8, 0.8, 0.15, 0.0),
-            Self::Cookie4Sided => {
-                repeated_geometry(&[(1.237, 1.236, 0.258), (0.500, 0.918, 0.233)], 4, false)
+            Self::VerySunny => repeated_geometry(
+                &[(0.500, 1.080, 0.085), (0.358, 0.843, 0.085)],
+                8,
+                false,
+            ),
+            Self::Cookie4Sided => repeated_geometry(
+                &[(1.237, 1.236, 0.258), (0.500, 0.918, 0.233)],
+                4,
+                false,
+            ),
+            Self::Cookie6Sided => repeated_geometry(
+                &[(0.723, 0.884, 0.394), (0.500, 1.099, 0.398)],
+                6,
+                false,
+            ),
+            Self::Cookie7Sided => star_geometry(7, 0.75, 0.5, -TAU / 4.0),
+            Self::Cookie9Sided => star_geometry(9, 0.8, 0.5, -TAU / 4.0),
+            Self::Cookie12Sided => star_geometry(12, 0.8, 0.5, -TAU / 4.0),
+            Self::Ghostish => repeated_geometry(
+                &[
+                    (0.500, 0.000, 1.000),
+                    (1.000, 0.000, 1.000),
+                    (1.000, 1.140, 0.254),
+                    (0.575, 0.906, 0.253),
+                ],
+                1,
+                true,
+            ),
+            Self::Clover4Leaf => repeated_geometry(
+                &[(0.500, 0.074, 0.0), (0.725, -0.099, 0.476)],
+                4,
+                true,
+            ),
+            Self::Clover8Leaf => repeated_geometry(
+                &[(0.500, 0.036, 0.0), (0.758, -0.101, 0.209)],
+                8,
+                false,
+            ),
+            Self::Burst => repeated_geometry(
+                &[(0.500, -0.006, 0.006), (0.592, 0.158, 0.006)],
+                12,
+                false,
+            ),
+            Self::SoftBurst => repeated_geometry(
+                &[(0.193, 0.277, 0.053), (0.176, 0.055, 0.053)],
+                10,
+                false,
+            ),
+            Self::Boom => repeated_geometry(
+                &[(0.457, 0.296, 0.007), (0.500, -0.051, 0.007)],
+                15,
+                false,
+            ),
+            Self::SoftBoom => repeated_geometry(
+                &[
+                    (0.733, 0.454, 0.0),
+                    (0.839, 0.437, 0.532),
+                    (0.949, 0.449, 0.439),
+                    (0.998, 0.478, 0.174),
+                ],
+                16,
+                true,
+            ),
+            Self::Flower => repeated_geometry(
+                &[
+                    (0.370, 0.187, 0.0),
+                    (0.416, 0.049, 0.381),
+                    (0.479, 0.001, 0.095),
+                ],
+                8,
+                true,
+            ),
+            Self::Puffy => {
+                let (v, r) = repeated_geometry(
+                    &[
+                        (0.500, 0.053, 0.0),
+                        (0.545, -0.040, 0.405),
+                        (0.670, -0.035, 0.426),
+                        (0.717, 0.066, 0.574),
+                        (0.722, 0.128, 0.0),
+                        (0.777, 0.002, 0.360),
+                        (0.914, 0.149, 0.660),
+                        (0.926, 0.289, 0.660),
+                        (0.881, 0.346, 0.0),
+                        (0.940, 0.344, 0.126),
+                        (1.003, 0.437, 0.255),
+                    ],
+                    2,
+                    true,
+                );
+                return (v, r, 0.742);
             }
-            Self::Oval => unreachable!(),
-        }
+            Self::PuffyDiamond => repeated_geometry(
+                &[
+                    (0.870, 0.130, 0.146),
+                    (0.818, 0.357, 0.0),
+                    (1.000, 0.332, 0.853),
+                ],
+                4,
+                true,
+            ),
+            Self::PixelCircle => repeated_geometry(
+                &[
+                    (0.500, 0.000, 0.0),
+                    (0.704, 0.000, 0.0),
+                    (0.704, 0.065, 0.0),
+                    (0.843, 0.065, 0.0),
+                    (0.843, 0.148, 0.0),
+                    (0.926, 0.148, 0.0),
+                    (0.926, 0.296, 0.0),
+                    (1.000, 0.296, 0.0),
+                ],
+                2,
+                true,
+            ),
+            Self::PixelTriangle => repeated_geometry(
+                &[
+                    (0.110, 0.500, 0.0),
+                    (0.113, 0.000, 0.0),
+                    (0.287, 0.000, 0.0),
+                    (0.287, 0.087, 0.0),
+                    (0.421, 0.087, 0.0),
+                    (0.421, 0.170, 0.0),
+                    (0.560, 0.170, 0.0),
+                    (0.560, 0.265, 0.0),
+                    (0.674, 0.265, 0.0),
+                    (0.675, 0.344, 0.0),
+                    (0.789, 0.344, 0.0),
+                    (0.789, 0.439, 0.0),
+                    (0.888, 0.439, 0.0),
+                ],
+                1,
+                true,
+            ),
+            Self::Bun => repeated_geometry(
+                &[
+                    (0.796, 0.500, 0.0),
+                    (0.853, 0.518, 1.0),
+                    (0.992, 0.631, 1.0),
+                    (0.968, 1.000, 1.0),
+                ],
+                2,
+                true,
+            ),
+            Self::Heart => repeated_geometry(
+                &[
+                    (0.500, 0.268, 0.016),
+                    (0.792, -0.066, 0.958),
+                    (1.064, 0.276, 1.000),
+                    (0.501, 0.946, 0.129),
+                ],
+                1,
+                true,
+            ),
+            Self::Circle | Self::Oval => unreachable!(),
+        };
+        (v, r, 1.0)
     }
 }
 
@@ -156,6 +472,51 @@ impl Cubic {
                 + t * t * t * self.end.y,
         }
     }
+}
+
+fn regular_polygon_geometry(
+    sides: usize,
+    rounding: &[f32],
+    rotation: f32,
+) -> (Vec<Point>, Vec<f32>) {
+    let mut vertices = Vec::with_capacity(sides);
+    let mut roundings = Vec::with_capacity(sides);
+    for index in 0..sides {
+        let angle = rotation + TAU * index as f32 / sides as f32;
+        vertices.push(Point {
+            x: angle.cos(),
+            y: angle.sin(),
+        });
+        roundings.push(rounding[index % rounding.len()]);
+    }
+    (vertices, roundings)
+}
+
+fn rectangle_geometry(width: f32, height: f32, rounding: [f32; 4]) -> (Vec<Point>, Vec<f32>) {
+    let hw = width * 0.5;
+    let hh = height * 0.5;
+    (
+        vec![
+            Point { x: hw, y: hh },
+            Point { x: -hw, y: hh },
+            Point { x: -hw, y: -hh },
+            Point { x: hw, y: -hh },
+        ],
+        rounding.to_vec(),
+    )
+}
+
+fn scale_cubics_y(cubics: Vec<Cubic>, sy: f32) -> Vec<Cubic> {
+    let scale = |p: Point| Point { x: p.x, y: p.y * sy };
+    cubics
+        .into_iter()
+        .map(|c| Cubic {
+            start: scale(c.start),
+            control1: scale(c.control1),
+            control2: scale(c.control2),
+            end: scale(c.end),
+        })
+        .collect()
 }
 
 /// Generates a star polygon at native outer radius 1.0 so `rounding` matches
@@ -462,6 +823,28 @@ fn normalized(point: Point) -> Point {
 #[derive(Clone, PartialEq)]
 pub(crate) struct MorphPath {
     cubics: Vec<(Cubic, Cubic)>,
+}
+
+pub(crate) fn morph_pair(from: MaterialShape, to: MaterialShape) -> MorphPath {
+    MorphPath {
+        cubics: match_paths(&from.path(), &to.path()),
+    }
+}
+
+pub(crate) fn shape_drawing(shape: MaterialShape, size: f32) -> Painter {
+    let path = shape.path();
+    let mut painter = Painter::new()
+        .fill_style_from_view(SvgPaint::CurrentColor)
+        .begin_path();
+    let Some(first) = path.cubics.first() else {
+        return painter;
+    };
+    let pt = |p: Point| nsh_core::Point::new(Points(p.x * size), Points(p.y * size));
+    painter = painter.move_to(Points(first.start.x * size), Points(first.start.y * size));
+    for cubic in &path.cubics {
+        painter = painter.bezier_curve_to(pt(cubic.control1), pt(cubic.control2), pt(cubic.end));
+    }
+    painter.close_path().fill()
 }
 
 pub(crate) fn morph_sequence(shapes: &[SpinnerShape]) -> Vec<MorphPath> {

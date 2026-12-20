@@ -28,6 +28,7 @@ pub use components::progress_indicator::{
     CircularProgressIndicator, CircularProgressIndicatorProps, LinearProgressIndicator,
     LinearProgressIndicatorProps, circular_progress_indicator, linear_progress_indicator,
 };
+pub use components::shape_view::{Shape, ShapeProps, shape};
 pub use components::sidebar::{
     Sidebar, SidebarGroup, SidebarGroupProps, SidebarItem, SidebarItemProps, SidebarProps, sidebar,
     sidebar_group, sidebar_item,
@@ -38,7 +39,7 @@ pub use components::theme_reveal::{
     theme_toggle_button,
 };
 pub use icon::{Icon, IconProps, MaterialSymbol, draw};
-pub use shape::SpinnerShape;
+pub use shape::{MaterialShape, SpinnerShape};
 use nsh_core::prelude::{Registry, native_module};
 
 /// Components exported to TSX as `nsh-m3`.
@@ -52,6 +53,7 @@ fn native(registry: &mut Registry) {
         .register::<ContainedLoadingIndicator>()
         .register::<LinearProgressIndicator>()
         .register::<CircularProgressIndicator>()
+        .register::<Shape>()
         .register::<Menu>()
         .register::<MenuItem>()
         .register::<MenuDivider>()

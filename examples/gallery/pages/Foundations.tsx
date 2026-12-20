@@ -1,5 +1,9 @@
-import { createMotion, Text, View } from "nsh";
-import { Button, M3, type MotionToken, type TypographyToken } from "nsh-m3";
+import { createMotion, signal, Text, View } from "nsh";
+import {
+  Button, Icon, M3, Shape,
+  type MaterialShape, type MotionToken, type TypographyToken,
+} from "nsh-m3";
+import { outlined } from "../../../src/icon/tsx";
 import { row, Section } from "../shared";
 
 export function TypographyPage() {
@@ -36,29 +40,84 @@ export function TypographyPage() {
   );
 }
 
+const MATERIAL_SHAPES: readonly MaterialShape[] = [
+  "circle", "square", "slanted", "arch", "fan", "arrow", "semiCircle",
+  "oval", "pill", "triangle", "diamond", "clamShell", "pentagon", "gem",
+  "sunny", "verySunny", "cookie4Sided", "cookie6Sided", "cookie7Sided",
+  "cookie9Sided", "cookie12Sided", "ghostish", "clover4Leaf", "clover8Leaf",
+  "burst", "softBurst", "boom", "softBoom", "flower", "puffy", "puffyDiamond",
+  "pixelCircle", "pixelTriangle", "bun", "heart",
+];
+
 export function ShapesPage() {
+  const selected = signal<MaterialShape>("softBurst");
   const shapes = [
     "none", "extraSmall", "small", "medium", "large", "largeIncreased",
     "extraLarge", "extraLargeIncreased", "extraExtraLarge", "full",
   ] as const;
   return (
-    <Section title="Corner scale">
-      <View style={row}>
-        {shapes.map((shape) => (
-          <View style={{ flexGrow: 1, flexBasis: 160, gap: 8, alignItems: "center" }}>
-            <View class="bg-m3-primary-container" style={{
-              width: 144, height: 112, borderRadius: M3.radius(shape, 112),
-              alignItems: "center", justifyContent: "center",
-            }}>
-              <Text class="text-m3-on-primary-container" style={M3.typography("titleLarge")}>
-                {M3.radius(shape, 112)}
+    <>
+      <Section
+        title="M3 Expressive 35 Shapes & Morphing"
+        description="Click any shape below to morph the preview with M3E DefaultSpatial spring physics."
+        code={() =>
+          `<Shape shape="${selected()}" size={112} containerColor="primaryContainer" contentColor="onPrimaryContainer">\n  <Icon source={outlined.STAR} size={36} />\n</Shape>`
+        }
+      >
+        <View style={{ alignItems: "center", gap: 12, paddingVertical: 8 }}>
+          <Shape shape={selected()} size={112} containerColor="primaryContainer" contentColor="onPrimaryContainer">
+            <Icon source={outlined.STAR} size={36} />
+          </Shape>
+          <Text style={M3.typography("titleMediumEmphasized")}>{selected()}</Text>
+        </View>
+        <View style={{ ...row, gap: 10 }}>
+          {MATERIAL_SHAPES.map((name) => (
+            <View
+              onPress={() => selected.set(name)}
+              class={selected() === name ? "bg-m3-secondary-container" : "bg-m3-surface-container-low hover:bg-m3-surface-container"}
+              style={{
+                width: 92, paddingVertical: 10, paddingHorizontal: 6,
+                borderRadius: 16, alignItems: "center", gap: 6,
+              }}
+            >
+              <Shape
+                shape={name}
+                size={44}
+                containerColor={selected() === name ? "primary" : "secondaryContainer"}
+                contentColor={selected() === name ? "onPrimary" : "onSecondaryContainer"}
+              />
+              <Text
+                class={selected() === name ? "text-m3-on-secondary-container" : "text-m3-on-surface-variant"}
+                style={{ ...M3.typography("labelSmall"), textAlign: "center", numberOfLines: 1 }}
+              >
+                {name}
               </Text>
             </View>
-            <Text>{shape}</Text>
-          </View>
-        ))}
-      </View>
-    </Section>
+          ))}
+        </View>
+      </Section>
+
+      <Section
+        title="Corner scale"
+        code={`<Card shape="large">...</Card>\n// Radius helper:\nM3.radius("extraLarge", 112)`}
+      >
+        <View style={row}>
+          {shapes.map((shape) => (
+            <View style={{ flexGrow: 1, flexBasis: 160, gap: 8, alignItems: "center" }}>
+              <View class="bg-m3-primary-container" style={{
+                width: 144, height: 112, borderRadius: M3.radius(shape, 112),
+                alignItems: "center", justifyContent: "center",
+              }}>
+                <Text class="text-m3-on-primary-container" style={M3.typography("titleLarge")}>
+                  {M3.radius(shape, 112)}
+                </Text>
+              </View>
+              <Text>{shape}</Text>
+            </View>
+          ))}
+        </View>
+      </Section>
+    </>
   );
 }
 
