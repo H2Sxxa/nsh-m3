@@ -1,7 +1,7 @@
 use crate::icon;
 use crate::interaction::state_layer;
 use crate::theme::{Elevation, MotionToken, ShapeToken, TypographyToken, design, theme};
-use nsh_core::prelude::*;
+use nsh_core::{prelude::*, time::Instant};
 use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
@@ -198,9 +198,6 @@ fn attach_swipe_dismiss(
     swipe_x: AnimatedValue,
     on_dismiss: impl Fn() + Copy + 'static,
 ) -> View {
-    let swipe_move = swipe_x.clone();
-    let swipe_release = swipe_x.clone();
-    let swipe_term = swipe_x.clone();
     el.bind_translate_x(&swipe_x)
         .claim_touches(TouchClaim::on_move().ask(|req: &ClaimRequest| {
             let d = req.event.gesture.delta;
@@ -210,7 +207,7 @@ fn attach_swipe_dismiss(
         }))
         .keep_touches(true)
         .on_responder_move(move |e: &ResponderEvent| {
-            swipe_move.set(e.gesture.delta.x.0);
+            swipe_x.set(e.gesture.delta.x.0);
         })
         .on_responder_release(move |e: &ResponderEvent| {
             let dx = e.gesture.delta.x.0;
@@ -218,16 +215,16 @@ fn attach_swipe_dismiss(
             if dx.abs() > 72.0 || vx.abs() > 360.0 {
                 on_dismiss();
             } else if reduce_motion() {
-                swipe_release.set(0.0);
+                swipe_x.set(0.0);
             } else {
-                swipe_release.spring(0.0, MotionToken::FastSpatial.spring());
+                swipe_x.spring(0.0, MotionToken::FastSpatial.spring());
             }
         })
         .on_responder_terminate(move |_: &ResponderEvent| {
             if reduce_motion() {
-                swipe_term.set(0.0);
+                swipe_x.set(0.0);
             } else {
-                swipe_term.spring(0.0, MotionToken::FastSpatial.spring());
+                swipe_x.spring(0.0, MotionToken::FastSpatial.spring());
             }
         })
 }
@@ -243,20 +240,43 @@ pub fn Snackbar(props: SnackbarProps, cx: Scope<SnackbarEvent>) -> impl IntoElem
             let progress = animated_value(0.0);
             let swipe_x = animated_value(0.0);
             let slide_y = progress.interpolate(&[0.0, 1.0], &[24.0, 0.0]);
+            let hovered = signal(false);
             let generation = Rc::new(Cell::new(0u64));
+            let remaining_ms = Rc::new(Cell::new(0u32));
+            let started_at = Rc::new(Cell::new(None::<Instant>));
+            let was_open = Rc::new(Cell::new(false));
 
             effect({
                 let generation = Rc::clone(&generation);
+                let remaining_ms = Rc::clone(&remaining_ms);
+                let started_at = Rc::clone(&started_at);
+                let was_open = Rc::clone(&was_open);
                 move || {
                     let open = props.open.get();
-                    let duration = props.duration_ms.get();
+                    let duration = props.duration_ms.get().unwrap_or(0);
+                    let is_hovered = hovered.get();
                     let gen_id = generation.get().wrapping_add(1);
                     generation.set(gen_id);
 
-                    if open
-                        && let Some(ms) = duration
-                        && ms > 0
-                    {
+                    let just_opened = open && !was_open.get();
+                    was_open.set(open);
+
+                    if just_opened {
+                        remaining_ms.set(duration);
+                        started_at.set(None);
+                    }
+
+                    if !open {
+                        remaining_ms.set(0);
+                        started_at.set(None);
+                    } else if is_hovered {
+                        if let Some(t0) = started_at.take() {
+                            let elapsed = t0.elapsed().as_millis().min(u128::from(u32::MAX)) as u32;
+                            remaining_ms.set(remaining_ms.get().saturating_sub(elapsed).max(400));
+                        }
+                    } else if remaining_ms.get() > 0 {
+                        let ms = remaining_ms.get();
+                        started_at.set(Some(Instant::now()));
                         let generation = Rc::clone(&generation);
                         spawn(async move {
                             timer(Duration::from_millis(u64::from(ms))).await;
@@ -295,6 +315,8 @@ pub fn Snackbar(props: SnackbarProps, cx: Scope<SnackbarEvent>) -> impl IntoElem
                 move || cx.emit(SnackbarEvent::Dismiss),
             )
             .mx(px(16.0))
+            .on_mouse_enter(move |_: &MouseEvent| hovered.set(true))
+            .on_mouse_leave(move |_: &MouseEvent| hovered.set(false))
             .bind_opacity(&progress)
             .bind_translate_y(&slide_y)
             .on_layout(move |_: &Bounds<Points>| mounted.set(true));
@@ -469,19 +491,28 @@ pub fn SnackbarHost(props: SnackbarHostProps, cx: Scope<SnackbarHostEvent>) -> i
                         24.0
                     };
                     let slide_y = progress.interpolate(&[0.0, 1.0], &[start_y, 0.0]);
+                    let hovered = signal(false);
                     let entered = Rc::new(Cell::new(false));
                     let timer_gen = Rc::new(Cell::new(0u64));
+                    let last_rev = Rc::new(Cell::new(0u64));
+                    let remaining_ms = Rc::new(Cell::new(0u32));
+                    let started_at = Rc::new(Cell::new(None::<Instant>));
 
                     effect({
                         let id = id.clone();
                         let entered = Rc::clone(&entered);
                         let timer_gen = Rc::clone(&timer_gen);
+                        let last_rev = Rc::clone(&last_rev);
+                        let remaining_ms = Rc::clone(&remaining_ms);
+                        let started_at = Rc::clone(&started_at);
                         move || {
                             let item = item_sig.get();
+                            let is_hovered = hovered.get();
                             let gen_id = timer_gen.get().wrapping_add(1);
                             timer_gen.set(gen_id);
 
                             if item.dismissing {
+                                started_at.set(None);
                                 if reduce_motion() {
                                     let id = id.clone();
                                     queue.update(|list| list.retain(|e| e.id != id));
@@ -500,6 +531,12 @@ pub fn SnackbarHost(props: SnackbarHostProps, cx: Scope<SnackbarHostEvent>) -> i
                                 return;
                             }
 
+                            if item.revision != last_rev.get() {
+                                last_rev.set(item.revision);
+                                remaining_ms.set(item.duration_ms);
+                                started_at.set(None);
+                            }
+
                             if !entered.get() {
                                 entered.set(true);
                                 if reduce_motion() {
@@ -511,8 +548,16 @@ pub fn SnackbarHost(props: SnackbarHostProps, cx: Scope<SnackbarHostEvent>) -> i
                                 progress.spring(1.0, MotionToken::DefaultSpatial.spring());
                             }
 
-                            if item.duration_ms > 0 {
-                                let ms = item.duration_ms;
+                            if is_hovered {
+                                if let Some(t0) = started_at.take() {
+                                    let elapsed =
+                                        t0.elapsed().as_millis().min(u128::from(u32::MAX)) as u32;
+                                    remaining_ms
+                                        .set(remaining_ms.get().saturating_sub(elapsed).max(400));
+                                }
+                            } else if remaining_ms.get() > 0 {
+                                let ms = remaining_ms.get();
+                                started_at.set(Some(Instant::now()));
                                 let id = id.clone();
                                 let timer_gen = Rc::clone(&timer_gen);
                                 spawn(async move {
@@ -543,6 +588,8 @@ pub fn SnackbarHost(props: SnackbarHostProps, cx: Scope<SnackbarHostEvent>) -> i
                         on_action,
                         on_dismiss,
                     )
+                    .on_mouse_enter(move |_: &MouseEvent| hovered.set(true))
+                    .on_mouse_leave(move |_: &MouseEvent| hovered.set(false))
                     .bind_opacity(&progress)
                     .bind_translate_y(&slide_y);
 

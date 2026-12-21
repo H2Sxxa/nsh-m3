@@ -32,9 +32,10 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Check and test crate
+      - name: Check, lint, and test crate
         run: |
           cargo check --all-targets
+          cargo clippy --lib -- -D warnings
           cargo test --lib
 
       - name: Create GitHub Release

@@ -71,6 +71,9 @@ pub use components::radio::{
 pub use components::search::{
     SearchBar, SearchBarProps, SearchEvent, SearchView, SearchViewProps, search_bar, search_view,
 };
+pub use components::select::{
+    Select, SelectEvent, SelectOption, SelectProps, select,
+};
 pub use components::shape_view::{Shape, ShapeProps, shape};
 pub use components::sheet::{
     BottomSheet, BottomSheetProps, SheetEvent, SideSheet, SideSheetProps, bottom_sheet, side_sheet,
@@ -151,6 +154,7 @@ fn native(registry: &mut Registry) {
         .register::<RadioButton>()
         .register::<SearchBar>()
         .register::<SearchView>()
+        .register::<Select>()
         .register::<SideSheet>()
         .register::<Sidebar>()
         .register::<SidebarGroup>()

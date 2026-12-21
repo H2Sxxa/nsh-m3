@@ -1,0 +1,397 @@
+use crate::components::text_field::{TextFieldSize, TextFieldVariant};
+use crate::icon;
+use crate::interaction::state_layer;
+use crate::theme::{ColorRole, Elevation, MotionToken, ShapeToken, TypographyToken, design, theme};
+use nsh_core::prelude::*;
+
+/// A selectable option inside a [`Select`] (Material 3 Exposed Dropdown Menu).
+#[derive(Debug, Clone, PartialEq, JsObject)]
+#[prop(exact)]
+pub struct SelectOption {
+    /// Machine value emitted on selection.
+    pub value: SharedString,
+    /// Visible label text.
+    pub label: SharedString,
+    /// Disable selecting this option.
+    pub disabled: Option<bool>,
+}
+
+/// Properties for [`Select`], a Material 3 Exposed Dropdown Menu.
+#[derive(Debug, Clone, PartialEq, Props)]
+pub struct SelectProps {
+    /// Visual style (`filled` or `outlined`).
+    #[prop(default)]
+    pub variant: Prop<TextFieldVariant>,
+    /// Container height scale (`standard` 56dp default, `compact` 36dp, or a custom height).
+    #[prop(default)]
+    pub size: Prop<TextFieldSize>,
+    /// Currently selected option value.
+    pub value: Prop<Option<SharedString>>,
+    /// Selectable options displayed in the dropdown menu.
+    #[prop(default)]
+    pub options: Prop<Vec<SelectOption>>,
+    /// Optional label text.
+    pub label: Prop<Option<SharedString>>,
+    /// Placeholder text shown when no option is selected.
+    pub placeholder: Prop<Option<SharedString>>,
+    /// Helper text displayed below the field.
+    pub supporting_text: Prop<Option<SharedString>>,
+    /// Error message displayed below the field (also activates error styling).
+    pub error_text: Prop<Option<SharedString>>,
+    /// Force error styling even without `errorText`.
+    #[prop(default)]
+    pub error: Prop<bool>,
+    /// Optional container background override (for `filled` variant).
+    pub container_color: Prop<Option<ColorRole>>,
+    /// Disable opening and selection.
+    #[prop(default)]
+    pub disabled: Prop<bool>,
+    /// Optional leading icon slot.
+    pub leading_icon: Prop<Option<Slot>>,
+    /// Accessible name override for the dropdown trigger.
+    pub accessibility_label: Prop<Option<SharedString>>,
+}
+
+/// Events emitted by [`Select`].
+#[derive(Debug, Clone, PartialEq, Event)]
+pub enum SelectEvent {
+    /// Emitted when the user picks an option.
+    #[args(value)]
+    Change(String),
+}
+
+/// A Material 3 Exposed Dropdown Menu combining a field trigger with an anchored popup menu.
+#[component]
+pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
+    let open = signal(false);
+    let hovered = signal(false);
+    let trigger_width = signal(200.0_f32);
+    let chevron_rot = animated_value(0.0);
+
+    effect(move || {
+        let target = if open.get() { 180.0 } else { 0.0 };
+        if reduce_motion() {
+            chevron_rot.set(target);
+        } else {
+            chevron_rot.spring(target, MotionToken::FastSpatial.spring());
+        }
+    });
+
+    let is_error = move || props.error.get() || props.error_text.get().is_some();
+    let is_outlined = move || props.variant.get() == TextFieldVariant::Outlined;
+    let height = move || props.size.get().height();
+    let is_compact = move || height() <= 42.0;
+
+    let selected_label = move || {
+        let current = props.value.get()?;
+        props.options.with(|opts| {
+            opts.iter()
+                .find(|opt| opt.value == current)
+                .map(|opt| opt.label.clone())
+        })
+    };
+
+    let accent_color = move || {
+        if props.disabled.get() {
+            theme().adaptive(|c| c.on_surface).opacity(0.38)
+        } else if is_error() {
+            theme().adaptive(|c| c.error)
+        } else if open.get() {
+            theme().adaptive(|c| c.primary)
+        } else {
+            theme().adaptive(|c| c.on_surface_variant)
+        }
+    };
+
+    let trigger = nsh_base::button()
+        .disabled(props.disabled)
+        .accessibility_label(move || {
+            props
+                .accessibility_label
+                .get()
+                .or_else(|| props.label.get())
+                .or_else(|| props.placeholder.get())
+        })
+        .w_full()
+        .flex_col()
+        .on_layout(move |b: &Bounds<Points>| {
+            if b.size.width.0 > 0.0 && (trigger_width.get_untracked() - b.size.width.0).abs() > 0.5
+            {
+                trigger_width.set(b.size.width.0);
+            }
+        })
+        .on_mouse_enter(move |_: &MouseEvent| hovered.set(true))
+        .on_mouse_leave(move |_: &MouseEvent| hovered.set(false))
+        .transition_colors()
+        .ease_spring(MotionToken::FastEffects.spring())
+        .style_with(move |s| {
+            let radius = px(design(|d| d.shapes.corner(ShapeToken::ExtraSmall)));
+            let disabled = props.disabled.get();
+            if is_outlined() {
+                let border_color = if disabled {
+                    theme().adaptive(|c| c.on_surface).opacity(0.12)
+                } else if is_error() {
+                    theme().adaptive(|c| c.error)
+                } else if open.get() {
+                    theme().adaptive(|c| c.primary)
+                } else if hovered.get() {
+                    theme().adaptive(|c| c.on_surface)
+                } else {
+                    theme().adaptive(|c| c.outline)
+                };
+                let border_w = if open.get() && !disabled { 2.0 } else { 1.0 };
+                s.rounded(radius)
+                    .bg(AdaptiveColor::TRANSPARENT)
+                    .border(px(border_w))
+                    .border_color(border_color)
+            } else {
+                let base = if disabled {
+                    theme().adaptive(|c| c.on_surface).opacity(0.04)
+                } else {
+                    props
+                        .container_color
+                        .get()
+                        .map(ColorRole::resolve)
+                        .unwrap_or_else(|| theme().adaptive(|c| c.surface_container_highest))
+                };
+                let bg = if hovered.get() && !disabled && !open.get() {
+                    state_layer(base, theme().adaptive(|c| c.on_surface), 0.08)
+                } else {
+                    base
+                };
+                s.rounded_t(radius).overflow_hidden().bg(bg)
+            }
+        })
+        .child(
+            view()
+                .flex_row()
+                .items_center()
+                .w_full()
+                .min_h(move || px(height()))
+                .px(move || px(if is_compact() { 12.0 } else { 16.0 }))
+                .py(move || px(if is_compact() { 4.0 } else { 8.0 }))
+                .gap(move || px(if is_compact() { 8.0 } else { 12.0 }))
+                .child(props.leading_icon.place(move |slot| {
+                    slot.size(move || px(if is_compact() { 18.0 } else { 24.0 }))
+                        .items_center()
+                        .justify_center()
+                        .flex_shrink_0()
+                        .text_color(move || theme().adaptive(|c| c.on_surface_variant))
+                }))
+                .child(
+                    view()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .flex_col()
+                        .justify_center()
+                        .child(dynamic(move || {
+                            let label = props.label.get()?;
+                            if is_compact() && selected_label().is_some() {
+                                return None;
+                            }
+                            if is_compact() {
+                                return None;
+                            }
+                            Some(
+                                text(label)
+                                    .number_of_lines(1)
+                                    .text_color(accent_color)
+                                    .state_inline_style(|| {
+                                        design(|d| {
+                                            d.typography
+                                                .resolve(TypographyToken::BodySmall)
+                                                .style()
+                                        })
+                                    }),
+                            )
+                        }))
+                        .child(
+                            text(move || {
+                                selected_label()
+                                    .or_else(|| props.placeholder.get())
+                                    .or_else(|| if is_compact() { props.label.get() } else { None })
+                                    .unwrap_or_default()
+                            })
+                            .number_of_lines(1)
+                            .text_color(move || {
+                                if props.disabled.get() {
+                                    theme().adaptive(|c| c.on_surface).opacity(0.38)
+                                } else if selected_label().is_some() {
+                                    theme().adaptive(|c| c.on_surface)
+                                } else {
+                                    theme().adaptive(|c| c.on_surface_variant)
+                                }
+                            })
+                            .state_inline_style(move || {
+                                let token = if is_compact() {
+                                    TypographyToken::BodyMedium
+                                } else {
+                                    TypographyToken::BodyLarge
+                                };
+                                design(|d| d.typography.resolve(token).style())
+                            }),
+                        ),
+                )
+                .child(
+                    view()
+                        .size(move || px(if is_compact() { 18.0 } else { 24.0 }))
+                        .items_center()
+                        .justify_center()
+                        .flex_shrink_0()
+                        .text_color(accent_color)
+                        .bind_rotate(&chevron_rot)
+                        .child(
+                            icon::draw(icon::outlined::ARROW_DROP_DOWN)
+                                .size(move || px(if is_compact() { 18.0 } else { 22.0 })),
+                        ),
+                ),
+        )
+        .child(dynamic(move || {
+            if is_outlined() {
+                return None;
+            }
+            Some(
+                view()
+                    .w_full()
+                    .h(move || px(if open.get() && !props.disabled.get() { 2.0 } else { 1.0 }))
+                    .bg(move || {
+                        if is_error() {
+                            theme().adaptive(|c| c.error)
+                        } else if open.get() && !props.disabled.get() {
+                            theme().adaptive(|c| c.primary)
+                        } else if hovered.get() && !props.disabled.get() {
+                            theme().adaptive(|c| c.on_surface)
+                        } else {
+                            theme().adaptive(|c| c.on_surface_variant)
+                        }
+                    }),
+            )
+        }));
+
+    let menu_surface = nsh_base::menu()
+        .open(move || Some(open.get()))
+        .placement(Placement::Bottom)
+        .align(Align::Start)
+        .offset(4.0)
+        .close_on_press_outside(true)
+        .on_open_change(move |ev: &nsh_base::MenuEvent| {
+            if let nsh_base::MenuEvent::OpenChange(next, _) = ev {
+                if props.disabled.get_untracked() && *next {
+                    return;
+                }
+                open.set(*next);
+            }
+        })
+        .trigger(trigger)
+        .popup_style(move |s| {
+            let radius = px(design(|d| d.shapes.corner(ShapeToken::ExtraSmall)));
+            let palette = theme();
+            let shadow = if dark() {
+                palette.dark.shadow
+            } else {
+                palette.light.shadow
+            };
+            Elevation::Level2.apply_shadow(
+                s.min_w(px(trigger_width.get().max(160.0)))
+                    .max_h(px(280.0))
+                    .py(px(4.0))
+                    .rounded(radius)
+                    .overflow_hidden()
+                    .bg(palette.adaptive(|c| c.surface_container))
+                    .text_color(palette.adaptive(|c| c.on_surface)),
+                shadow,
+            )
+        })
+        .child(each(
+            move || props.options.get(),
+            |opt| opt.value.clone(),
+            move |opt_sig, _| {
+                let is_selected = move || {
+                    let cur = props.value.get();
+                    opt_sig.with(|opt| cur.as_ref() == Some(&opt.value))
+                };
+                let is_disabled = move || opt_sig.with(|opt| opt.disabled.unwrap_or(false));
+                let bg = move || {
+                    if is_selected() {
+                        theme().adaptive(|c| c.secondary_container)
+                    } else {
+                        AdaptiveColor::TRANSPARENT
+                    }
+                };
+                let fg = move || {
+                    if is_disabled() {
+                        theme().adaptive(|c| c.on_surface).opacity(0.38)
+                    } else if is_selected() {
+                        theme().adaptive(|c| c.on_secondary_container)
+                    } else {
+                        theme().adaptive(|c| c.on_surface)
+                    }
+                };
+                nsh_base::menu_item()
+                    .disabled(is_disabled)
+                    .close_on_select(true)
+                    .w_full()
+                    .min_h(px(44.0))
+                    .px(px(16.0))
+                    .py(px(8.0))
+                    .flex_row()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(12.0))
+                    .bg(bg)
+                    .text_color(fg)
+                    .hover(move |s| s.bg(move || state_layer(bg(), fg(), 0.08)))
+                    .focus_visible(move |s| s.bg(move || state_layer(bg(), fg(), 0.10)))
+                    .on_select(move || {
+                        let val = opt_sig.with(|opt| opt.value.to_string());
+                        open.set(false);
+                        cx.emit(SelectEvent::Change(val));
+                    })
+                    .child(
+                        text(move || opt_sig.with(|opt| opt.label.clone()))
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .state_inline_style(|| {
+                                design(|d| {
+                                    d.typography.resolve(TypographyToken::BodyLarge).style()
+                                })
+                            }),
+                    )
+                    .child(dynamic(move || {
+                        if !is_selected() {
+                            return None;
+                        }
+                        Some(icon::draw(icon::outlined::CHECK).size(px(18.0)))
+                    }))
+            },
+        ));
+
+    let footer = dynamic(move || {
+        let helper = props.error_text.get().or_else(|| props.supporting_text.get())?;
+        let helper_color = move || {
+            if is_error() {
+                theme().adaptive(|c| c.error)
+            } else {
+                theme().adaptive(|c| c.on_surface_variant)
+            }
+        };
+        Some(
+            view()
+                .px(px(16.0))
+                .pt(px(4.0))
+                .child(
+                    text(helper)
+                        .text_color(helper_color)
+                        .state_inline_style(|| {
+                            design(|d| d.typography.resolve(TypographyToken::BodySmall).style())
+                        }),
+                ),
+        )
+    });
+
+    view()
+        .flex_col()
+        .w_full()
+        .child(menu_surface)
+        .child(footer)
+}

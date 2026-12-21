@@ -141,21 +141,20 @@ fn linear_indeterminate_segments(elapsed_ms: f64) -> [(f32, f32); 2] {
     [(tail1, head1), (tail2, head2)]
 }
 
-fn stroke_linear_segment(
-    mut p: Painter,
-    x0: f32,
-    x1: f32,
-    cy: f32,
+#[derive(Clone, Copy)]
+struct WaveParams {
     wavy: bool,
     amplitude: f32,
     wavelength: f32,
     phase: f32,
-) -> Painter {
+}
+
+fn stroke_linear_segment(mut p: Painter, x0: f32, x1: f32, cy: f32, wave: WaveParams) -> Painter {
     if x1 <= x0 {
         return p;
     }
     p = p.begin_path();
-    if !wavy || amplitude <= 0.05 || wavelength <= 1.0 {
+    if !wave.wavy || wave.amplitude <= 0.05 || wave.wavelength <= 1.0 {
         return p.move_to(x0, cy).line_to(x1, cy).stroke();
     }
     let span = x1 - x0;
@@ -163,7 +162,7 @@ fn stroke_linear_segment(
     for i in 0..=steps {
         let t = i as f32 / steps as f32;
         let x = x0 + span * t;
-        let y = cy + amplitude * (TAU * x / wavelength - phase).sin();
+        let y = cy + wave.amplitude * (TAU * x / wave.wavelength - wave.phase).sin();
         p = if i == 0 {
             p.move_to(x, y)
         } else {
@@ -227,10 +226,12 @@ fn draw_linear(
                     r,
                     active_end.max(r + 0.01),
                     cy,
-                    wavy,
-                    eff_amp,
-                    wavelength,
-                    phase,
+                    WaveParams {
+                        wavy,
+                        amplitude: eff_amp,
+                        wavelength,
+                        phase,
+                    },
                 );
             }
             if stop_indicator && progress < 1.0 {
@@ -281,7 +282,18 @@ fn draw_linear(
 
             p = p.stroke_color(active_color);
             for (x0, x1) in active_ranges {
-                p = stroke_linear_segment(p, x0, x1, cy, wavy, amplitude, wavelength, phase);
+                p = stroke_linear_segment(
+                    p,
+                    x0,
+                    x1,
+                    cy,
+                    WaveParams {
+                        wavy,
+                        amplitude,
+                        wavelength,
+                        phase,
+                    },
+                );
             }
         }
     }
@@ -295,27 +307,24 @@ fn stroke_circular_arc(
     radius: f32,
     start_angle: f32,
     sweep: f32,
-    wavy: bool,
-    amplitude: f32,
-    wavelength: f32,
-    phase: f32,
+    wave: WaveParams,
 ) -> Painter {
     if sweep <= 0.001 || radius <= 0.5 {
         return p;
     }
     p = p.begin_path();
-    if !wavy || amplitude <= 0.05 || wavelength <= 1.0 {
+    if !wave.wavy || wave.amplitude <= 0.05 || wave.wavelength <= 1.0 {
         return p
             .arc(cx, cy, radius, start_angle, start_angle + sweep)
             .stroke();
     }
-    let waves = ((TAU * radius) / wavelength).round().max(4.0);
+    let waves = ((TAU * radius) / wave.wavelength).round().max(4.0);
     let arc_len = radius * sweep;
     let steps = ((arc_len / 1.5).ceil() as usize).max(8);
     for i in 0..=steps {
         let t = i as f32 / steps as f32;
         let angle = start_angle + sweep * t;
-        let r = radius + amplitude * (waves * angle - phase).sin();
+        let r = radius + wave.amplitude * (waves * angle - wave.phase).sin();
         let x = cx + r * angle.cos();
         let y = cy + r * angle.sin();
         p = if i == 0 {
@@ -406,10 +415,12 @@ fn draw_circular(
             radius,
             start_angle,
             sweep,
-            wavy,
-            eff_amp,
-            wavelength,
-            phase,
+            WaveParams {
+                wavy,
+                amplitude: eff_amp,
+                wavelength,
+                phase,
+            },
         );
     }
     p.finish()

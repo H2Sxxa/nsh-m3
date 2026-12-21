@@ -1310,7 +1310,7 @@ pub fn TimePicker(props: TimePickerProps, cx: Scope<TimePickerEvent>) -> impl In
                                                         .adaptive(|c| c.surface_container_highest)
                                                 })
                                                 .text_color(|| theme().adaptive(|c| c.on_surface))
-                                                .on_press(move || dec())
+                                                .on_press(dec)
                                                 .child(
                                                     icon::draw(icon::outlined::REMOVE)
                                                         .size(px(14.0)),
@@ -1328,7 +1328,7 @@ pub fn TimePicker(props: TimePickerProps, cx: Scope<TimePickerEvent>) -> impl In
                                                         .adaptive(|c| c.surface_container_highest)
                                                 })
                                                 .text_color(|| theme().adaptive(|c| c.on_surface))
-                                                .on_press(move || inc())
+                                                .on_press(inc)
                                                 .child(
                                                     icon::draw(icon::outlined::ADD).size(px(14.0)),
                                                 ),

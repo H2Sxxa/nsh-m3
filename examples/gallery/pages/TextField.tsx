@@ -1,7 +1,14 @@
 import { signal, View } from "nsh";
-import { Icon, TextField } from "nsh-m3";
+import { Icon, Select, TextField } from "nsh-m3";
 import { outlined } from "../../../src/icon/tsx";
 import { Section } from "../shared";
+
+const REGION_OPTIONS = [
+  { value: "us-west", label: "US West (Oregon)" },
+  { value: "eu-central", label: "EU Central (Frankfurt)" },
+  { value: "ap-northeast", label: "Asia Pacific (Tokyo)" },
+  { value: "ap-southeast", label: "Asia Pacific (Singapore)", disabled: true },
+];
 
 export function TextFieldPage() {
   const name = signal("Ada Lovelace");
@@ -10,6 +17,7 @@ export function TextFieldPage() {
   const bio = signal("Building native apps with NSH M3.");
   const port = signal("8080");
   const filter = signal("");
+  const region = signal("ap-northeast");
 
   return (
     <>
@@ -83,6 +91,33 @@ export function TextFieldPage() {
             value={filter()}
             leadingIcon={<Icon source={outlined.SEARCH} size={16} />}
             onChange={({ value }) => filter.set(value)}
+          />
+        </View>
+      </Section>
+
+      <Section
+        title="Select (Exposed Dropdown Menu)"
+        code={() =>
+          `<Select variant="outlined" label="Region" value="${region()}" options={...} />\n<Select variant="filled" size="compact" value="${region()}" options={...} />`
+        }
+      >
+        <View style={{ gap: 12, maxWidth: 420 }}>
+          <Select
+            variant="outlined"
+            label="Region"
+            value={region()}
+            options={REGION_OPTIONS}
+            leadingIcon={<Icon source={outlined.PUBLIC} size={20} />}
+            supportingText="Select your deployment region"
+            onChange={({ value }) => region.set(value)}
+          />
+          <Select
+            variant="filled"
+            size="compact"
+            placeholder="Choose region"
+            value={region()}
+            options={REGION_OPTIONS}
+            onChange={({ value }) => region.set(value)}
           />
         </View>
       </Section>
