@@ -80,7 +80,10 @@ pub use components::sidebar::{
     sidebar_group, sidebar_item,
 };
 pub use components::slider::{Slider, SliderEvent, SliderProps, SliderSize, slider};
-pub use components::snackbar::{Snackbar, SnackbarEvent, SnackbarProps, snackbar};
+pub use components::snackbar::{
+    Snackbar, SnackbarEvent, SnackbarHost, SnackbarHostApi, SnackbarHostEvent, SnackbarHostProps,
+    SnackbarOptions, SnackbarPlacement, SnackbarProps, SnackbarTone, snackbar, snackbar_host,
+};
 pub use components::split_button::{SplitButton, SplitButtonEvent, SplitButtonProps, split_button};
 pub use components::switch::{Switch, SwitchEvent, SwitchProps, switch};
 pub use components::tabs::{Tab, TabProps, Tabs, TabsProps, TabsVariant, tab, tabs};
@@ -154,6 +157,7 @@ fn native(registry: &mut Registry) {
         .register::<SidebarItem>()
         .register::<Slider>()
         .register::<Snackbar>()
+        .register::<SnackbarHost>()
         .register::<Switch>()
         .register::<Tab>()
         .register::<Tabs>()

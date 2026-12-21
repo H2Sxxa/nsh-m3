@@ -1,11 +1,26 @@
 import { signal, View } from "nsh";
-import { Badge, Button, Icon, IconButton, Snackbar, Tooltip } from "nsh-m3";
+import {
+  Badge, Button, Icon, IconButton, Snackbar, SnackbarHost, Tooltip,
+  type SnackbarHostRef, type SnackbarTone,
+} from "nsh-m3";
 import { outlined } from "../../../src/icon/tsx";
 import { row, Section } from "../shared";
 
 export function FeedbackPage() {
   const count = signal(7);
   const snackOpen = signal(false);
+  const stacked = signal(true);
+  let host!: SnackbarHostRef;
+
+  function pushToast(tone: SnackbarTone, message: string, actionLabel?: string) {
+    host.show({
+      tone,
+      message,
+      actionLabel,
+      closeable: true,
+      durationMs: 4000,
+    });
+  }
 
   return (
     <>
@@ -56,13 +71,24 @@ export function FeedbackPage() {
       </Section>
 
       <Section
-        title="Snackbar"
+        title="Snackbar & SnackbarHost"
         code={() =>
-          `<Snackbar open={${snackOpen()}} message="Draft archived" actionLabel="Undo" closeable durationMs={4000} />`
+          `<SnackbarHost ref={host} placement="bottomRight" maxVisible={${stacked() ? 3 : 1}} />\n// host.show({ tone: "tertiary", message: "Export complete", closeable: true })`
         }
       >
-        <View style={{ ...row, gap: 12 }}>
-          <Button label="Show snackbar" onPress={() => snackOpen.set(true)} />
+        <View style={{ ...row, gap: 10 }}>
+          <Button label="Controlled snackbar" variant="outlined" size="small" onPress={() => snackOpen.set(true)} />
+          <Button label="Inverse" variant="tonal" size="small" onPress={() => pushToast("inverse", "Draft archived to workspace", "Undo")} />
+          <Button label="Primary" variant="tonal" size="small" onPress={() => pushToast("primary", "Syncing workspace metadata...")} />
+          <Button label="Tertiary" variant="tonal" size="small" onPress={() => pushToast("tertiary", "Export completed successfully", "Open")} />
+          <Button label="Error" variant="tonal" size="small" onPress={() => pushToast("error", "Failed to connect to kernel")} />
+          <Button
+            label={stacked() ? "Mode: Stack (max 3)" : "Mode: M3 Queue (max 1)"}
+            variant="text"
+            size="small"
+            onPress={() => stacked.set(!stacked())}
+          />
+          <Button label="Clear" variant="text" size="small" onPress={() => host.clear()} />
         </View>
         <Snackbar
           open={snackOpen()}
@@ -72,6 +98,11 @@ export function FeedbackPage() {
           durationMs={4000}
           onAction={() => snackOpen.set(false)}
           onDismiss={() => snackOpen.set(false)}
+        />
+        <SnackbarHost
+          ref={host}
+          placement="bottomRight"
+          maxVisible={stacked() ? 3 : 1}
         />
       </Section>
     </>
