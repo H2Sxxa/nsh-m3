@@ -1,4 +1,4 @@
-import { createMotion, signal, Text, View } from "nsh";
+import { createMotion, LayoutAnimation, signal, Text, View } from "nsh";
 import {
   Button, Icon, M3, Shape,
   type MaterialShape, type MotionToken, type TypographyToken,
@@ -143,6 +143,21 @@ function MotionSample(props: { name: MotionToken; channel: "translateX" | "opaci
 }
 
 export function MotionPage() {
+  const expanded = signal(false);
+  const playMotion = createMotion({ spring: M3.motion("fastSpatial") });
+
+  function toggleLayout() {
+    LayoutAnimation.configureNext(M3.layoutSpring("defaultSpatial"));
+    expanded.set(!expanded());
+  }
+
+  function pulseSpring() {
+    playMotion.play(
+      { keyframes: { scale: [0.88, 1] } },
+      { spring: M3.motion("fastSpatial") },
+    );
+  }
+
   return (
     <>
       <Section title="Spatial">
@@ -154,6 +169,37 @@ export function MotionPage() {
         {(["fastEffects", "defaultEffects", "slowEffects"] as const).map((name) => (
           <MotionSample name={name} channel="opacity" />
         ))}
+      </Section>
+      <Section
+        title="LayoutAnimation"
+        code={`LayoutAnimation.configureNext(M3.layoutSpring("defaultSpatial"));`}
+      >
+        <View style={{ gap: 12 }}>
+          <View style={{ ...row, gap: 12 }}>
+            <Button label="Pulse M3.motion()" variant="tonal" onPress={pulseSpring} />
+            <Button
+              label={expanded() ? "Collapse layout" : "Expand layout"}
+              variant="outlined"
+              onPress={toggleLayout}
+            />
+          </View>
+          <View
+            class="bg-m3-surface-container-high"
+            style={{
+              ...playMotion.style,
+              padding: 16,
+              borderRadius: 16,
+              gap: 8,
+            }}
+          >
+            <Text style={M3.typography("titleSmall")}>M3.layoutSpring("defaultSpatial")</Text>
+            {expanded() ? (
+              <Text class="text-m3-on-surface-variant" style={M3.typography("bodySmall")}>
+                Animated with Material 3 Expressive physical spring parameters directly via LayoutAnimation.configureNext(M3.layoutSpring()).
+              </Text>
+            ) : null}
+          </View>
+        </View>
       </Section>
     </>
   );

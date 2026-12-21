@@ -1,3 +1,4 @@
+use crate::components::text_field::TextFieldSize;
 use crate::icon;
 use crate::interaction::state_layer;
 use crate::theme::{Elevation, MotionToken, ShapeToken, TypographyToken, design, theme};
@@ -12,6 +13,9 @@ pub struct SearchBarProps {
     /// Placeholder hint text (`"Search"` by default).
     #[prop(default = SharedString::from("Search"))]
     pub placeholder: Prop<SharedString>,
+    /// Container height scale (`standard` 56dp default, `compact` 36dp, or a custom height).
+    #[prop(default)]
+    pub size: Prop<TextFieldSize>,
     /// Optional leading slot (defaults to a Material search icon).
     pub leading: Prop<Option<Slot>>,
     /// Optional trailing slot (e.g. avatar or voice icon).
@@ -42,15 +46,21 @@ pub enum SearchEvent {
 /// A Material 3 pill-shaped Search Bar.
 #[component]
 pub fn SearchBar(props: SearchBarProps, cx: Scope<SearchEvent>) -> impl IntoElement {
+    let height = move || props.size.get().height();
+    let is_compact = move || height() <= 42.0;
+
     let clear_btn = dynamic(move || {
         if !props.clearable.get() || props.value.get().is_empty() {
             return None;
         }
+        let h = height();
+        let btn_size = (h - 12.0).clamp(24.0, 36.0);
+        let icon_size = if h <= 42.0 { 16.0 } else { 20.0 };
         let fg = || theme().adaptive(|c| c.on_surface_variant);
         Some(
             nsh_base::button()
                 .accessibility_label("Clear search")
-                .size(px(36.0))
+                .size(px(btn_size))
                 .rounded_full()
                 .items_center()
                 .justify_center()
@@ -60,7 +70,7 @@ pub fn SearchBar(props: SearchBarProps, cx: Scope<SearchEvent>) -> impl IntoElem
                     cx.emit(SearchEvent::Change(String::new()));
                     cx.emit(SearchEvent::Clear);
                 })
-                .child(icon::draw(icon::outlined::CLOSE).size(px(20.0))),
+                .child(icon::draw(icon::outlined::CLOSE).size(px(icon_size))),
         )
     });
 
@@ -68,9 +78,9 @@ pub fn SearchBar(props: SearchBarProps, cx: Scope<SearchEvent>) -> impl IntoElem
         .flex_row()
         .items_center()
         .w_full()
-        .h(px(56.0))
-        .px(px(16.0))
-        .gap(px(12.0))
+        .h(move || px(height()))
+        .px(move || px(if is_compact() { 12.0 } else { 16.0 }))
+        .gap(move || px(if is_compact() { 8.0 } else { 12.0 }))
         .rounded_full()
         .bg(|| theme().adaptive(|c| c.surface_container_high))
         .text_color(|| theme().adaptive(|c| c.on_surface))
@@ -80,19 +90,22 @@ pub fn SearchBar(props: SearchBarProps, cx: Scope<SearchEvent>) -> impl IntoElem
             if props.leading.get().is_some() {
                 None
             } else {
+                let compact = is_compact();
+                let box_sz = if compact { 20.0 } else { 24.0 };
+                let icon_sz = if compact { 18.0 } else { 22.0 };
                 Some(
                     view()
-                        .size(px(24.0))
+                        .size(px(box_sz))
                         .items_center()
                         .justify_center()
                         .flex_shrink_0()
                         .text_color(|| theme().adaptive(|c| c.on_surface_variant))
-                        .child(icon::draw(icon::outlined::SEARCH).size(px(22.0))),
+                        .child(icon::draw(icon::outlined::SEARCH).size(px(icon_sz))),
                 )
             }
         }))
-        .child(props.leading.place(|slot| {
-            slot.size(px(24.0))
+        .child(props.leading.place(move |slot| {
+            slot.size(move || px(if is_compact() { 20.0 } else { 24.0 }))
                 .items_center()
                 .justify_center()
                 .flex_shrink_0()
@@ -122,8 +135,13 @@ pub fn SearchBar(props: SearchBarProps, cx: Scope<SearchEvent>) -> impl IntoElem
                 })
                 .disabled(props.disabled)
                 .text_color(|| theme().adaptive(|c| c.on_surface))
-                .state_inline_style(|| {
-                    design(|d| d.typography.resolve(TypographyToken::BodyLarge).style())
+                .state_inline_style(move || {
+                    let token = if is_compact() {
+                        TypographyToken::BodyMedium
+                    } else {
+                        TypographyToken::BodyLarge
+                    };
+                    design(|d| d.typography.resolve(token).style())
                 })
                 .on_change(move |text: &str| cx.emit(SearchEvent::Change(text.to_owned())))
                 .on_submit(move |text: &str| cx.emit(SearchEvent::Submit(text.to_owned()))),

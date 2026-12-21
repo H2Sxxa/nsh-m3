@@ -41,28 +41,28 @@ pub fn Snackbar(props: SnackbarProps, cx: Scope<SnackbarEvent>) -> impl IntoElem
             let progress = animated_value(0.0);
             let swipe_x = animated_value(0.0);
             let slide_y = progress.interpolate(&[0.0, 1.0], &[24.0, 0.0]);
-            let generation = signal(0u64);
+            let generation = std::rc::Rc::new(std::cell::Cell::new(0u64));
 
-            effect(move || {
-                let open = props.open.get();
-                let duration = props.duration_ms.get();
-                let gen_id = generation.get_untracked().wrapping_add(1);
-                generation.set(gen_id);
+            effect({
+                let generation = std::rc::Rc::clone(&generation);
+                move || {
+                    let open = props.open.get();
+                    let duration = props.duration_ms.get();
+                    let gen_id = generation.get().wrapping_add(1);
+                    generation.set(gen_id);
 
-                if open {
-                    if let Some(ms) = duration {
-                        if ms > 0 {
-                            spawn(async move {
-                                timer(Duration::from_millis(u64::from(ms))).await;
-                                if generation.get_untracked() == gen_id
-                                    && props.open.get_untracked()
-                                {
-                                    cx.emit(SnackbarEvent::Dismiss);
-                                }
-                            });
-                        }
+                    if open
+                        && let Some(ms) = duration
+                        && ms > 0
+                    {
+                        let generation = std::rc::Rc::clone(&generation);
+                        spawn(async move {
+                            timer(Duration::from_millis(u64::from(ms))).await;
+                            if generation.get() == gen_id && props.open.get_untracked() {
+                                cx.emit(SnackbarEvent::Dismiss);
+                            }
+                        });
                     }
-                }
 
                 if reduce_motion() {
                     progress.set(if open { 1.0 } else { 0.0 });
@@ -80,6 +80,7 @@ pub fn Snackbar(props: SnackbarProps, cx: Scope<SnackbarEvent>) -> impl IntoElem
                             }
                         });
                     }
+                }
                 }
             });
 

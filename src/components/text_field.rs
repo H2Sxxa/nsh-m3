@@ -17,12 +17,90 @@ pub enum TextFieldVariant {
     Outlined,
 }
 
+/// Container height scale for [`TextField`] and [`SearchBar`](crate::SearchBar).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub enum TextFieldSize {
+    /// Compact 36 logical pixels for dense desktop sidebars, toolbars, and settings rows.
+    Compact,
+    /// Standard Material 3 height of 56 logical pixels.
+    #[default]
+    Standard,
+    /// Custom minimum height in logical pixels.
+    Custom(f32),
+}
+
+crate::theme::numeric_token!(
+    TextFieldSize, "a text field size or a positive height", |v| v > 0.0,
+    Compact => "compact", Standard => "standard",
+);
+
+impl TextFieldSize {
+    /// Resolved height in logical pixels.
+    pub fn height(self) -> f32 {
+        match self {
+            Self::Compact => 36.0,
+            Self::Standard => 56.0,
+            Self::Custom(h) if h.is_finite() && h > 0.0 => h,
+            Self::Custom(_) => 56.0,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct FieldMetrics {
+    height: f32,
+    px: f32,
+    py: f32,
+    gap: f32,
+    icon: f32,
+    inner_min_h: f32,
+    filled_label_pt: f32,
+    outlined_label_top: f32,
+    typography: TypographyToken,
+}
+
+impl FieldMetrics {
+    fn resolve(size: TextFieldSize) -> Self {
+        let height = size.height();
+        if height <= 42.0 {
+            let py = 4.0;
+            Self {
+                height,
+                px: 12.0,
+                py,
+                gap: 8.0,
+                icon: 18.0,
+                inner_min_h: (height - py * 2.0).max(20.0),
+                filled_label_pt: 14.0,
+                outlined_label_top: ((height - 20.0) * 0.5).max(4.0),
+                typography: TypographyToken::BodyMedium,
+            }
+        } else {
+            let py = 8.0;
+            Self {
+                height,
+                px: 16.0,
+                py,
+                gap: 12.0,
+                icon: 24.0,
+                inner_min_h: (height - py * 2.0).max(24.0),
+                filled_label_pt: 18.0,
+                outlined_label_top: ((height - 24.0) * 0.5).max(8.0),
+                typography: TypographyToken::BodyLarge,
+            }
+        }
+    }
+}
+
 /// Properties for [`TextField`].
 #[derive(Debug, Clone, PartialEq, Props)]
 pub struct TextFieldProps {
     /// Visual style (`filled` or `outlined`).
     #[prop(default)]
     pub variant: Prop<TextFieldVariant>,
+    /// Container height scale (`standard` 56dp default, `compact` 36dp, or a custom height).
+    #[prop(default)]
+    pub size: Prop<TextFieldSize>,
     /// Current text value.
     #[prop(default)]
     pub value: Prop<SharedString>,
@@ -169,12 +247,24 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
         }
     });
 
-    // Filled: inside 42px content column (py 8px), input sits below the 18px label band;
-    // label glides from centered (y=11) up to top (y=0).
-    let filled_label_y = float_progress.interpolate(&[0.0, 1.0], &[11.0, 0.0]);
-    // Outlined: anchored directly on 56px container at top=18px (20px line height -> center y=28);
-    // floated rides up by -28px so its midpoint sits cleanly at y=0 inside the physical outline notch.
-    let outlined_label_y = float_progress.interpolate(&[0.0, 1.0], &[0.0, -28.0]);
+    let metrics = move || FieldMetrics::resolve(props.size.get());
+
+    // Filled: label glides from centered inside the inner content column up to top (y=0).
+    let filled_rest_y = animated_value(11.0);
+    // Outlined: floated rides up by -height/2 so its midpoint sits cleanly at y=0 inside the physical outline notch.
+    let outlined_float_y = animated_value(-28.0);
+    let outlined_lead_offset = animated_value(-36.0);
+    effect(move || {
+        let m = metrics();
+        filled_rest_y.set(((m.inner_min_h - 18.0) * 0.5).max(2.0));
+        outlined_float_y.set(-m.height * 0.5);
+        outlined_lead_offset.set(-(m.icon + m.gap));
+    });
+
+    let filled_label_y = float_progress
+        .interpolate(&[0.0, 1.0], &[1.0, 0.0])
+        .mul(&filled_rest_y);
+    let outlined_label_y = float_progress.mul(&outlined_float_y);
     let label_scale = float_progress.interpolate(&[0.0, 1.0], &[1.0, 0.75]);
     // Compensate for center-origin scaling (scale 0.75 shifts left edge right by 0.125 * label_width).
     let label_half_shrink = animated_value(0.0);
@@ -182,7 +272,7 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
         label_half_shrink.set(label_width.get() * 0.125);
     });
     let filled_label_x = float_progress.mul(&label_half_shrink).mul(-1.0);
-    let outlined_lead_shift = float_progress.interpolate(&[0.0, 1.0], &[0.0, -36.0]);
+    let outlined_lead_shift = float_progress.mul(&outlined_lead_offset);
     let outlined_label_x_lead = outlined_lead_shift.add(&filled_label_x);
 
     let accent_color = move || {
@@ -222,8 +312,9 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                         .text_color(accent_color)
                         .transition_colors()
                         .ease_spring(MotionToken::FastEffects.spring())
-                        .state_inline_style(|| {
-                            design(|d| d.typography.resolve(TypographyToken::BodyLarge).style())
+                        .state_inline_style(move || {
+                            let token = metrics().typography;
+                            design(|d| d.typography.resolve(token).style())
                         }),
                 ),
         )
@@ -235,10 +326,11 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
         }
         let label = props.label.get()?;
         let lead = has_leading();
+        let m = metrics();
         let node = view()
             .absolute()
-            .left(px(if lead { 52.0 } else { 16.0 }))
-            .top(px(16.0))
+            .left(px(if lead { m.px + m.icon + m.gap } else { m.px }))
+            .top(px(m.outlined_label_top))
             .pointer_events(PointerEvents::None)
             .on_layout(move |b: &Bounds<Points>| {
                 if (label_width.get_untracked() - b.size.width.0).abs() > 0.5 {
@@ -260,8 +352,9 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                         .text_color(accent_color)
                         .transition_colors()
                         .ease_spring(MotionToken::FastEffects.spring())
-                        .state_inline_style(|| {
-                            design(|d| d.typography.resolve(TypographyToken::BodyLarge).style())
+                        .state_inline_style(move || {
+                            let token = metrics().typography;
+                            design(|d| d.typography.resolve(token).style())
                         }),
                 ),
         )
@@ -293,10 +386,11 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                 let radius = design(|d| d.shapes.corner(ShapeToken::ExtraSmall));
                 let lw = label_width.get();
                 let notch = if props.label.get().is_some() && lw > 0.0 {
-                    // Floated label left edge is at x=16.0 with scale=0.75 (origin x=0);
+                    // Floated label left edge is at x=m.px with scale=0.75 (origin x=0);
                     // symmetric 6px gap on both left and right edges.
+                    let pad_x = metrics().px;
                     const GAP: f32 = 6.0;
-                    Some((16.0 - GAP, 16.0 + lw * 0.75 + GAP))
+                    Some((pad_x - GAP, pad_x + lw * 0.75 + GAP))
                 } else {
                     None
                 };
@@ -321,8 +415,9 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
         Some(
             text(prefix)
                 .text_color(|| theme().adaptive(|c| c.on_surface_variant))
-                .state_inline_style(|| {
-                    design(|d| d.typography.resolve(TypographyToken::BodyLarge).style())
+                .state_inline_style(move || {
+                    let token = metrics().typography;
+                    design(|d| d.typography.resolve(token).style())
                 }),
         )
     });
@@ -332,8 +427,9 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
         Some(
             text(suffix)
                 .text_color(|| theme().adaptive(|c| c.on_surface_variant))
-                .state_inline_style(|| {
-                    design(|d| d.typography.resolve(TypographyToken::BodyLarge).style())
+                .state_inline_style(move || {
+                    let token = metrics().typography;
+                    design(|d| d.typography.resolve(token).style())
                 }),
         )
     });
@@ -386,8 +482,9 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                 theme().adaptive(|c| c.on_surface)
             }
         })
-        .state_inline_style(|| {
-            design(|d| d.typography.resolve(TypographyToken::BodyLarge).style())
+        .state_inline_style(move || {
+            let token = metrics().typography;
+            design(|d| d.typography.resolve(token).style())
         })
         .on_focus(move || {
             focused.set(true);
@@ -492,12 +589,12 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
             view()
                 .flex_row()
                 .items_center()
-                .gap(px(12.0))
-                .px(px(16.0))
-                .py(px(8.0))
-                .min_h(px(56.0))
+                .gap(move || px(metrics().gap))
+                .px(move || px(metrics().px))
+                .py(move || px(metrics().py))
+                .min_h(move || px(metrics().height))
                 .child(props.leading_icon.place(move |slot| {
-                    slot.size(px(24.0))
+                    slot.size(move || px(metrics().icon))
                         .items_center()
                         .justify_center()
                         .flex_shrink_0()
@@ -508,12 +605,12 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                         .relative()
                         .flex_1()
                         .min_w(px(0.0))
-                        .min_h(px(40.0))
+                        .min_h(move || px(metrics().inner_min_h))
                         .flex_col()
                         .justify_center()
                         .style_when(
                             move || !is_outlined() && props.label.get().is_some(),
-                            |s| s.pt(px(18.0)),
+                            move |s| s.pt(px(metrics().filled_label_pt)),
                         )
                         .child(filled_label)
                         .child(
@@ -527,7 +624,7 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                         ),
                 )
                 .child(props.trailing_icon.place(move |slot| {
-                    slot.size(px(24.0))
+                    slot.size(move || px(metrics().icon))
                         .items_center()
                         .justify_center()
                         .flex_shrink_0()

@@ -49,6 +49,25 @@ export function IconButtonPage() {
         </View>
       </Section>
       <Section
+        title="Icon colors"
+        code={`<Icon source={outlined.CHECK_CIRCLE} size={24} color="primary" />\n<Icon source={outlined.ERROR} size={24} color="error" />\n<Icon source={outlined.VERIFIED} size={24} color="#34d399" />`}
+      >
+        <View style={{ ...row, gap: 20 }}>
+          {([
+            ["primary", outlined.STAR, "primary"],
+            ["tertiary", outlined.AUTO_AWESOME, "tertiary"],
+            ["error", outlined.ERROR, "error"],
+            ["#34d399", outlined.CHECK_CIRCLE, "#34d399"],
+            ["#f59e0b", outlined.WARNING, "#f59e0b"],
+          ] as const).map(([label, source, color]) => (
+            <View style={{ alignItems: "center", gap: 6 }}>
+              <Icon source={source} size={26} color={color} />
+              <Text class="text-m3-on-surface-variant">{label}</Text>
+            </View>
+          ))}
+        </View>
+      </Section>
+      <Section
         title="Counter"
         code={() =>
           `<IconButton variant="tonal" size={44} accessibilityLabel="Increase" onPress={() => count.update((n) => n + 1)}>\n  <Icon source={outlined.ADD} />\n</IconButton>\n// Current count: ${count()}`

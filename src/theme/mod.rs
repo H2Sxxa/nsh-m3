@@ -13,7 +13,10 @@ mod roles;
 mod shape;
 mod typography;
 
-pub use api::{M3, M3CssVars, M3Theme, ThemeOptions};
+pub use api::{
+    LayoutSpringConfig, LayoutSpringCreatePhase, LayoutSpringDeletePhase, LayoutSpringProperty,
+    LayoutSpringType, LayoutSpringUpdatePhase, M3, M3CssVars, M3Theme, ThemeOptions,
+};
 pub use color_override::ColorOverride;
 pub use defaults::{
     AppBarDefaults, ButtonDefaults, CardDefaults, ComponentDefaults, Design, DrawerDefaults,

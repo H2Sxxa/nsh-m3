@@ -80,12 +80,18 @@ export function NavigationM3EPage() {
 
       <Section
         title="SearchBar & SearchView"
-        code={() => `<SearchBar value="${query()}" placeholder="Search components" />`}
+        code={() => `<SearchBar value="${query()}" placeholder="Search components" />\n<SearchBar size="compact" value="${query()}" placeholder="Compact sidebar search" />`}
       >
         <View style={{ gap: 12, maxWidth: 480 }}>
           <SearchBar
             value={query()}
             placeholder="Search Material 3 components"
+            onChange={({ value }) => query.set(value)}
+          />
+          <SearchBar
+            size="compact"
+            value={query()}
+            placeholder="Compact sidebar search (36dp)"
             onChange={({ value }) => query.set(value)}
           />
           <Button label="Open SearchView overlay" variant="tonal" onPress={() => searchOpen.set(true)} />

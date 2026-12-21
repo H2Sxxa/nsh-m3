@@ -8,6 +8,8 @@ export function TextFieldPage() {
   const email = signal("ada@example.com");
   const password = signal("hunter2");
   const bio = signal("Building native apps with NSH M3.");
+  const port = signal("8080");
+  const filter = signal("");
 
   return (
     <>
@@ -58,6 +60,29 @@ export function TextFieldPage() {
             maxLength={120}
             supportingText="Tell others about yourself"
             onChange={({ value }) => bio.set(value)}
+          />
+        </View>
+      </Section>
+
+      <Section
+        title="Compact & custom sizes"
+        code={`<TextField variant="outlined" size="compact" placeholder="Port" value="8080" />\n<TextField variant="filled" size={32} placeholder="Filter items..." />`}
+      >
+        <View style={{ gap: 12, maxWidth: 420 }}>
+          <TextField
+            variant="outlined"
+            size="compact"
+            label="Port"
+            value={port()}
+            onChange={({ value }) => port.set(value)}
+          />
+          <TextField
+            variant="filled"
+            size={32}
+            placeholder="Filter items..."
+            value={filter()}
+            leadingIcon={<Icon source={outlined.SEARCH} size={16} />}
+            onChange={({ value }) => filter.set(value)}
           />
         </View>
       </Section>

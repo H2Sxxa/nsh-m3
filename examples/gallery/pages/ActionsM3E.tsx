@@ -8,6 +8,7 @@ import { row, Section } from "../shared";
 
 export function ActionsM3EPage() {
   const mode = signal("day");
+  const fps = signal("60");
   const splitOpen = signal(false);
   const splitClicks = signal(0);
   const fabExpanded = signal(true);
@@ -16,9 +17,9 @@ export function ActionsM3EPage() {
   return (
     <>
       <Section
-        title="ButtonGroup (Standard & Connected)"
+        title="ButtonGroup (Standard, Connected & Sizes)"
         code={() =>
-          `<ButtonGroup variant="connected">\n  <ButtonGroupItem label="Day" selected={${mode() === "day"}} />\n  <ButtonGroupItem label="Week" selected={${mode() === "week"}} />\n  <ButtonGroupItem label="Month" selected={${mode() === "month"}} />\n</ButtonGroup>`
+          `<ButtonGroup variant="connected" size="extraSmall">\n  <ButtonGroupItem label="Day" selected={${mode() === "day"}} />\n  <ButtonGroupItem label="Week" selected={${mode() === "week"}} />\n  <ButtonGroupItem label="Month" selected={${mode() === "month"}} />\n</ButtonGroup>`
         }
       >
         <View style={{ gap: 14 }}>
@@ -31,6 +32,26 @@ export function ActionsM3EPage() {
               />
             ))}
           </ButtonGroup>
+          <View style={{ ...row, gap: 12 }}>
+            <ButtonGroup variant="connected" size="extraSmall">
+              {["day", "week", "month"].map((id) => (
+                <ButtonGroupItem
+                  label={id[0].toUpperCase() + id.slice(1)}
+                  selected={mode() === id}
+                  onPress={() => mode.set(id)}
+                />
+              ))}
+            </ButtonGroup>
+            <ButtonGroup variant="connected" size={28}>
+              {["30", "60"].map((rate) => (
+                <ButtonGroupItem
+                  label={`${rate} fps`}
+                  selected={fps() === rate}
+                  onPress={() => fps.set(rate)}
+                />
+              ))}
+            </ButtonGroup>
+          </View>
           <ButtonGroup variant="standard">
             <Button label="Bold" variant="tonal" size="small" />
             <Button label="Italic" variant="tonal" size="small" />

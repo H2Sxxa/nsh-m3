@@ -85,7 +85,7 @@ pub use components::split_button::{SplitButton, SplitButtonEvent, SplitButtonPro
 pub use components::switch::{Switch, SwitchEvent, SwitchProps, switch};
 pub use components::tabs::{Tab, TabProps, Tabs, TabsProps, TabsVariant, tab, tabs};
 pub use components::text_field::{
-    TextField, TextFieldEvent, TextFieldProps, TextFieldVariant, text_field,
+    TextField, TextFieldEvent, TextFieldProps, TextFieldSize, TextFieldVariant, text_field,
 };
 pub use components::theme_reveal::{
     ThemeReveal, ThemeRevealProps, ThemeToggleButton, ThemeToggleButtonProps, theme_reveal,
@@ -95,7 +95,7 @@ pub use components::toolbar::{
     Toolbar, ToolbarColor, ToolbarProps, ToolbarVariant, toolbar,
 };
 pub use components::tooltip::{Tooltip, TooltipProps, tooltip};
-pub use icon::{Icon, IconProps, MaterialSymbol, draw};
+pub use icon::{Icon, IconColor, IconProps, MaterialSymbol, draw};
 pub use shape::{MaterialShape, SpinnerShape};
 use nsh_core::prelude::{Registry, native_module};
 

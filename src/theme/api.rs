@@ -61,6 +61,74 @@ pub struct M3Theme {
     pub components: Option<ComponentDefaults>,
 }
 
+/// Curve type for a layout spring phase, matching NSH `LayoutAnimationType`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PropEnum)]
+pub enum LayoutSpringType {
+    /// Physical spring curve.
+    Spring,
+    /// Decelerating ease-out curve.
+    EaseOut,
+}
+
+/// Property animated during create/delete layout phases, matching NSH `LayoutAnimationProperty`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PropEnum)]
+pub enum LayoutSpringProperty {
+    /// Opacity fade.
+    Opacity,
+}
+
+/// Create phase of a [`LayoutSpringConfig`], matching NSH `LayoutAnimationAnimation`.
+#[derive(Debug, Clone, Copy, PartialEq, JsObject)]
+pub struct LayoutSpringCreatePhase {
+    /// Curve type (`"spring"`).
+    pub r#type: LayoutSpringType,
+    /// Animated property (`"opacity"`).
+    pub property: LayoutSpringProperty,
+    /// Physical spring stiffness `k`.
+    pub stiffness: f32,
+    /// Physical spring damping coefficient `c`.
+    pub damping: f32,
+    /// Physical spring mass `m`.
+    pub mass: f32,
+}
+
+/// Update phase of a [`LayoutSpringConfig`], matching NSH `LayoutAnimationAnimation`.
+#[derive(Debug, Clone, Copy, PartialEq, JsObject)]
+pub struct LayoutSpringUpdatePhase {
+    /// Curve type (`"spring"`).
+    pub r#type: LayoutSpringType,
+    /// Physical spring stiffness `k`.
+    pub stiffness: f32,
+    /// Physical spring damping coefficient `c`.
+    pub damping: f32,
+    /// Physical spring mass `m`.
+    pub mass: f32,
+}
+
+/// Delete phase of a [`LayoutSpringConfig`], matching NSH `LayoutAnimationAnimation`.
+#[derive(Debug, Clone, Copy, PartialEq, JsObject)]
+pub struct LayoutSpringDeletePhase {
+    /// Curve type (`"easeOut"`).
+    pub r#type: LayoutSpringType,
+    /// Animated property (`"opacity"`).
+    pub property: LayoutSpringProperty,
+    /// Duration in milliseconds.
+    pub duration: u32,
+}
+
+/// Layout animation preset compatible with NSH `LayoutAnimation.configureNext(...)`.
+#[derive(Debug, Clone, Copy, PartialEq, JsObject)]
+pub struct LayoutSpringConfig {
+    /// Fallback duration in milliseconds.
+    pub duration: u32,
+    /// Animation for newly mounted views.
+    pub create: LayoutSpringCreatePhase,
+    /// Animation for moved or resized views.
+    pub update: LayoutSpringUpdatePhase,
+    /// Animation for removed views.
+    pub delete: LayoutSpringDeletePhase,
+}
+
 /// Material 3 tokens and Expressive motion for TSX.
 #[module]
 pub struct M3;
@@ -85,6 +153,35 @@ impl M3 {
     /// NSH spring parameters for a Material 3 Expressive motion token.
     pub fn motion(token: MotionToken) -> Spring {
         token.spring()
+    }
+
+    /// Material 3 Expressive layout animation preset for `LayoutAnimation.configureNext(...)`.
+    /// Defaults to `defaultSpatial` when `token` is omitted.
+    pub fn layout_spring(token: Option<MotionToken>) -> LayoutSpringConfig {
+        let token = token.unwrap_or(MotionToken::DefaultSpatial);
+        let (stiffness, damping, mass) = token.physics();
+        let duration = token.fallback_duration_ms();
+        LayoutSpringConfig {
+            duration,
+            create: LayoutSpringCreatePhase {
+                r#type: LayoutSpringType::Spring,
+                property: LayoutSpringProperty::Opacity,
+                stiffness,
+                damping,
+                mass,
+            },
+            update: LayoutSpringUpdatePhase {
+                r#type: LayoutSpringType::Spring,
+                stiffness,
+                damping,
+                mass,
+            },
+            delete: LayoutSpringDeletePhase {
+                r#type: LayoutSpringType::EaseOut,
+                property: LayoutSpringProperty::Opacity,
+                duration: (duration / 2).max(120),
+            },
+        }
     }
 
     /// Generate an NSH theme without changing the app. Pass `accentColor()` as the seed to follow the OS.

@@ -1,7 +1,75 @@
-use crate::components::button::ButtonEvent;
+use crate::components::button::{ButtonEvent, ButtonSize};
 use crate::interaction::{Ripple, state_layer};
 use crate::theme::{MotionToken, ShapeToken, TypographyToken, design, theme};
 use nsh_core::{TransformKind, prelude::*};
+
+#[derive(Clone, Copy)]
+struct GroupMetrics {
+    height: f32,
+    px: f32,
+    gap: f32,
+    icon: f32,
+    label: TypographyToken,
+}
+
+impl GroupMetrics {
+    fn resolve(size: ButtonSize) -> Self {
+        match size {
+            ButtonSize::ExtraSmall => Self {
+                height: 32.0,
+                px: 12.0,
+                gap: 6.0,
+                icon: 16.0,
+                label: TypographyToken::LabelMedium,
+            },
+            ButtonSize::Small => Self {
+                height: 40.0,
+                px: 16.0,
+                gap: 8.0,
+                icon: 18.0,
+                label: TypographyToken::LabelLarge,
+            },
+            ButtonSize::Medium => Self {
+                height: 56.0,
+                px: 24.0,
+                gap: 8.0,
+                icon: 22.0,
+                label: TypographyToken::TitleMedium,
+            },
+            ButtonSize::Large => Self {
+                height: 96.0,
+                px: 48.0,
+                gap: 12.0,
+                icon: 28.0,
+                label: TypographyToken::HeadlineSmall,
+            },
+            ButtonSize::ExtraLarge => Self {
+                height: 136.0,
+                px: 64.0,
+                gap: 16.0,
+                icon: 36.0,
+                label: TypographyToken::HeadlineLarge,
+            },
+            ButtonSize::Custom(h) => {
+                let height = if h.is_finite() && h > 0.0 { h } else { 40.0 };
+                let label = if height <= 34.0 {
+                    TypographyToken::LabelMedium
+                } else if height <= 48.0 {
+                    TypographyToken::LabelLarge
+                } else {
+                    TypographyToken::TitleMedium
+                };
+                Self {
+                    height,
+                    px: (height * 0.38).clamp(8.0, 48.0),
+                    gap: (height * 0.18).clamp(4.0, 16.0),
+                    icon: (height * 0.45).clamp(14.0, 36.0),
+                    label,
+                }
+            }
+        }
+    }
+}
 
 /// Layout style of an M3 Expressive [`ButtonGroup`].
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PropEnum)]
@@ -16,6 +84,7 @@ pub enum ButtonGroupVariant {
 #[derive(Clone, Copy)]
 struct ButtonGroupContext {
     variant: Prop<ButtonGroupVariant>,
+    size: Prop<ButtonSize>,
     count: Signal<usize>,
     pressed_index: Signal<Option<usize>>,
 }
@@ -26,6 +95,9 @@ pub struct ButtonGroupProps {
     /// `standard` (spaced with neighbor squeeze) or `connected` (segmented).
     #[prop(default)]
     pub variant: Prop<ButtonGroupVariant>,
+    /// Container height scale (`extraSmall` 32dp, `small` 40dp default, `medium`, `large`, `extraLarge`, or a custom height).
+    #[prop(default)]
+    pub size: Prop<ButtonSize>,
     /// Override gap in logical pixels (`8` for standard, `2` for connected).
     pub spacing: Prop<Option<f32>>,
     /// [`ButtonGroupItem`] or [`Button`] children.
@@ -39,6 +111,7 @@ pub fn ButtonGroup(props: ButtonGroupProps) -> impl IntoElement {
     let pressed_index = signal(None::<usize>);
     provide_context(ButtonGroupContext {
         variant: props.variant,
+        size: props.size,
         count,
         pressed_index,
     });
@@ -53,7 +126,8 @@ pub fn ButtonGroup(props: ButtonGroupProps) -> impl IntoElement {
             });
             let s = s.gap(px(gap));
             if props.variant.get() == ButtonGroupVariant::Connected {
-                s.rounded(px(20.0)).overflow_hidden()
+                let half = GroupMetrics::resolve(props.size.get()).height * 0.5;
+                s.rounded(px(half)).overflow_hidden()
             } else {
                 s
             }
@@ -139,12 +213,17 @@ pub fn ButtonGroupItem(props: ButtonGroupItemProps, cx: Scope<ButtonEvent>) -> i
         }
     };
 
-    // Exact half-height (20px) avoids border-radius spring overshoot / corner flicker.
+    let metrics = move || {
+        GroupMetrics::resolve(group.map(|g| g.size.get()).unwrap_or_default())
+    };
+
+    // Exact half-height avoids border-radius spring overshoot / corner flicker.
     let radius = move || {
+        let m = metrics();
         if props.selected.get() || !is_connected() {
-            px(20.0)
+            px(m.height * 0.5)
         } else {
-            px(design(|d| d.shapes.corner(ShapeToken::Small)))
+            px(design(|d| d.shapes.corner(ShapeToken::Small)).min(m.height * 0.5))
         }
     };
 
@@ -166,8 +245,8 @@ pub fn ButtonGroupItem(props: ButtonGroupItemProps, cx: Scope<ButtonEvent>) -> i
         .flex_row()
         .items_center()
         .justify_center()
-        .h(px(40.0))
-        .px(px(16.0))
+        .h(move || px(metrics().height))
+        .px(move || px(metrics().px))
         .rounded(radius)
         .bg(bg)
         .text_color(fg)
@@ -181,7 +260,7 @@ pub fn ButtonGroupItem(props: ButtonGroupItemProps, cx: Scope<ButtonEvent>) -> i
                 .outline_offset(px(2.0))
                 .outline_color(|| theme().adaptive(|c| c.primary))
         })
-        .active(|s| s.rounded(px(10.0)))
+        .active(move |s| s.rounded(move || px((metrics().height * 0.25).clamp(6.0, 16.0))))
         .on_press_down(move || {
             if !props.disabled.get_untracked() {
                 set_pressed(true);
@@ -199,15 +278,16 @@ pub fn ButtonGroupItem(props: ButtonGroupItemProps, cx: Scope<ButtonEvent>) -> i
                 .flex_row()
                 .items_center()
                 .justify_center()
-                .gap(px(8.0))
-                .child(props.leading_icon.place(|slot| {
-                    slot.size(px(18.0))
+                .gap(move || px(metrics().gap))
+                .child(props.leading_icon.place(move |slot| {
+                    slot.size(move || px(metrics().icon))
                         .items_center()
                         .justify_center()
                         .flex_shrink_0()
                 }))
-                .child(text(props.label).state_inline_style(|| {
-                    design(|d| d.typography.resolve(TypographyToken::LabelLarge).style())
+                .child(text(props.label).state_inline_style(move || {
+                    let token = metrics().label;
+                    design(|d| d.typography.resolve(token).style())
                 })),
         );
 

@@ -203,7 +203,7 @@ pub fn ExtendedFab(props: ExtendedFabProps, cx: Scope<ButtonEvent>) -> impl Into
                 Elevation::Level3.surface_style()
             }
         })
-        .app_class("disabled:opacity-40 transition-[colors,border-radius,padding,shadow]")
+        .app_class("disabled:opacity-40 transition-[colors,border-radius,shadow]")
         .ease_spring(MotionToken::FastSpatial.spring())
         .hover(|s| s.bg(move || state_layer(bg(), fg(), 0.08)))
         .focus_visible(|s| {

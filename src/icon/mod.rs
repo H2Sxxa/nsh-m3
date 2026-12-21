@@ -1,4 +1,6 @@
-use nsh_core::element::{ImageSrc, Svg};
+use crate::theme::ColorRole;
+use nsh_core::Color;
+use nsh_core::element::{ImageSrc, JsHost, JsIn, JsOwned, JsValue, PropError, Svg, TsTypes};
 use nsh_core::prelude::*;
 
 mod generated;
@@ -31,6 +33,65 @@ pub fn draw(symbol: impl Into<MaterialSymbol>) -> Svg {
         .flex_shrink_0()
 }
 
+/// Color for an [`Icon`]: either a scoped Material [`ColorRole`] or a fixed CSS [`Color`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IconColor {
+    /// Semantic role resolved against the nearest [`ThemeProvider`](crate::theme::ThemeProvider).
+    Role(ColorRole),
+    /// Fixed color independent of the Material palette.
+    Fixed(Color),
+}
+
+impl IconColor {
+    /// Resolve to an NSH adaptive color in the current theme scope.
+    pub fn resolve(self) -> AdaptiveColor {
+        match self {
+            Self::Role(role) => role.resolve(),
+            Self::Fixed(color) => AdaptiveColor::new(Hsla::from(color), Hsla::from(color)),
+        }
+    }
+}
+
+impl From<ColorRole> for IconColor {
+    fn from(role: ColorRole) -> Self {
+        Self::Role(role)
+    }
+}
+
+impl From<Color> for IconColor {
+    fn from(color: Color) -> Self {
+        Self::Fixed(color)
+    }
+}
+
+impl JsValue for IconColor {
+    fn ts_type(types: &mut TsTypes) -> String {
+        let role = ColorRole::ts_type(types);
+        types.declare("IconColor", |_| {
+            format!("export type IconColor = {role} | (string & {{}});")
+        })
+    }
+
+    fn from_js(value: JsIn<'_>) -> Result<Self, PropError> {
+        if let Ok(role) = ColorRole::from_js(value) {
+            return Ok(Self::Role(role));
+        }
+        if let Some(css) = value.as_string()
+            && let Some(color) = Color::parse(&css)
+        {
+            return Ok(Self::Fixed(color));
+        }
+        Err(value.expected("a Material ColorRole or CSS color"))
+    }
+
+    fn to_js<'a>(&self, host: &'a dyn JsHost) -> Result<JsOwned<'a>, PropError> {
+        match self {
+            Self::Role(role) => role.to_js(host),
+            Self::Fixed(color) => color.to_js(host),
+        }
+    }
+}
+
 /// Properties for the TSX icon element.
 #[derive(Clone, Copy, Debug, PartialEq, Props)]
 pub struct IconProps {
@@ -38,9 +99,12 @@ pub struct IconProps {
     pub source: Prop<SharedString>,
     /// Square size in points.
     pub size: Prop<Option<f32>>,
+    /// Optional Material color role (e.g. `"primary"`) or CSS color (e.g. `"#34d399"`).
+    /// Omit to inherit the parent text color.
+    pub color: Prop<Option<IconColor>>,
 }
 
-/// Draws a generated icon source in the inherited text color.
+/// Draws a generated icon source in the inherited text color or an explicit [`IconColor`].
 #[component]
 pub fn Icon(props: IconProps) -> impl IntoElement {
     svg(move || ImageSrc::from(props.source.get()))
@@ -49,6 +113,10 @@ pub fn Icon(props: IconProps) -> impl IntoElement {
                 .size
                 .get()
                 .map_or(relative(1.0), |size| px(size).into())
+        })
+        .style_with(move |s| match props.color.get() {
+            Some(color) => s.text_color(color.resolve()),
+            None => s,
         })
         .flex_shrink_0()
 }
