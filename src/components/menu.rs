@@ -323,7 +323,7 @@ pub fn Menu(props: MenuProps, cx: Scope<MenuEvent>) -> impl IntoElement {
         .on_open(move || cx.emit(MenuEvent::Open))
         .on_close(move || cx.emit(MenuEvent::Close))
         .on_cancel(move || cx.emit(MenuEvent::Cancel))
-        .child(dynamic(move || props.children.get()))
+        .child(props.children)
 }
 
 fn icon_slot(slot: Prop<Option<Slot>>) -> impl IntoElement {
