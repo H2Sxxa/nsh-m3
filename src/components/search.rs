@@ -134,6 +134,7 @@ pub fn SearchBar(props: SearchBarProps, cx: Scope<SearchEvent>) -> impl IntoElem
                     })
                 })
                 .disabled(props.disabled)
+                .return_key_type(ReturnKeyType::Search)
                 .text_color(|| theme().adaptive(|c| c.on_surface))
                 .state_inline_style(move || {
                     let token = if is_compact() {
@@ -267,6 +268,7 @@ pub fn SearchView(props: SearchViewProps, cx: Scope<SearchEvent>) -> impl IntoEl
                                         .flex_1()
                                         .min_w(px(0.0))
                                         .auto_focus(true)
+                                        .return_key_type(ReturnKeyType::Search)
                                         .value(move || props.value.get().to_string())
                                         .placeholder(move || props.placeholder.get().to_string())
                                         .placeholder_color(|| {

@@ -959,7 +959,7 @@ dependencies = [
 
 [[package]]
 name = "nsh-m3"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "material-colors",
  "md-icons",

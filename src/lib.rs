@@ -93,6 +93,7 @@ pub use components::tabs::{Tab, TabProps, Tabs, TabsProps, TabsVariant, tab, tab
 pub use components::text_field::{
     TextField, TextFieldEvent, TextFieldProps, TextFieldSize, TextFieldVariant, text_field,
 };
+pub use nsh_core::{AutoCapitalize, KeyboardType, ReturnKeyType};
 pub use components::theme_reveal::{
     ThemeReveal, ThemeRevealProps, ThemeToggleButton, ThemeToggleButtonProps, theme_reveal,
     theme_toggle_button,

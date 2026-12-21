@@ -40,6 +40,9 @@ export function TextFieldPage() {
             variant="outlined"
             label="Email address"
             value={email()}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
             leadingIcon={<Icon source={outlined.MAIL} size={20} />}
             errorText={!email().includes("@") ? "Enter a valid email address" : undefined}
             onChange={({ value }) => email.set(value)}
@@ -82,6 +85,8 @@ export function TextFieldPage() {
             size="compact"
             label="Port"
             value={port()}
+            keyboardType="number-pad"
+            returnKeyType="done"
             onChange={({ value }) => port.set(value)}
           />
           <TextField
@@ -89,6 +94,7 @@ export function TextFieldPage() {
             size={32}
             placeholder="Filter items..."
             value={filter()}
+            returnKeyType="search"
             leadingIcon={<Icon source={outlined.SEARCH} size={16} />}
             onChange={({ value }) => filter.set(value)}
           />

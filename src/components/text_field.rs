@@ -129,6 +129,19 @@ pub struct TextFieldProps {
     /// Allow multiple lines of input.
     #[prop(default)]
     pub multiline: Prop<bool>,
+    /// Software keyboard layout (`default`, `number-pad`, `decimal-pad`, `numeric`,
+    /// `numbers-and-punctuation`, `email-address`, `phone-pad`, `url`).
+    #[prop(default)]
+    pub keyboard_type: Prop<KeyboardType>,
+    /// Label of the software keyboard's return key (`default`, `done`, `go`, `next`, `search`, `send`).
+    #[prop(default)]
+    pub return_key_type: Prop<ReturnKeyType>,
+    /// Automatic capitalization mode (`sentences` by default, `none`, `words`, `characters`).
+    #[prop(default)]
+    pub auto_capitalize: Prop<AutoCapitalize>,
+    /// Enable system spelling and text corrections (`true` by default).
+    #[prop(default = true)]
+    pub auto_correct: Prop<bool>,
     /// Disable editing and interaction.
     #[prop(default)]
     pub disabled: Prop<bool>,
@@ -470,6 +483,10 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
         })
         .masked(props.masked)
         .multiline(props.multiline)
+        .keyboard_type(props.keyboard_type)
+        .return_key_type(props.return_key_type)
+        .auto_capitalize(props.auto_capitalize)
+        .auto_correct(props.auto_correct)
         .disabled(props.disabled)
         .readonly(props.readonly)
         .when_some(props.max_length.get_untracked(), |el, max| {
