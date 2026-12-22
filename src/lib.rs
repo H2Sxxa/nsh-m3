@@ -10,6 +10,9 @@ pub mod shape;
 pub mod theme;
 
 pub use components::app_bar::{AppBar, AppBarProps, AppBarVariant, app_bar};
+pub use components::avatar::{
+    Avatar, AvatarEvent, AvatarProps, AvatarSize, AvatarTone, avatar,
+};
 pub use components::badge::{Badge, BadgeProps, badge};
 pub use components::button::{
     Button, ButtonEvent, ButtonProps, ButtonShape, ButtonSize, ButtonVariant, IconButton,
@@ -26,6 +29,7 @@ pub use components::carousel::{
 };
 pub use components::checkbox::{Checkbox, CheckboxEvent, CheckboxProps, checkbox};
 pub use components::chip::{Chip, ChipEvent, ChipProps, ChipVariant, chip};
+pub use components::combobox::{Combobox, ComboboxEvent, ComboboxProps, combobox};
 pub use components::dialog::{Dialog, DialogEvent, DialogProps, DialogVariant, dialog};
 pub use components::divider::{Divider, DividerInset, DividerOrientation, DividerProps, divider};
 pub use components::drawer::{Drawer, DrawerEvent, DrawerProps, drawer};
@@ -93,6 +97,7 @@ pub use components::tabs::{Tab, TabProps, Tabs, TabsProps, TabsVariant, tab, tab
 pub use components::text_field::{
     TextField, TextFieldEvent, TextFieldProps, TextFieldSize, TextFieldVariant, text_field,
 };
+pub use nsh_base::AvatarStatus;
 pub use nsh_core::{AutoCapitalize, KeyboardType, ReturnKeyType};
 pub use components::theme_reveal::{
     ThemeReveal, ThemeRevealProps, ThemeToggleButton, ThemeToggleButtonProps, theme_reveal,
@@ -111,6 +116,7 @@ use nsh_core::prelude::{Registry, native_module};
 fn native(registry: &mut Registry) {
     registry
         .register::<AppBar>()
+        .register::<Avatar>()
         .register::<Badge>()
         .register::<BottomSheet>()
         .register::<Dialog>()
@@ -141,6 +147,7 @@ fn native(registry: &mut Registry) {
         .register::<CarouselItem>()
         .register::<Checkbox>()
         .register::<Chip>()
+        .register::<Combobox>()
         .register::<DatePicker>()
         .register::<DatePickerDialog>()
         .register::<DatePickerPopover>()

@@ -209,9 +209,6 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
                         .justify_center()
                         .child(dynamic(move || {
                             let label = props.label.get()?;
-                            if is_compact() && selected_label().is_some() {
-                                return None;
-                            }
                             if is_compact() {
                                 return None;
                             }

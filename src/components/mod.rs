@@ -1,4 +1,5 @@
 pub(crate) mod app_bar;
+pub(crate) mod avatar;
 pub(crate) mod badge;
 pub(crate) mod button;
 pub(crate) mod button_group;
@@ -6,6 +7,7 @@ pub(crate) mod card;
 pub(crate) mod carousel;
 pub(crate) mod checkbox;
 pub(crate) mod chip;
+pub(crate) mod combobox;
 pub(crate) mod dialog;
 pub(crate) mod divider;
 pub(crate) mod drawer;

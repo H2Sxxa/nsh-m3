@@ -1,6 +1,6 @@
 import { signal, View } from "nsh";
 import {
-  Badge, Button, Icon, IconButton, Snackbar, SnackbarHost, Tooltip,
+  Avatar, Badge, Button, Icon, IconButton, Snackbar, SnackbarHost, Tooltip,
   type SnackbarHostRef, type SnackbarTone,
 } from "nsh-m3";
 import { outlined } from "../../../src/icon/tsx";
@@ -47,6 +47,26 @@ export function FeedbackPage() {
           </Badge>
           <Badge count={1200} maxCount={999} inline />
           <Button label="Reset count" variant="outlined" size="extraSmall" onPress={() => count.set(1)} />
+        </View>
+      </Section>
+
+      <Section
+        title="Avatar"
+        code={`<Avatar name="Ada Lovelace" tone="primary" />\n<Avatar name="Grace Hopper" size="large" shape="large" tone="tertiary" />\n<Avatar fallback={<Icon source={outlined.PERSON} size={20} />} tone="surface" />`}
+      >
+        <View style={{ ...row, gap: 16 }}>
+          <Avatar name="Ada Lovelace" size="extraSmall" tone="primary" />
+          <Avatar name="Linus Torvalds" size="small" tone="secondary" />
+          <Avatar name="Grace Hopper" size="medium" tone="tertiary" />
+          <Badge count={3}>
+            <Avatar name="Alan Turing" size="large" shape="large" tone="primary" />
+          </Badge>
+          <Avatar
+            size="medium"
+            tone="surface"
+            accessibilityLabel="Guest user"
+            fallback={<Icon source={outlined.PERSON} size={20} />}
+          />
         </View>
       </Section>
 

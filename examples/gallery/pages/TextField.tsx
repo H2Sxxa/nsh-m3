@@ -1,5 +1,5 @@
 import { signal, View } from "nsh";
-import { Icon, Select, TextField } from "nsh-m3";
+import { Combobox, Icon, Select, TextField } from "nsh-m3";
 import { outlined } from "../../../src/icon/tsx";
 import { Section } from "../shared";
 
@@ -18,6 +18,15 @@ export function TextFieldPage() {
   const port = signal("8080");
   const filter = signal("");
   const region = signal("ap-northeast");
+  const model = signal<string | null>("gemini-2.5-pro");
+
+  const MODEL_OPTIONS = [
+    { value: "gemini-2.5-pro", label: "Gemini 2.5 Pro" },
+    { value: "gemini-2.5-flash", label: "Gemini 2.5 Flash" },
+    { value: "claude-sonnet-4", label: "Claude Sonnet 4" },
+    { value: "gpt-4o", label: "GPT-4o" },
+    { value: "llama-4-maverick", label: "Llama 4 Maverick", disabled: true },
+  ];
 
   return (
     <>
@@ -124,6 +133,33 @@ export function TextFieldPage() {
             value={region()}
             options={REGION_OPTIONS}
             onChange={({ value }) => region.set(value)}
+          />
+        </View>
+      </Section>
+      <Section
+        title="Combobox (Searchable Exposed Dropdown)"
+        code={() =>
+          `<Combobox variant="outlined" label="Model" value={${JSON.stringify(model())}} options={...} />\n<Combobox variant="filled" size="compact" placeholder="Search model..." value={...} options={...} />`
+        }
+      >
+        <View style={{ gap: 12, maxWidth: 420 }}>
+          <Combobox
+            variant="outlined"
+            label="Model"
+            placeholder="Type to filter models..."
+            value={model()}
+            options={MODEL_OPTIONS}
+            leadingIcon={<Icon source={outlined.SEARCH} size={20} />}
+            supportingText="Type to filter, press arrow keys to navigate, or click clear"
+            onChange={({ value }) => model.set(value ?? null)}
+          />
+          <Combobox
+            variant="filled"
+            size="compact"
+            placeholder="Search model..."
+            value={model()}
+            options={MODEL_OPTIONS}
+            onChange={({ value }) => model.set(value ?? null)}
           />
         </View>
       </Section>

@@ -120,9 +120,9 @@ impl JsValue for TextStyle {
 }
 
 impl TextStyle {
-    /// Apply the same metrics as a TSX text style.
-    pub fn style(&self) -> Style {
-        let mut style = StyleRefinement::default()
+    /// Apply this typography role's metrics onto an existing [`StyleRefinement`].
+    pub(crate) fn apply(&self, mut style: StyleRefinement) -> StyleRefinement {
+        style = style
             .text_size(px(self.font_size))
             .line_height(px(self.line_height))
             .font_weight(FontWeight(self.font_weight))
@@ -130,7 +130,12 @@ impl TextStyle {
         if let Some(family) = &self.font_family {
             style = style.font_family(family.clone());
         }
-        style.into()
+        style
+    }
+
+    /// Apply the same metrics as a TSX text style.
+    pub fn style(&self) -> Style {
+        self.apply(StyleRefinement::default()).into()
     }
 }
 
