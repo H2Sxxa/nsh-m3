@@ -92,7 +92,7 @@ pub fn SidebarGroup(props: SidebarGroupProps) -> impl IntoElement {
                 .expanded_opacity
                 .get()
                 .or(defaults().expanded_opacity)
-                .unwrap_or(0.10);
+                .unwrap_or(0.0);
             ink().opacity(opacity.clamp(0.0, 1.0))
         } else {
             AdaptiveColor::TRANSPARENT

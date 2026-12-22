@@ -139,7 +139,7 @@ function Gallery() {
     const containerColor = shellSurface();
     return {
       appBar: { containerColor },
-      sidebar: { containerColor, expandedOpacity: dark() ? 0 : 0.10 },
+      sidebar: { containerColor },
       drawer: { containerColor },
     };
   });
