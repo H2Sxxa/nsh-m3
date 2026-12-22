@@ -63,7 +63,14 @@ export function FeedbackPage() {
           <Tooltip
             title="Material 3 Rich Tooltip"
             text="Rich tooltips display a subhead, multi-line body text, and optional actions."
-            actions={<Button label="Learn more" variant="text" size="extraSmall" />}
+            actions={
+              <Button
+                label="Learn more"
+                variant="text"
+                size="extraSmall"
+                onPress={() => pushToast("primary", "Rich tooltip action pressed")}
+              />
+            }
           >
             <Button label="Hover for rich tooltip" variant="tonal" />
           </Tooltip>

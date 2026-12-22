@@ -24,88 +24,131 @@ pub struct TooltipProps {
 }
 
 /// A Material 3 Plain or Rich Tooltip wrapping its trigger children.
+///
+/// Plain tooltips use `nsh_base::Tooltip` (non-interactive hint with toolbar grace period).
+/// Rich tooltips (when `title` or `actions` is provided) use `nsh_base::HoverCard` so the
+/// pointer can move into the bubble to hover and click action buttons, with touch fallback.
 #[component]
 pub fn Tooltip(props: TooltipProps) -> impl IntoElement {
-    let is_rich = move || props.title.get().is_some() || props.actions.get().is_some();
+    let is_rich = computed(move || props.title.get().is_some() || props.actions.get().is_some());
 
-    let bubble = nsh_base::tooltip()
-        .placement(props.placement)
-        .delay(props.delay)
-        .disabled(props.disabled)
-        .offset(px(6.0))
-        .starting_style(|s| {
-            if reduce_motion() {
-                s
-            } else {
-                s.opacity(0.0).scale(0.92)
-            }
-        })
-        .ending_style(|s| {
-            if reduce_motion() {
-                s
-            } else {
-                s.opacity(0.0).scale(0.94)
-            }
-        })
-        .transition_all()
-        .ease_spring(MotionToken::FastSpatial.spring())
-        .style_with(move |s| {
-            if is_rich() {
-                s.max_w(px(312.0))
-                    .flex_col()
-                    .gap(px(6.0))
-                    .px(px(16.0))
-                    .py(px(12.0))
-                    .rounded(px(design(|d| d.shapes.corner(ShapeToken::Medium))))
-                    .bg(theme().adaptive(|c| c.surface_container))
-                    .text_color(theme().adaptive(|c| c.on_surface_variant))
-            } else {
-                s.max_w(px(240.0))
-                    .px(px(8.0))
-                    .py(px(4.0))
-                    .rounded(px(design(|d| d.shapes.corner(ShapeToken::ExtraSmall))))
-                    .bg(theme().adaptive(|c| c.inverse_surface))
-                    .text_color(theme().adaptive(|c| c.inverse_on_surface))
-            }
-        })
-        .state_inline_style(move || {
-            if is_rich() {
-                Elevation::Level2.surface_style()
-            } else {
-                Elevation::Level0.surface_style()
-            }
-        })
-        .child(
-            // Keep rich tooltip body & actions in a plain view so actions slot is never forwarded to nsh_base::Tooltip.
-            view()
-                .flex_col()
-                .gap(px(6.0))
-                .child(dynamic(move || {
-                    let title = props.title.get()?;
-                    Some(
-                        text(title)
-                            .text_color(|| theme().adaptive(|c| c.on_surface_variant))
-                            .state_inline_style(|| {
-                                design(|d| {
-                                    d.typography.resolve(TypographyToken::TitleSmall).style()
-                                })
-                            }),
-                    )
-                }))
-                .child(text(props.text).state_inline_style(move || {
-                    let token = if is_rich() {
-                        TypographyToken::BodyMedium
+    dynamic(move || {
+        if is_rich.get() {
+            nsh_base::hover_card()
+                .open(move || if props.disabled.get() { Some(false) } else { None })
+                .open_delay(move || {
+                    if props.disabled.get() {
+                        f64::INFINITY
                     } else {
-                        TypographyToken::BodySmall
+                        props.delay.get()
+                    }
+                })
+                .close_delay(300.0)
+                .placement(props.placement)
+                .offset(px(6.0))
+                .margin(px(8.0))
+                .popup_starting_style(|s| {
+                    if reduce_motion() {
+                        s
+                    } else {
+                        s.opacity(0.0).scale(0.92)
+                    }
+                })
+                .popup_ending_style(|s| {
+                    if reduce_motion() {
+                        s
+                    } else {
+                        s.opacity(0.0).scale(0.94)
+                    }
+                })
+                .popup_style(move |s| {
+                    let palette = theme();
+                    let shadow = if dark() {
+                        palette.dark.shadow
+                    } else {
+                        palette.light.shadow
                     };
-                    design(|d| d.typography.resolve(token).style())
-                }))
+                    Elevation::Level2.apply_shadow(
+                        s.max_w(px(312.0))
+                            .flex_col()
+                            .gap(px(6.0))
+                            .px(px(16.0))
+                            .py(px(12.0))
+                            .rounded(px(design(|d| d.shapes.corner(ShapeToken::Medium))))
+                            .bg(palette.adaptive(|c| c.surface_container))
+                            .text_color(palette.adaptive(|c| c.on_surface_variant))
+                            .transition_all()
+                            .ease_spring(MotionToken::FastSpatial.spring()),
+                        shadow,
+                    )
+                })
+                .trigger(view().child(props.children))
                 .child(
-                    props
-                        .actions
-                        .place(|slot| slot.flex_row().items_center().gap(px(8.0)).pt(px(4.0))),
-                ),
-        );
+                    view()
+                        .flex_col()
+                        .gap(px(6.0))
+                        .child(dynamic(move || {
+                            let title = props.title.get()?;
+                            Some(
+                                text(title)
+                                    .text_color(|| theme().adaptive(|c| c.on_surface_variant))
+                                    .state_inline_style(|| {
+                                        design(|d| {
+                                            d.typography
+                                                .resolve(TypographyToken::TitleSmall)
+                                                .style()
+                                        })
+                                    }),
+                            )
+                        }))
+                        .child(text(props.text).state_inline_style(|| {
+                            design(|d| {
+                                d.typography.resolve(TypographyToken::BodyMedium).style()
+                            })
+                        }))
+                        .child(
+                            props.actions.place(|slot| {
+                                slot.flex_row().items_center().gap(px(8.0)).pt(px(4.0))
+                            }),
+                        ),
+                )
+                .into_element()
+        } else {
+            let bubble = nsh_base::tooltip()
+                .placement(props.placement)
+                .delay(props.delay)
+                .disabled(props.disabled)
+                .offset(px(6.0))
+                .starting_style(|s| {
+                    if reduce_motion() {
+                        s
+                    } else {
+                        s.opacity(0.0).scale(0.92)
+                    }
+                })
+                .ending_style(|s| {
+                    if reduce_motion() {
+                        s
+                    } else {
+                        s.opacity(0.0).scale(0.94)
+                    }
+                })
+                .transition_all()
+                .ease_spring(MotionToken::FastSpatial.spring())
+                .style_with(move |s| {
+                    s.max_w(px(240.0))
+                        .px(px(8.0))
+                        .py(px(4.0))
+                        .rounded(px(design(|d| d.shapes.corner(ShapeToken::ExtraSmall))))
+                        .bg(theme().adaptive(|c| c.inverse_surface))
+                        .text_color(theme().adaptive(|c| c.inverse_on_surface))
+                })
+                .state_inline_style(|| Elevation::Level0.surface_style())
+                .child(text(props.text).state_inline_style(|| {
+                    design(|d| d.typography.resolve(TypographyToken::BodySmall).style())
+                }));
 
-    view().tooltip(bubble).child(props.children)
+            view().tooltip(bubble).child(props.children).into_element()
+        }
+    })
 }
