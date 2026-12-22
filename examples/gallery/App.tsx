@@ -159,7 +159,12 @@ function Gallery() {
         ) : null}
       >
         {groups.map((group) => (
-          <SidebarGroup label={group.title} icon={<Icon source={group.icon} />} defaultExpanded>
+          <SidebarGroup
+            label={group.title}
+            icon={<Icon source={group.icon} />}
+            active={group.pages.includes(current())}
+            defaultExpanded
+          >
             {group.pages.map((page) => (
               <SidebarItem
                 label={page.title}

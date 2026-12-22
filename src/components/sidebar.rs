@@ -61,6 +61,10 @@ pub struct SidebarGroupProps {
     pub icon: Prop<Option<Slot>>,
     /// Opacity of the expanded heading's state layer, from zero to one.
     pub expanded_opacity: Prop<Option<f32>>,
+    /// Whether a destination inside this group is currently selected.
+    /// Highlights the heading (`primary` ink when expanded; soft `secondaryContainer` pill when collapsed).
+    #[prop(default)]
+    pub active: Prop<bool>,
     /// Whether the destinations are visible on first mount.
     #[prop(default)]
     pub default_expanded: Prop<bool>,
@@ -72,7 +76,17 @@ pub struct SidebarGroupProps {
 #[component]
 pub fn SidebarGroup(props: SidebarGroupProps) -> impl IntoElement {
     let expanded = signal(untracked(|| props.default_expanded.get()));
-    let ink = || theme().adaptive(|c| c.on_surface_variant);
+    let ink = move || {
+        if props.active.get() {
+            if expanded.get() {
+                theme().adaptive(|c| c.primary)
+            } else {
+                theme().adaptive(|c| c.on_secondary_container)
+            }
+        } else {
+            theme().adaptive(|c| c.on_surface_variant)
+        }
+    };
     let rotation = animated_value(if expanded.get_untracked() {
         45.0
     } else {
@@ -93,7 +107,13 @@ pub fn SidebarGroup(props: SidebarGroupProps) -> impl IntoElement {
                 .get()
                 .or(defaults().expanded_opacity)
                 .unwrap_or(0.0);
-            ink().opacity(opacity.clamp(0.0, 1.0))
+            if opacity > 0.0 {
+                ink().opacity(opacity.clamp(0.0, 1.0))
+            } else {
+                AdaptiveColor::TRANSPARENT
+            }
+        } else if props.active.get() {
+            theme().adaptive(|c| c.secondary_container).opacity(0.65)
         } else {
             AdaptiveColor::TRANSPARENT
         }
