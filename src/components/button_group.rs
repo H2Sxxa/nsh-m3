@@ -86,7 +86,8 @@ struct ButtonGroupContext {
     variant: Prop<ButtonGroupVariant>,
     size: Prop<ButtonSize>,
     count: Signal<usize>,
-    pressed_index: Signal<Option<usize>>,
+    /// `(index, layout_width)` of the currently pressed item in this group.
+    pressed: Signal<Option<(usize, f32)>>,
 }
 
 /// Properties for [`ButtonGroup`].
@@ -108,12 +109,12 @@ pub struct ButtonGroupProps {
 #[component]
 pub fn ButtonGroup(props: ButtonGroupProps) -> impl IntoElement {
     let count = signal(0usize);
-    let pressed_index = signal(None::<usize>);
+    let pressed = signal(None::<(usize, f32)>);
     provide_context(ButtonGroupContext {
         variant: props.variant,
         size: props.size,
         count,
-        pressed_index,
+        pressed,
     });
 
     view()
@@ -163,7 +164,31 @@ pub fn ButtonGroupItem(props: ButtonGroupItemProps, cx: Scope<ButtonEvent>) -> i
         .unwrap_or(0);
     let ripple = Ripple::new(move || !props.disabled.get());
     let local_pressed = signal(false);
-    let squeeze = animated_value(1.0);
+    let my_width = signal(0.0_f32);
+    let scale_x = animated_value(1.0);
+    let shift_x = animated_value(0.0);
+    // Piecewise-linear 1/x over [0.70, 1.30] keeps inner icon & label 1:1 undistorted (<0.12% error)
+    // while staying phase-locked with the container's GPU spring animation.
+    let inv_scale_x = scale_x.interpolate(
+        &[
+            0.70, 0.75, 0.80, 0.85, 0.90, 0.95, 1.00, 1.05, 1.10, 1.15, 1.20, 1.25, 1.30,
+        ],
+        &[
+            1.0 / 0.70,
+            1.0 / 0.75,
+            1.0 / 0.80,
+            1.0 / 0.85,
+            1.0 / 0.90,
+            1.0 / 0.95,
+            1.0,
+            1.0 / 1.05,
+            1.0 / 1.10,
+            1.0 / 1.15,
+            1.0 / 1.20,
+            1.0 / 1.25,
+            1.0 / 1.30,
+        ],
+    );
 
     let is_connected = move || {
         group
@@ -171,25 +196,70 @@ pub fn ButtonGroupItem(props: ButtonGroupItemProps, cx: Scope<ButtonEvent>) -> i
             .unwrap_or(false)
     };
 
+    // M3E Standard ButtonGroup neighbor-squeeze geometry:
+    // - Connected variant never scales (corner morphing only, per M3E spec).
+    // - Standard variant expands the pressed item by ~15% (clamped 8..20dp) while immediate
+    //   neighbors yield the exact same distance, keeping the group's outer edges and 8dp gaps fixed.
     effect(move || {
-        let target = if props.disabled.get() {
-            1.0
-        } else if local_pressed.get() {
-            if is_connected() { 1.04 } else { 1.08 }
-        } else if !is_connected()
-            && let Some(g) = group
-            && let Some(active_idx) = g.pressed_index.get()
-            && active_idx.abs_diff(my_index) == 1
-        {
-            // M3E Standard ButtonGroup: immediate neighbors yield slightly when an item is pressed.
-            0.94
+        let (target_scale, target_shift) = if props.disabled.get() || is_connected() {
+            (1.0_f32, 0.0_f32)
+        } else if let Some(g) = group {
+            let total = g.count.get();
+            let w = my_width.get();
+            if total <= 1 || w <= 1.0 {
+                (1.0, 0.0)
+            } else if local_pressed.get() {
+                let delta = (w * 0.15).clamp(8.0, 20.0);
+                let s = ((w + delta) / w).min(1.25);
+                let actual_delta = (s - 1.0) * w;
+                let shift = if my_index == 0 {
+                    // Keep outer left edge fixed; expand rightward into right neighbor.
+                    actual_delta * 0.5
+                } else if my_index + 1 == total {
+                    // Keep outer right edge fixed; expand leftward into left neighbor.
+                    -actual_delta * 0.5
+                } else {
+                    // Middle item expands symmetrically into both neighbors.
+                    0.0
+                };
+                (s, shift)
+            } else if let Some((active_idx, active_w)) = g.pressed.get()
+                && active_idx.abs_diff(my_index) == 1
+                && active_w > 1.0
+            {
+                let active_delta = (active_w * 0.15).clamp(8.0, 20.0).min(active_w * 0.25);
+                let active_at_edge = active_idx == 0 || active_idx + 1 == total;
+                // Edge pressed item pushes its single neighbor by full delta; middle splits half each.
+                let yield_px = if active_at_edge {
+                    active_delta
+                } else {
+                    active_delta * 0.5
+                };
+                let new_w = (w - yield_px).max(w * 0.72);
+                let actual_yield = w - new_w;
+                let s = new_w / w;
+                let shift = if my_index < active_idx {
+                    // Left neighbor: keep outer left edge fixed, pull right edge inward.
+                    -actual_yield * 0.5
+                } else {
+                    // Right neighbor: keep outer right edge fixed, pull left edge inward.
+                    actual_yield * 0.5
+                };
+                (s, shift)
+            } else {
+                (1.0, 0.0)
+            }
         } else {
-            1.0
+            (1.0, 0.0)
         };
+
         if reduce_motion() {
-            squeeze.set(target);
+            scale_x.set(target_scale);
+            shift_x.set(target_shift);
         } else {
-            squeeze.spring(target, MotionToken::FastSpatial.spring());
+            let spring = MotionToken::FastSpatial.spring();
+            scale_x.spring(target_scale, spring);
+            shift_x.spring(target_shift, spring);
         }
     });
 
@@ -231,9 +301,9 @@ pub fn ButtonGroupItem(props: ButtonGroupItemProps, cx: Scope<ButtonEvent>) -> i
         local_pressed.set(down);
         if let Some(g) = group {
             if down {
-                g.pressed_index.set(Some(my_index));
-            } else if g.pressed_index.get_untracked() == Some(my_index) {
-                g.pressed_index.set(None);
+                g.pressed.set(Some((my_index, my_width.get_untracked())));
+            } else if g.pressed.get_untracked().is_some_and(|(idx, _)| idx == my_index) {
+                g.pressed.set(None);
             }
         }
     };
@@ -247,12 +317,18 @@ pub fn ButtonGroupItem(props: ButtonGroupItemProps, cx: Scope<ButtonEvent>) -> i
         .justify_center()
         .h(move || px(metrics().height))
         .px(move || px(metrics().px))
+        .on_layout(move |b: &Bounds<Points>| {
+            if b.size.width.0 > 0.0 && (my_width.get_untracked() - b.size.width.0).abs() > 0.5 {
+                my_width.set(b.size.width.0);
+            }
+        })
         .rounded(radius)
         .bg(bg)
         .text_color(fg)
         .app_class("transition-[colors,border-radius]")
         .ease_spring(MotionToken::FastSpatial.spring())
-        .bind_transform(TransformKind::ScaleX, &squeeze)
+        .bind_translate_x(&shift_x)
+        .bind_transform(TransformKind::ScaleX, &scale_x)
         .hover(|s| s.bg(move || state_layer(bg(), fg(), 0.08)))
         .focus_visible(|s| {
             s.bg(move || state_layer(bg(), fg(), 0.10))
@@ -273,12 +349,14 @@ pub fn ButtonGroupItem(props: ButtonGroupItemProps, cx: Scope<ButtonEvent>) -> i
         })
         .child(ripple.layer(fg))
         .child(
-            // Wrap slot in a plain view so NSH does not forward it to nsh_base::Button.
+            // Wrap slot in a plain view so NSH does not forward it to nsh_base::Button,
+            // and apply inverse ScaleX so icon and label keep 1:1 aspect ratio during squeeze.
             view()
                 .flex_row()
                 .items_center()
                 .justify_center()
                 .gap(move || px(metrics().gap))
+                .bind_transform(TransformKind::ScaleX, &inv_scale_x)
                 .child(props.leading_icon.place(move |slot| {
                     slot.size(move || px(metrics().icon))
                         .items_center()

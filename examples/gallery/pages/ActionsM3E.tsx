@@ -9,6 +9,9 @@ import { row, Section } from "../shared";
 export function ActionsM3EPage() {
   const mode = signal("day");
   const fps = signal("60");
+  const bold = signal(true);
+  const italic = signal(false);
+  const underline = signal(false);
   const splitOpen = signal(false);
   const splitClicks = signal(0);
   const fabExpanded = signal(true);
@@ -53,9 +56,24 @@ export function ActionsM3EPage() {
             </ButtonGroup>
           </View>
           <ButtonGroup variant="standard">
-            <Button label="Bold" variant="tonal" size="small" />
-            <Button label="Italic" variant="tonal" size="small" />
-            <Button label="Underline" variant="tonal" size="small" />
+            <ButtonGroupItem
+              label="Bold"
+              selected={bold()}
+              leadingIcon={<Icon source={outlined.FORMAT_BOLD} size={18} />}
+              onPress={() => bold.set(!bold())}
+            />
+            <ButtonGroupItem
+              label="Italic"
+              selected={italic()}
+              leadingIcon={<Icon source={outlined.FORMAT_ITALIC} size={18} />}
+              onPress={() => italic.set(!italic())}
+            />
+            <ButtonGroupItem
+              label="Underline"
+              selected={underline()}
+              leadingIcon={<Icon source={outlined.FORMAT_UNDERLINED} size={18} />}
+              onPress={() => underline.set(!underline())}
+            />
           </ButtonGroup>
         </View>
       </Section>

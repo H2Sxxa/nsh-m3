@@ -56,16 +56,23 @@ pub fn SearchBar(props: SearchBarProps, cx: Scope<SearchEvent>) -> impl IntoElem
         let h = height();
         let btn_size = (h - 12.0).clamp(24.0, 36.0);
         let icon_size = if h <= 42.0 { 16.0 } else { 20.0 };
+        let pressed_r = (btn_size * 0.25).clamp(6.0, 8.0);
         let fg = || theme().adaptive(|c| c.on_surface_variant);
         Some(
             nsh_base::button()
                 .accessibility_label("Clear search")
                 .size(px(btn_size))
-                .rounded_full()
+                .rounded(px(btn_size * 0.5))
                 .items_center()
                 .justify_center()
                 .text_color(fg)
+                .app_class("starting:opacity-0 transition-[colors,border-radius,opacity]")
+                .ease_spring(MotionToken::FastSpatial.spring())
                 .hover(|s| s.bg(move || state_layer(AdaptiveColor::TRANSPARENT, fg(), 0.08)))
+                .active(move |s| {
+                    s.rounded(px(pressed_r))
+                        .bg(move || state_layer(AdaptiveColor::TRANSPARENT, fg(), 0.10))
+                })
                 .on_press(move || {
                     cx.emit(SearchEvent::Change(String::new()));
                     cx.emit(SearchEvent::Clear);
@@ -249,13 +256,20 @@ pub fn SearchView(props: SearchViewProps, cx: Scope<SearchEvent>) -> impl IntoEl
                                     nsh_base::button()
                                         .accessibility_label("Back")
                                         .size(px(40.0))
-                                        .rounded_full()
+                                        .rounded(px(20.0))
                                         .items_center()
                                         .justify_center()
                                         .text_color(fg)
+                                        .app_class("transition-[colors,border-radius]")
+                                        .ease_spring(MotionToken::FastSpatial.spring())
                                         .hover(|s| {
                                             s.bg(move || {
                                                 state_layer(AdaptiveColor::TRANSPARENT, fg(), 0.08)
+                                            })
+                                        })
+                                        .active(|s| {
+                                            s.rounded(px(12.0)).bg(move || {
+                                                state_layer(AdaptiveColor::TRANSPARENT, fg(), 0.10)
                                             })
                                         })
                                         .on_press(dismiss)
@@ -302,10 +316,32 @@ pub fn SearchView(props: SearchViewProps, cx: Scope<SearchEvent>) -> impl IntoEl
                                         nsh_base::button()
                                             .accessibility_label("Clear")
                                             .size(px(40.0))
-                                            .rounded_full()
+                                            .rounded(px(20.0))
                                             .items_center()
                                             .justify_center()
                                             .text_color(fg)
+                                            .app_class(
+                                                "starting:opacity-0 transition-[colors,border-radius,opacity]",
+                                            )
+                                            .ease_spring(MotionToken::FastSpatial.spring())
+                                            .hover(|s| {
+                                                s.bg(move || {
+                                                    state_layer(
+                                                        AdaptiveColor::TRANSPARENT,
+                                                        fg(),
+                                                        0.08,
+                                                    )
+                                                })
+                                            })
+                                            .active(|s| {
+                                                s.rounded(px(12.0)).bg(move || {
+                                                    state_layer(
+                                                        AdaptiveColor::TRANSPARENT,
+                                                        fg(),
+                                                        0.10,
+                                                    )
+                                                })
+                                            })
                                             .on_press(move || {
                                                 cx.emit(SearchEvent::Change(String::new()));
                                                 cx.emit(SearchEvent::Clear);

@@ -169,7 +169,7 @@ pub enum TextFieldEvent {
     Blur,
 }
 
-fn draw_notched_outline(
+pub(crate) fn draw_notched_outline(
     w: f32,
     h: f32,
     radius: f32,

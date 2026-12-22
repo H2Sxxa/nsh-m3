@@ -318,7 +318,7 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
         })
         .trigger(trigger)
         .popup_style(move |s| {
-            let radius = px(design(|d| d.shapes.corner(ShapeToken::ExtraSmall)));
+            let radius = px(design(|d| d.shapes.corner(ShapeToken::Large)));
             let palette = theme();
             let shadow = if dark() {
                 palette.dark.shadow
@@ -328,11 +328,16 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
             Elevation::Level2.apply_shadow(
                 s.min_w(px(trigger_width.get().max(160.0)))
                     .max_h(px(280.0))
-                    .py(px(4.0))
+                    .px(px(6.0))
+                    .py(px(6.0))
+                    .gap(px(2.0))
                     .rounded(radius)
                     .overflow_hidden()
                     .bg(palette.adaptive(|c| c.surface_container))
-                    .text_color(palette.adaptive(|c| c.on_surface)),
+                    .text_color(palette.adaptive(|c| c.on_surface))
+                    .outline(px(1.0))
+                    .outline_offset(px(-1.0))
+                    .outline_color(palette.adaptive(|c| c.outline_variant).opacity(0.45)),
                 shadow,
             )
         })
@@ -366,16 +371,20 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
                     .close_on_select(true)
                     .w_full()
                     .min_h(px(44.0))
-                    .px(px(16.0))
+                    .px(px(12.0))
                     .py(px(8.0))
+                    .rounded(px(12.0))
                     .flex_row()
                     .items_center()
                     .justify_between()
                     .gap(px(12.0))
                     .bg(bg)
                     .text_color(fg)
+                    .transition_colors()
+                    .ease_spring(MotionToken::FastEffects.spring())
                     .hover(move |s| s.bg(move || state_layer(bg(), fg(), 0.08)))
                     .focus_visible(move |s| s.bg(move || state_layer(bg(), fg(), 0.10)))
+                    .active(move |s| s.bg(move || state_layer(bg(), fg(), 0.10)))
                     .on_select(move || {
                         let val = opt_sig.with(|opt| opt.value.to_string());
                         open.set(false);
