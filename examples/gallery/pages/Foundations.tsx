@@ -144,18 +144,10 @@ function MotionSample(props: { name: MotionToken; channel: "translateX" | "opaci
 
 export function MotionPage() {
   const expanded = signal(false);
-  const playMotion = createMotion({ spring: M3.motion("fastSpatial") });
 
   function toggleLayout() {
     LayoutAnimation.configureNext(M3.layoutSpring("defaultSpatial"));
     expanded.set(!expanded());
-  }
-
-  function pulseSpring() {
-    playMotion.play(
-      { keyframes: { scale: [0.88, 1] } },
-      { spring: M3.motion("fastSpatial") },
-    );
   }
 
   return (
@@ -172,32 +164,43 @@ export function MotionPage() {
       </Section>
       <Section
         title="LayoutAnimation"
-        code={`LayoutAnimation.configureNext(M3.layoutSpring("defaultSpatial"));`}
+        code={`LayoutAnimation.configureNext(M3.layoutSpring("defaultSpatial"));\nexpanded.set(!expanded());`}
       >
         <View style={{ gap: 12 }}>
           <View style={{ ...row, gap: 12 }}>
-            <Button label="Pulse M3.motion()" variant="tonal" onPress={pulseSpring} />
-            <Button
-              label={expanded() ? "Collapse layout" : "Expand layout"}
-              variant="outlined"
-              onPress={toggleLayout}
-            />
+            <Button label="Toggle details" variant="tonal" onPress={toggleLayout} />
           </View>
           <View
             class="bg-m3-surface-container-high"
             style={{
-              ...playMotion.style,
               padding: 16,
               borderRadius: 16,
               gap: 8,
+              overflow: "hidden",
             }}
           >
             <Text style={M3.typography("titleSmall")}>M3.layoutSpring("defaultSpatial")</Text>
-            {expanded() ? (
-              <Text class="text-m3-on-surface-variant" style={M3.typography("bodySmall")}>
-                Animated with Material 3 Expressive physical spring parameters directly via LayoutAnimation.configureNext(M3.layoutSpring()).
-              </Text>
-            ) : null}
+            <If when={expanded()}>
+              <View style={{ gap: 6 }}>
+                <Text class="text-m3-on-surface-variant" style={M3.typography("bodySmall")}>
+                  Position and size updates use Material 3 Expressive spatial spring physics, while appearing and disappearing content fades with easeOut.
+                </Text>
+                <Text class="text-m3-on-surface-variant" style={M3.typography("bodySmall")}>
+                  Notice how the sibling card below glides smoothly with the same spring curve.
+                </Text>
+              </View>
+            </If>
+          </View>
+          <View
+            class="bg-m3-surface-container"
+            style={{
+              padding: 14,
+              borderRadius: 16,
+            }}
+          >
+            <Text class="text-m3-on-surface-variant" style={M3.typography("bodySmall")}>
+              Sibling card — shifts smoothly during layout spring updates.
+            </Text>
           </View>
         </View>
       </Section>

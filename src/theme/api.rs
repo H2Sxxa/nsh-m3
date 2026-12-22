@@ -78,18 +78,14 @@ pub enum LayoutSpringProperty {
 }
 
 /// Create phase of a [`LayoutSpringConfig`], matching NSH `LayoutAnimationAnimation`.
-#[derive(Debug, Clone, Copy, PartialEq, JsObject)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, JsObject)]
 pub struct LayoutSpringCreatePhase {
-    /// Curve type (`"spring"`).
+    /// Curve type (`"easeOut"`).
     pub r#type: LayoutSpringType,
     /// Animated property (`"opacity"`).
     pub property: LayoutSpringProperty,
-    /// Physical spring stiffness `k`.
-    pub stiffness: f32,
-    /// Physical spring damping coefficient `c`.
-    pub damping: f32,
-    /// Physical spring mass `m`.
-    pub mass: f32,
+    /// Duration in milliseconds.
+    pub duration: u32,
 }
 
 /// Update phase of a [`LayoutSpringConfig`], matching NSH `LayoutAnimationAnimation`.
@@ -161,14 +157,13 @@ impl M3 {
         let token = token.unwrap_or(MotionToken::DefaultSpatial);
         let (stiffness, damping, mass) = token.physics();
         let duration = token.fallback_duration_ms();
+        let fade_duration = (duration / 2).max(120);
         LayoutSpringConfig {
             duration,
             create: LayoutSpringCreatePhase {
-                r#type: LayoutSpringType::Spring,
+                r#type: LayoutSpringType::EaseOut,
                 property: LayoutSpringProperty::Opacity,
-                stiffness,
-                damping,
-                mass,
+                duration: fade_duration,
             },
             update: LayoutSpringUpdatePhase {
                 r#type: LayoutSpringType::Spring,
@@ -179,7 +174,7 @@ impl M3 {
             delete: LayoutSpringDeletePhase {
                 r#type: LayoutSpringType::EaseOut,
                 property: LayoutSpringProperty::Opacity,
-                duration: (duration / 2).max(120),
+                duration: fade_duration,
             },
         }
     }
