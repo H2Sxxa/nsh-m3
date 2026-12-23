@@ -116,7 +116,7 @@ pub fn ListItem(props: ListItemProps, cx: Scope<ButtonEvent>) -> impl IntoElemen
             text(overline)
                 .text_color(|| theme().adaptive(|c| c.on_surface_variant))
                 .state_inline_style(|| {
-                    design(|d| d.typography.resolve(TypographyToken::LabelSmall).style())
+                    design(|d| d.text_style(TypographyToken::LabelSmall).style())
                 }),
         )
     });
@@ -127,7 +127,7 @@ pub fn ListItem(props: ListItemProps, cx: Scope<ButtonEvent>) -> impl IntoElemen
             text(sup)
                 .text_color(|| theme().adaptive(|c| c.on_surface_variant))
                 .state_inline_style(|| {
-                    design(|d| d.typography.resolve(TypographyToken::BodyMedium).style())
+                    design(|d| d.text_style(TypographyToken::BodyMedium).style())
                 }),
         )
     });
@@ -200,7 +200,7 @@ pub fn ListItem(props: ListItemProps, cx: Scope<ButtonEvent>) -> impl IntoElemen
                         .gap(px(2.0))
                         .child(overline_el)
                         .child(text(props.headline).state_inline_style(|| {
-                            design(|d| d.typography.resolve(TypographyToken::BodyLarge).style())
+                            design(|d| d.text_style(TypographyToken::BodyLarge).style())
                         }))
                         .child(supporting_el),
                 )

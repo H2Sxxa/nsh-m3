@@ -118,7 +118,14 @@ pub fn SidebarGroup(props: SidebarGroupProps) -> impl IntoElement {
             AdaptiveColor::TRANSPARENT
         }
     };
-    let trigger = navigation_button(props.label, None, ink, container, Ripple::new(|| true))
+    let trigger = navigation_button(
+        props.label,
+        None,
+        props.active,
+        ink,
+        container,
+        Ripple::new(|| true),
+    )
         .expanded(move || Some(expanded.get()))
         .on_press(move || expanded.set(!expanded.get_untracked()))
         .child(navigation_label(props.label, props.icon))
@@ -255,6 +262,7 @@ pub fn SidebarItem(props: SidebarItemProps, cx: Scope<ButtonEvent>) -> impl Into
     navigation_button(
         props.label,
         Some(indicator.into_element()),
+        props.selected,
         ink,
         || AdaptiveColor::TRANSPARENT,
         ripple,
@@ -284,6 +292,7 @@ fn navigation_label(label: Prop<SharedString>, icon: Prop<Option<Slot>>) -> impl
 fn navigation_button(
     label: Prop<SharedString>,
     indicator: Option<AnyElement>,
+    selected: Prop<bool>,
     ink: impl Fn() -> AdaptiveColor + Copy + 'static,
     container: impl Fn() -> AdaptiveColor + Copy + 'static,
     ripple: Ripple,
@@ -299,8 +308,16 @@ fn navigation_button(
         .rounded_full()
         .bg(container)
         .text_color(ink)
-        .state_inline_style(|| {
-            design(|d| d.typography.resolve(TypographyToken::LabelLarge).style())
+        .state_inline_style(move || {
+            let is_selected = selected.get();
+            design(|d| {
+                if is_selected {
+                    d.selected_text_style(TypographyToken::LabelLarge)
+                } else {
+                    d.text_style(TypographyToken::LabelLarge)
+                }
+                .style()
+            })
         })
         .app_class("focus-visible:outline-2 disabled:opacity-40 transition-colors")
         .outline_color(|| theme().adaptive(|c| c.primary))

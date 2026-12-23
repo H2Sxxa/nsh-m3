@@ -66,7 +66,7 @@ pub fn BottomSheet(props: BottomSheetProps, cx: Scope<SheetEvent>) -> impl IntoE
                         .pb(px(12.0))
                         .text_color(|| theme().adaptive(|c| c.on_surface))
                         .state_inline_style(|| {
-                            design(|d| d.typography.resolve(TypographyToken::TitleLarge).style())
+                            design(|d| d.text_style(TypographyToken::TitleLarge).style())
                         }),
                 )
             });
@@ -280,7 +280,7 @@ pub fn SideSheet(props: SideSheetProps, cx: Scope<SheetEvent>) -> impl IntoEleme
                         .min_w(px(0.0))
                         .text_color(|| theme().adaptive(|c| c.on_surface_variant))
                         .state_inline_style(|| {
-                            design(|d| d.typography.resolve(TypographyToken::TitleLarge).style())
+                            design(|d| d.text_style(TypographyToken::TitleLarge).style())
                         }),
                 )
                 .child(

@@ -249,7 +249,7 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
             })
             .text_color(|| theme().adaptive(|c| c.on_surface_variant))
             .state_inline_style(|| {
-                design(|d| d.typography.resolve(TypographyToken::LabelMedium).style())
+                design(|d| d.text_style(TypographyToken::LabelMedium).style())
             }),
         )
         .child(
@@ -257,7 +257,7 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
                 .number_of_lines(1)
                 .text_color(|| theme().adaptive(|c| c.on_surface))
                 .state_inline_style(|| {
-                    design(|d| d.typography.resolve(TypographyToken::TitleLarge).style())
+                    design(|d| d.text_style(TypographyToken::TitleLarge).style())
                 }),
         );
 
@@ -306,7 +306,7 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
                         ))
                     })
                     .state_inline_style(|| {
-                        design(|d| d.typography.resolve(TypographyToken::TitleSmall).style())
+                        design(|d| d.text_style(TypographyToken::TitleSmall).style())
                     }),
                 )
                 .child(
@@ -377,7 +377,7 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
                     text(wd)
                         .text_color(|| theme().adaptive(|c| c.on_surface_variant))
                         .state_inline_style(|| {
-                            design(|d| d.typography.resolve(TypographyToken::BodySmall).style())
+                            design(|d| d.text_style(TypographyToken::BodySmall).style())
                         }),
                 ),
         );
@@ -437,7 +437,7 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
                             .child(text(SharedString::from(yr.to_string())).state_inline_style(
                                 || {
                                     design(|d| {
-                                        d.typography.resolve(TypographyToken::BodyMedium).style()
+                                        d.text_style(TypographyToken::BodyMedium).style()
                                     })
                                 },
                             )),
@@ -652,7 +652,7 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
                                 })
                                 .child(text(label_str).state_inline_style(|| {
                                     design(|d| {
-                                        d.typography.resolve(TypographyToken::BodyMedium).style()
+                                        d.text_style(TypographyToken::BodyMedium).style()
                                     })
                                 })),
                         );
@@ -841,7 +841,7 @@ pub fn TimePicker(props: TimePickerProps, cx: Scope<TimePickerEvent>) -> impl In
             })
             .text_color(|| theme().adaptive(|c| c.on_surface_variant))
             .state_inline_style(|| {
-                design(|d| d.typography.resolve(TypographyToken::LabelMedium).style())
+                design(|d| d.text_style(TypographyToken::LabelMedium).style())
             }),
         )
         .child(
@@ -1189,7 +1189,7 @@ pub fn TimePicker(props: TimePickerProps, cx: Scope<TimePickerEvent>) -> impl In
                             .ease_spring(MotionToken::FastEffects.spring())
                             .child(text(label).state_inline_style(|| {
                                 design(|d| {
-                                    d.typography.resolve(TypographyToken::BodyMedium).style()
+                                    d.text_style(TypographyToken::BodyMedium).style()
                                 })
                             })),
                     );
@@ -1223,7 +1223,7 @@ pub fn TimePicker(props: TimePickerProps, cx: Scope<TimePickerEvent>) -> impl In
                                 .ease_spring(MotionToken::FastEffects.spring())
                                 .child(text(inner_label).state_inline_style(|| {
                                     design(|d| {
-                                        d.typography.resolve(TypographyToken::LabelMedium).style()
+                                        d.text_style(TypographyToken::LabelMedium).style()
                                     })
                                 })),
                         );

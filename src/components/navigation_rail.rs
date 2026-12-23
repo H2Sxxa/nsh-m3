@@ -292,7 +292,15 @@ pub fn NavigationRailItem(
                     } else {
                         TypographyToken::LabelMedium
                     };
-                    design(|d| d.typography.resolve(token).style())
+                    let selected = props.selected.get();
+                    design(|d| {
+                        if selected {
+                            d.selected_text_style(token)
+                        } else {
+                            d.text_style(token)
+                        }
+                        .style()
+                    })
                 }),
         );
 

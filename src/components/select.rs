@@ -248,7 +248,7 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
                                 } else {
                                     TypographyToken::BodyLarge
                                 };
-                                design(|d| d.typography.resolve(token).style())
+                                design(|d| d.text_style(token).style())
                             }),
                         ),
                 )
@@ -396,7 +396,7 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
                             .min_w(px(0.0))
                             .state_inline_style(|| {
                                 design(|d| {
-                                    d.typography.resolve(TypographyToken::BodyLarge).style()
+                                    d.text_style(TypographyToken::BodyLarge).style()
                                 })
                             }),
                     )
@@ -426,7 +426,7 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
                     text(helper)
                         .text_color(helper_color)
                         .state_inline_style(|| {
-                            design(|d| d.typography.resolve(TypographyToken::BodySmall).style())
+                            design(|d| d.text_style(TypographyToken::BodySmall).style())
                         }),
                 ),
         )

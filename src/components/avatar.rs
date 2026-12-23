@@ -160,7 +160,7 @@ pub fn Avatar(props: AvatarProps, cx: Scope<AvatarEvent>) -> impl IntoElement {
         })
         .fallback_style(move |s| {
             let (bg, fg) = props.tone.get().colors();
-            let typo = design(|ds| ds.typography.resolve(props.size.get().typography()));
+            let typo = design(|ds| ds.text_style(props.size.get().typography()));
             typo.apply(
                 s.size_full()
                     .items_center()

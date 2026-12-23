@@ -149,7 +149,7 @@ pub fn SearchBar(props: SearchBarProps, cx: Scope<SearchEvent>) -> impl IntoElem
                     } else {
                         TypographyToken::BodyLarge
                     };
-                    design(|d| d.typography.resolve(token).style())
+                    design(|d| d.text_style(token).style())
                 })
                 .on_change(move |text: &str| cx.emit(SearchEvent::Change(text.to_owned())))
                 .on_submit(move |text: &str| cx.emit(SearchEvent::Submit(text.to_owned()))),

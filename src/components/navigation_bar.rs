@@ -148,7 +148,7 @@ pub fn NavigationBarItem(
                         .bg(|| theme().adaptive(|c| c.error))
                         .text_color(|| theme().adaptive(|c| c.on_error))
                         .child(text(text_val).state_inline_style(|| {
-                            design(|d| d.typography.resolve(TypographyToken::LabelSmall).style())
+                            design(|d| d.text_style(TypographyToken::LabelSmall).style())
                         })),
                 )
             } else if props.badge_dot.get() {
@@ -255,9 +255,15 @@ pub fn NavigationBarItem(
                             text(props.label)
                                 .number_of_lines(1)
                                 .text_color(icon_fg)
-                                .state_inline_style(|| {
+                                .state_inline_style(move || {
+                                    let selected = props.selected.get();
                                     design(|d| {
-                                        d.typography.resolve(TypographyToken::LabelMedium).style()
+                                        if selected {
+                                            d.selected_text_style(TypographyToken::LabelMedium)
+                                        } else {
+                                            d.text_style(TypographyToken::LabelMedium)
+                                        }
+                                        .style()
                                     })
                                 }),
                         )
@@ -294,9 +300,15 @@ pub fn NavigationBarItem(
                             text(props.label)
                                 .number_of_lines(1)
                                 .text_color(label_fg)
-                                .state_inline_style(|| {
+                                .state_inline_style(move || {
+                                    let selected = props.selected.get();
                                     design(|d| {
-                                        d.typography.resolve(TypographyToken::LabelMedium).style()
+                                        if selected {
+                                            d.selected_text_style(TypographyToken::LabelMedium)
+                                        } else {
+                                            d.text_style(TypographyToken::LabelMedium)
+                                        }
+                                        .style()
                                     })
                                 }),
                         )

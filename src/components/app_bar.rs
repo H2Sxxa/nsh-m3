@@ -95,7 +95,7 @@ pub fn AppBar(props: AppBarProps) -> impl IntoElement {
                     text(props.title)
                         .number_of_lines(1)
                         .state_inline_style(|| {
-                            design(|d| d.typography.resolve(TypographyToken::TitleLarge).style())
+                            design(|d| d.text_style(TypographyToken::TitleLarge).style())
                         }),
                 )
                 .child(dynamic(move || {
@@ -106,7 +106,7 @@ pub fn AppBar(props: AppBarProps) -> impl IntoElement {
                             .text_color(|| theme().adaptive(|c| c.on_surface_variant))
                             .state_inline_style(|| {
                                 design(|d| {
-                                    d.typography.resolve(TypographyToken::LabelMedium).style()
+                                    d.text_style(TypographyToken::LabelMedium).style()
                                 })
                             }),
                     )
@@ -136,7 +136,7 @@ pub fn AppBar(props: AppBarProps) -> impl IntoElement {
                 })
                 .gap(px(4.0))
                 .child(text(props.title).state_inline_style(move || {
-                    design(|d| d.typography.resolve(token).style())
+                    design(|d| d.text_style(token).style())
                 }))
                 .child(dynamic(move || {
                     let sub = props.subtitle.get()?;
@@ -145,7 +145,7 @@ pub fn AppBar(props: AppBarProps) -> impl IntoElement {
                             .text_color(|| theme().adaptive(|c| c.on_surface_variant))
                             .state_inline_style(|| {
                                 design(|d| {
-                                    d.typography.resolve(TypographyToken::BodyMedium).style()
+                                    d.text_style(TypographyToken::BodyMedium).style()
                                 })
                             }),
                     )

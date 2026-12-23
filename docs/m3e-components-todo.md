@@ -15,7 +15,7 @@ Implementation checklist tracking `nsh-m3`'s coverage of the Material 3 & Materi
 - [x] **ThemeProvider & ThemeReveal** — Scoped theming and circular reveal transitions (`src/theme/provider.rs`, `src/components/theme_reveal.rs`)
 - [x] **Ripple & State Layer** — Ink ripple and hover/focus/pressed state layers (`src/interaction/ripple.rs`)
 - [x] **Material Symbols Icons** — Tree-shakable SVG icon catalog (`outlined` / `rounded` / `sharp`) (`src/icon/`)
-- [ ] **Variable Font Custom Axes (`GRAD` / `ROND` / `opsz` / `wdth`)** — Blocked on upstream `longbridge/nsh` `font-variation-settings` support
+- [x] **Variable Font Custom Axes (`GRAD` / `ROND` / `opsz` / `wdth`)** — `TextStyle.fontVariationSettings`, `Typography` hooks (`autoOpsz`, `selectedGrade`, `darkGradeOffset`), composable presets (`M3.opticalTypography`, `M3.robotoFlexTypography`, `M3.googleSansFlexTypography`), and zero-CLS `GRAD` selection states (`src/theme/typography.rs`, [details](variable-fonts-todo.md))
 
 ---
 
@@ -81,5 +81,5 @@ Implementation checklist tracking `nsh-m3`'s coverage of the Material 3 & Materi
 
 ## Upcoming
 
-- [ ] **Variable Font Axes** — Enable `GRAD`, `ROND`, `opsz`, and `wdth` once upstream `nsh` exposes `font-variation-settings`
+- [ ] **Variable Font Motion & Icon Font** — Optional quantized spring axis interpolation (`AppBar` / `Button`) and opt-in Material Symbols variable font mode ([details](variable-fonts-todo.md))
 - [ ] **Rich Interaction Demos** — Expanded mobile & desktop responsive showcase patterns in `examples/gallery`

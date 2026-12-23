@@ -97,7 +97,7 @@ impl Metrics {
             spacing,
             icon,
             outline,
-            label: design.typography.resolve(label),
+            label: design.text_style(label),
             radius: design.shapes.corner(square),
             pressed: design.shapes.corner(active),
         }
@@ -136,6 +136,10 @@ impl Metrics {
                         letter_spacing: mix(a.letter_spacing, b.letter_spacing),
                         font_weight: mix(a.font_weight.into(), b.font_weight.into()).round() as u16,
                         font_family: a.font_family.clone().or_else(|| b.font_family.clone()),
+                        font_variation_settings: a
+                            .font_variation_settings
+                            .clone()
+                            .or_else(|| b.font_variation_settings.clone()),
                     },
                 };
             }

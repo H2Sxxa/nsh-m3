@@ -103,7 +103,7 @@ pub fn Tooltip(props: TooltipProps) -> impl IntoElement {
                         }))
                         .child(text(props.text).state_inline_style(|| {
                             design(|d| {
-                                d.typography.resolve(TypographyToken::BodyMedium).style()
+                                d.text_style(TypographyToken::BodyMedium).style()
                             })
                         }))
                         .child(
@@ -145,7 +145,7 @@ pub fn Tooltip(props: TooltipProps) -> impl IntoElement {
                 })
                 .state_inline_style(|| Elevation::Level0.surface_style())
                 .child(text(props.text).state_inline_style(|| {
-                    design(|d| d.typography.resolve(TypographyToken::BodySmall).style())
+                    design(|d| d.text_style(TypographyToken::BodySmall).style())
                 }));
 
             view().tooltip(bubble).child(props.children).into_element()

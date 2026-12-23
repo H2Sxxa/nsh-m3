@@ -253,7 +253,7 @@ pub fn Switch(props: SwitchProps, cx: Scope<SwitchEvent>) -> impl IntoElement {
                     }
                 })
                 .state_inline_style(|| {
-                    design(|d| d.typography.resolve(TypographyToken::BodyLarge).style())
+                    design(|d| d.text_style(TypographyToken::BodyLarge).style())
                 }),
         )
     });

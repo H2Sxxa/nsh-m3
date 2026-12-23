@@ -141,7 +141,7 @@ fn snackbar_surface(
                 })
                 .on_press(on_action)
                 .child(text(label.clone()).state_inline_style(|| {
-                    design(|d| d.typography.resolve(TypographyToken::LabelLarge).style())
+                    design(|d| d.text_style(TypographyToken::LabelLarge).style())
                 })),
         )
     });
@@ -186,7 +186,7 @@ fn snackbar_surface(
                 .flex_1()
                 .min_w(px(0.0))
                 .state_inline_style(|| {
-                    design(|d| d.typography.resolve(TypographyToken::BodyMedium).style())
+                    design(|d| d.text_style(TypographyToken::BodyMedium).style())
                 }),
         )
         .child(action_btn)

@@ -141,6 +141,21 @@ impl M3 {
         Typography::default().resolve(token)
     }
 
+    /// Composable typography preset enabling optical sizing (`opsz`) for variable fonts such as Inter.
+    pub fn optical_typography(font_family: SharedString) -> Typography {
+        Typography::optical(font_family)
+    }
+
+    /// Composable typography preset tuned for Roboto Flex (`opsz`, zero-CLS selected `GRAD`, dark-mode `GRAD` offset).
+    pub fn roboto_flex_typography(font_family: SharedString) -> Typography {
+        Typography::roboto_flex(font_family)
+    }
+
+    /// Composable typography preset tuned for Google Sans Flex (adds `ROND` on emphasized brand roles).
+    pub fn google_sans_flex_typography(font_family: SharedString) -> Typography {
+        Typography::google_sans_flex(font_family)
+    }
+
     /// Default Material elevation in logical pixels.
     pub fn elevation(level: Elevation) -> f32 {
         level.height()

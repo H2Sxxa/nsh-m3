@@ -365,7 +365,15 @@ pub fn ButtonGroupItem(props: ButtonGroupItemProps, cx: Scope<ButtonEvent>) -> i
                 }))
                 .child(text(props.label).state_inline_style(move || {
                     let token = metrics().label;
-                    design(|d| d.typography.resolve(token).style())
+                    let selected = props.selected.get();
+                    design(|d| {
+                        if selected {
+                            d.selected_text_style(token)
+                        } else {
+                            d.text_style(token)
+                        }
+                        .style()
+                    })
                 })),
         );
 

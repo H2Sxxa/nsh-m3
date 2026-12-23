@@ -1,6 +1,9 @@
 use nsh_core::prelude::*;
 
-use super::{ColorRole, Elevation, ShapeToken, Shapes, Typography};
+use super::{
+    ColorRole, Elevation, ShapeToken, Shapes, TextAppearance, TextEmphasis, TextStyle, Typography,
+    TypographyToken,
+};
 use crate::{ButtonShape, ButtonSize, ButtonVariant, CardVariant};
 
 /// Defaults shared by text and icon buttons, configured separately.
@@ -169,9 +172,30 @@ pub struct Design {
     pub typography: Typography,
     /// Component-specific settings.
     pub components: ComponentDefaults,
+    pub(crate) dark_mode: bool,
 }
 
 impl Design {
+    fn appearance(&self) -> TextAppearance {
+        if self.dark_mode {
+            TextAppearance::Dark
+        } else {
+            TextAppearance::Light
+        }
+    }
+
+    /// Resolve a Material text role with this scope's appearance and typography hooks.
+    pub fn text_style(&self, token: TypographyToken) -> TextStyle {
+        self.typography
+            .resolve_in(token, self.appearance(), TextEmphasis::Resting)
+    }
+
+    /// Resolve a Material text role for a selected/active state, applying `selected_grade` when configured.
+    pub fn selected_text_style(&self, token: TypographyToken) -> TextStyle {
+        self.typography
+            .resolve_in(token, self.appearance(), TextEmphasis::Selected)
+    }
+
     pub(super) fn apply(
         &mut self,
         shapes: Option<Shapes>,

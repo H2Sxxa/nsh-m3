@@ -327,7 +327,7 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                         .ease_spring(MotionToken::FastEffects.spring())
                         .state_inline_style(move || {
                             let token = metrics().typography;
-                            design(|d| d.typography.resolve(token).style())
+                            design(|d| d.text_style(token).style())
                         }),
                 ),
         )
@@ -367,7 +367,7 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                         .ease_spring(MotionToken::FastEffects.spring())
                         .state_inline_style(move || {
                             let token = metrics().typography;
-                            design(|d| d.typography.resolve(token).style())
+                            design(|d| d.text_style(token).style())
                         }),
                 ),
         )
@@ -430,7 +430,7 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                 .text_color(|| theme().adaptive(|c| c.on_surface_variant))
                 .state_inline_style(move || {
                     let token = metrics().typography;
-                    design(|d| d.typography.resolve(token).style())
+                    design(|d| d.text_style(token).style())
                 }),
         )
     });
@@ -442,7 +442,7 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                 .text_color(|| theme().adaptive(|c| c.on_surface_variant))
                 .state_inline_style(move || {
                     let token = metrics().typography;
-                    design(|d| d.typography.resolve(token).style())
+                    design(|d| d.text_style(token).style())
                 }),
         )
     });
@@ -501,7 +501,7 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
         })
         .state_inline_style(move || {
             let token = metrics().typography;
-            design(|d| d.typography.resolve(token).style())
+            design(|d| d.text_style(token).style())
         })
         .on_focus(move || {
             focused.set(true);
@@ -681,7 +681,7 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                         .flex_1()
                         .text_color(helper_color)
                         .state_inline_style(|| {
-                            design(|d| d.typography.resolve(TypographyToken::BodySmall).style())
+                            design(|d| d.text_style(TypographyToken::BodySmall).style())
                         }),
                 )
                 .when_some(count_text, |v, count| {
@@ -691,7 +691,7 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                             .text_color(|| theme().adaptive(|c| c.on_surface_variant))
                             .state_inline_style(|| {
                                 design(|d| {
-                                    d.typography.resolve(TypographyToken::BodySmall).style()
+                                    d.text_style(TypographyToken::BodySmall).style()
                                 })
                             }),
                     )

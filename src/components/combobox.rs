@@ -246,7 +246,7 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
                         .transition_colors()
                         .ease_spring(MotionToken::FastEffects.spring())
                         .state_inline_style(|| {
-                            design(|d| d.typography.resolve(TypographyToken::BodyLarge).style())
+                            design(|d| d.text_style(TypographyToken::BodyLarge).style())
                         }),
                 ),
         )
@@ -279,7 +279,7 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
                         .transition_colors()
                         .ease_spring(MotionToken::FastEffects.spring())
                         .state_inline_style(|| {
-                            design(|d| d.typography.resolve(TypographyToken::BodyLarge).style())
+                            design(|d| d.text_style(TypographyToken::BodyLarge).style())
                         }),
                 ),
         )
@@ -347,7 +347,7 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
             } else {
                 TypographyToken::BodyLarge
             };
-            let typo = design(|d| d.typography.resolve(token));
+            let typo = design(|d| d.text_style(token));
             let fg = if props.disabled.get() {
                 p.adaptive(|c| c.on_surface).opacity(0.38)
             } else {
@@ -451,7 +451,7 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
              selected:text-m3-on-secondary-container disabled:opacity-38 transition-colors",
         )
         .item_style(|s| {
-            let typo = design(|d| d.typography.resolve(TypographyToken::LabelLarge));
+            let typo = design(|d| d.text_style(TypographyToken::LabelLarge));
             typo.apply(
                 s.w_full()
                     .min_h(px(44.0))
@@ -502,7 +502,7 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
                     text(props.empty_text)
                         .text_color(|| theme().adaptive(|c| c.on_surface_variant))
                         .state_inline_style(|| {
-                            design(|d| d.typography.resolve(TypographyToken::BodyMedium).style())
+                            design(|d| d.text_style(TypographyToken::BodyMedium).style())
                         }),
                 ),
         )
@@ -620,7 +620,7 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
                 text(helper)
                     .text_color(helper_color)
                     .state_inline_style(|| {
-                        design(|d| d.typography.resolve(TypographyToken::BodySmall).style())
+                        design(|d| d.text_style(TypographyToken::BodySmall).style())
                     }),
             ),
         )

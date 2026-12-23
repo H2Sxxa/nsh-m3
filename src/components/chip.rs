@@ -208,8 +208,16 @@ pub fn Chip(props: ChipProps, cx: Scope<ChipEvent>) -> impl IntoElement {
                             |s| s.hidden(),
                         )
                 }))
-                .child(text(props.label).state_inline_style(|| {
-                    design(|d| d.typography.resolve(TypographyToken::LabelLarge).style())
+                .child(text(props.label).state_inline_style(move || {
+                    let selected = props.selected.get();
+                    design(|d| {
+                        if selected {
+                            d.selected_text_style(TypographyToken::LabelLarge)
+                        } else {
+                            d.text_style(TypographyToken::LabelLarge)
+                        }
+                        .style()
+                    })
                 }))
                 .child(close_btn)
                 .child(props.trailing_icon.place(move |slot| {

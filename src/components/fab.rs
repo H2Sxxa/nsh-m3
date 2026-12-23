@@ -179,7 +179,7 @@ pub fn ExtendedFab(props: ExtendedFabProps, cx: Scope<ButtonEvent>) -> impl Into
                 FabSize::Medium => TypographyToken::TitleMedium,
                 FabSize::Large => TypographyToken::HeadlineSmall,
             };
-            design(|d| d.typography.resolve(token).style())
+            design(|d| d.text_style(token).style())
         }))
     });
 
@@ -458,7 +458,7 @@ pub fn FabMenuItem(props: FabMenuItemProps, cx: Scope<ButtonEvent>) -> impl Into
                         .flex_shrink_0()
                 }))
                 .child(text(props.label).state_inline_style(|| {
-                    design(|d| d.typography.resolve(TypographyToken::TitleSmall).style())
+                    design(|d| d.text_style(TypographyToken::TitleSmall).style())
                 })),
         );
 

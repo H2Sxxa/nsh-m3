@@ -140,7 +140,7 @@ pub fn Submenu(props: SubmenuProps, cx: Scope<SubmenuEvent>) -> impl IntoElement
                 .flex_1()
                 .min_w(px(0.0))
                 .state_inline_style(|| {
-                    design(|d| d.typography.resolve(TypographyToken::LabelLarge).style())
+                    design(|d| d.text_style(TypographyToken::LabelLarge).style())
                 }),
         )
         .child(
@@ -417,7 +417,7 @@ pub fn MenuItem(props: MenuItemProps, cx: Scope<MenuItemEvent>) -> impl IntoElem
                             } else {
                                 TypographyToken::LabelLarge
                             };
-                            design(|d| d.typography.resolve(token).style())
+                            design(|d| d.text_style(token).style())
                         }),
                 )
                 .child(dynamic(move || {
@@ -428,7 +428,7 @@ pub fn MenuItem(props: MenuItemProps, cx: Scope<MenuItemEvent>) -> impl IntoElem
                             .text_color(|| theme().adaptive(|c| c.on_surface_variant))
                             .state_inline_style(|| {
                                 design(|d| {
-                                    d.typography.resolve(TypographyToken::LabelMedium).style()
+                                    d.text_style(TypographyToken::LabelMedium).style()
                                 })
                             }),
                     )

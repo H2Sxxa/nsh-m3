@@ -135,8 +135,16 @@ pub fn Tab(props: TabProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
                         .justify_center()
                         .flex_shrink_0()
                 }))
-                .child(text(props.label).number_of_lines(1).state_inline_style(|| {
-                    design(|d| d.typography.resolve(TypographyToken::TitleSmall).style())
+                .child(text(props.label).number_of_lines(1).state_inline_style(move || {
+                    let selected = props.selected.get();
+                    design(|d| {
+                        if selected {
+                            d.selected_text_style(TypographyToken::TitleSmall)
+                        } else {
+                            d.text_style(TypographyToken::TitleSmall)
+                        }
+                        .style()
+                    })
                 })),
         )
 }

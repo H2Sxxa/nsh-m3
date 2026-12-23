@@ -31,4 +31,4 @@ pub use provider::{
 };
 pub use roles::{ColorOverrides, ColorRole, ColorScheme};
 pub use shape::{ShapeToken, Shapes};
-pub use typography::{TextStyle, Typography, TypographyToken};
+pub use typography::{TextAppearance, TextEmphasis, TextStyle, Typography, TypographyToken};

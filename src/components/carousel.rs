@@ -474,7 +474,7 @@ pub fn CarouselItem(props: CarouselItemProps) -> impl IntoElement {
                             .text_color(|| theme().adaptive(|c| c.on_surface))
                             .state_inline_style(|| {
                                 design(|d| {
-                                    d.typography.resolve(TypographyToken::TitleMedium).style()
+                                    d.text_style(TypographyToken::TitleMedium).style()
                                 })
                             }),
                     )
@@ -486,7 +486,7 @@ pub fn CarouselItem(props: CarouselItemProps) -> impl IntoElement {
                             .text_color(|| theme().adaptive(|c| c.on_surface_variant))
                             .state_inline_style(|| {
                                 design(|d| {
-                                    d.typography.resolve(TypographyToken::BodySmall).style()
+                                    d.text_style(TypographyToken::BodySmall).style()
                                 })
                             }),
                     )

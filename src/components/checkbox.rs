@@ -190,7 +190,7 @@ pub fn Checkbox(props: CheckboxProps, cx: Scope<CheckboxEvent>) -> impl IntoElem
                     }
                 })
                 .state_inline_style(|| {
-                    design(|d| d.typography.resolve(TypographyToken::BodyLarge).style())
+                    design(|d| d.text_style(TypographyToken::BodyLarge).style())
                 }),
         )
     });

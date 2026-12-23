@@ -150,7 +150,7 @@ pub fn RadioButton(props: RadioButtonProps, cx: Scope<RadioButtonEvent>) -> impl
                     }
                 })
                 .state_inline_style(|| {
-                    design(|d| d.typography.resolve(TypographyToken::BodyLarge).style())
+                    design(|d| d.text_style(TypographyToken::BodyLarge).style())
                 }),
         )
     });

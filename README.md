@@ -220,4 +220,4 @@ cargo test
 
 See [docs/m3e-components-todo.md](docs/m3e-components-todo.md) for the complete Material 3 Expressive roadmap and implementation checklist.
 
-- Variable font custom axes (`GRAD` / `ROND` / `opsz` / `wdth`) will be enabled once upstream [`longbridge/nsh`](https://github.com/longbridge/nsh) adds `font-variation-settings` support.
+- Variable font custom axes (`fontVariationSettings`, `autoOpsz`, `selectedGrade`, `darkGradeOffset`, and composable presets `M3.opticalTypography` / `M3.robotoFlexTypography` / `M3.googleSansFlexTypography`) are supported on `nsh >= 0.11`; bring your own variable font via `brandFont` / `plainFont`.

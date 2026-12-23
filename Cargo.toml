@@ -20,8 +20,8 @@ exclude = [
 [dependencies]
 material-colors = "0.5"
 md-icons = "0.4"
-nsh-core = "0.10"
-nsh-base = { version = "0.10", default-features = false }
+nsh-core = "0.11"
+nsh-base = { version = "0.11", default-features = false }
 
 [dev-dependencies]
 serde_json = "1"

@@ -165,7 +165,7 @@ pub fn SplitButton(props: SplitButtonProps, cx: Scope<SplitButtonEvent>) -> impl
                 }))
                 .child(text(props.label).state_inline_style(move || {
                     let token = metrics(props.size.get()).5;
-                    design(|d| d.typography.resolve(token).style())
+                    design(|d| d.text_style(token).style())
                 })),
         );
 

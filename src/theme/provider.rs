@@ -8,7 +8,7 @@ use nsh_core::{
 
 use super::{
     ColorOverrides, ColorRole, ColorScheme, ComponentDefaults, Design, M3Theme, MotionToken,
-    SchemeVariant, Shapes, Theme, ThemeOptions, Typography,
+    SchemeVariant, Shapes, TextAppearance, Theme, ThemeOptions, Typography,
 };
 
 // Share the app palette across controls outside a local provider.
@@ -130,6 +130,7 @@ pub fn ThemeProvider(props: ThemeProviderProps, cx: Scope<NoEvent>) -> impl Into
                 Some(patch.components),
             );
         });
+        design.dark_mode = design.typography.dark_grade_offset.is_some() && dark();
         design
     });
     provide_context(settings);
@@ -189,15 +190,27 @@ pub fn ThemeProvider(props: ThemeProviderProps, cx: Scope<NoEvent>) -> impl Into
         .text_color(move || colors.get().adaptive(|c| c.on_surface))
         .state_inline_style(move || {
             settings.with(|design| {
-                design
-                    .typography
-                    .plain_font
-                    .as_ref()
-                    .map_or_else(Style::default, |family| {
-                        StyleRefinement::default()
-                            .font_family(family.clone())
-                            .into()
-                    })
+                let mut style = StyleRefinement::default();
+                let mut changed = false;
+                if let Some(family) = &design.typography.plain_font {
+                    style = style.font_family(family.clone());
+                    changed = true;
+                }
+                let appearance = if design.dark_mode {
+                    TextAppearance::Dark
+                } else {
+                    TextAppearance::Light
+                };
+                if let Some(variations) = design.typography.inherited_variation_settings(appearance)
+                {
+                    style = style.font_variation_settings(variations);
+                    changed = true;
+                }
+                if changed {
+                    style.into()
+                } else {
+                    Style::default()
+                }
             })
         })
         .child(dynamic(move || {
