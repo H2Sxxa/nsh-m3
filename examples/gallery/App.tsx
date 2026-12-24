@@ -8,6 +8,7 @@ import {
   ThemeReveal, ThemeToggleButton, type ColorRole, type ComponentDefaults,
 } from "nsh-m3";
 import { outlined } from "../../src/icon/tsx";
+import GoogleSansFlex from "./fonts/GoogleSansFlex.woff2";
 import { ActionsM3EPage } from "./pages/ActionsM3E";
 import { AppBarPage } from "./pages/AppBar";
 import { DrawerPage } from "./pages/Drawer";
@@ -18,6 +19,7 @@ import { ColorsPage, galleryTheme } from "./pages/Colors";
 import { ContainmentPage } from "./pages/Containment";
 import { FeedbackPage } from "./pages/Feedback";
 import { MotionPage, ShapesPage, TypographyPage } from "./pages/Foundations";
+import { HomePage } from "./pages/Home";
 import { IconButtonPage } from "./pages/IconButton";
 import { LoadingIndicatorPage } from "./pages/LoadingIndicator";
 import { MenuPage } from "./pages/Menu";
@@ -120,7 +122,28 @@ function Gallery() {
       ],
     },
   ];
-  const current = signal(groups[0].pages[0]);
+  function selectByTitle(title: string) {
+    for (const group of groups) {
+      const found = group.pages.find((p) => p.title === title);
+      if (found) {
+        select(found);
+        return;
+      }
+    }
+  }
+  const homePage: Page = {
+    title: "Home",
+    icon: outlined.HOME,
+    screen: () => (
+      <HomePage
+        groups={groups}
+        compact={compact}
+        onNavigate={selectByTitle}
+        onOpenGithub={() => openUrl(GITHUB_REPO)}
+      />
+    ),
+  };
+  const current = signal<Page>(homePage);
   const menu = signal(false);
   const pinned = signal(true);
   const navigationVisible = () => compact() ? menu() : pinned();
@@ -158,6 +181,12 @@ function Gallery() {
           </IconButton>
         ) : null}
       >
+        <SidebarItem
+          label={homePage.title}
+          icon={<Icon source={homePage.icon} />}
+          selected={current() === homePage}
+          onPress={() => select(homePage)}
+        />
         {groups.map((group) => (
           <SidebarGroup
             label={group.title}
@@ -183,6 +212,7 @@ function Gallery() {
     <ThemeReveal>
       <ThemeProvider
         containerColor={shellSurface()}
+        typography={M3.googleSansFlexTypography(GoogleSansFlex)}
         components={navigationTheme()}
         class="flex-1 flex-col"
       >
@@ -234,9 +264,17 @@ function Gallery() {
                   contentStyle={{ alignItems: "center", padding: compact() ? 16 : wide() ? 40 : 24 }}
                 >
                   <View style={{ width: "100%", maxWidth: 1000, gap: wide() ? 24 : 16 }}>
-                    <Text style={{ ...M3.typography(wide() ? "displayMedium" : "headlineMedium"), fontWeight: 600 }}>
-                      {current().title}
-                    </Text>
+                    <If when={current() !== homePage}>
+                      <Text
+                        style={{
+                          ...M3.typography(wide() ? "displayMediumEmphasized" : "headlineMediumEmphasized"),
+                          fontFamily: GoogleSansFlex,
+                          fontVariationSettings: '"ROND" 100',
+                        }}
+                      >
+                        {current().title}
+                      </Text>
+                    </If>
                     <Screen />
                   </View>
                 </Scroll>

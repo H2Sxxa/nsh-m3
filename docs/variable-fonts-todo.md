@@ -64,8 +64,8 @@ Users bring their own variable fonts (`brandFont` / `plainFont`); `nsh-m3` avoid
 
 ## 5. Gallery Showcase & Documentation
 
-- [x] Bundle a lightweight variable font subset (Roboto Flex OFL subset) in `examples/gallery/fonts/`.
-- [x] Update `examples/gallery/pages/Foundations.tsx` with interactive axis sliders (`wght`, `wdth`, `GRAD`, `opsz`) and composable preset demo.
+- [x] Bundle a lightweight variable font (Google Sans Flex OFL `.woff2`) in `examples/gallery/fonts/`.
+- [x] Update `examples/gallery/pages/Foundations.tsx` with interactive axis sliders (`wght`, `wdth`, `ROND`, `slnt`, `opsz`) and composable preset demo, plus `examples/gallery/pages/Home.tsx` showcase.
 - [x] Update `README.md` and mark variable font tasks complete in `docs/m3e-components-todo.md`.
 
 ---

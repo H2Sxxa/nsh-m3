@@ -1,34 +1,62 @@
 import { createMotion, LayoutAnimation, signal, Text, View } from "nsh";
 import {
-  Button, Chip, Icon, M3, Shape, Slider, ThemeProvider,
+  Button, Chip, Icon, M3, Shape, Slider,
   type MaterialShape, type MotionToken, type SliderValue, type TypographyToken,
 } from "nsh-m3";
 import { outlined } from "../../../src/icon/tsx";
-import RobotoFlex from "../fonts/RobotoFlex-Subset.ttf";
+import GoogleSansFlex from "../fonts/GoogleSansFlex.woff2";
 import { row, Section } from "../shared";
 
 export function TypographyPage() {
   const roles = ["display", "headline", "title", "body", "label"] as const;
-  const wght = signal<SliderValue>(500);
-  const wdth = signal<SliderValue>(100);
-  const grad = signal<SliderValue>(0);
-  const opsz = signal<SliderValue>(36);
-  const activeTab = signal(0);
+  const presets = [
+    { label: "Optical", wght: 450, wdth: 100, rond: 0, slnt: 0, opsz: 36, helper: 'M3.opticalTypography(GoogleSansFlex)' },
+    { label: "Google Sans Flex", wght: 720, wdth: 108, rond: 100, slnt: 0, opsz: 36, helper: 'M3.googleSansFlexTypography(GoogleSansFlex)' },
+    { label: "Editorial", wght: 560, wdth: 84, rond: 0, slnt: -6, opsz: 48, helper: '{ ...M3.opticalTypography(GoogleSansFlex) }' },
+  ] as const;
+
+  const wght = signal<SliderValue>(presets[1].wght);
+  const wdth = signal<SliderValue>(presets[1].wdth);
+  const rond = signal<SliderValue>(presets[1].rond);
+  const slnt = signal<SliderValue>(presets[1].slnt);
+  const opsz = signal<SliderValue>(presets[1].opsz);
+  const activePreset = signal(1);
+
+  function applyPreset(index: number) {
+    const p = presets[index];
+    activePreset.set(index);
+    wght.set(p.wght);
+    wdth.set(p.wdth);
+    rond.set(p.rond);
+    slnt.set(p.slnt);
+    opsz.set(p.opsz);
+  }
+
   const variationCss = () =>
-    `"wght" ${Math.round(Number(wght()))}, "wdth" ${Math.round(Number(wdth()))}, "GRAD" ${Math.round(Number(grad()))}, "opsz" ${Math.round(Number(opsz()))}`;
+    `"wght" ${Math.round(Number(wght()))}, "wdth" ${Math.round(Number(wdth()))}, "ROND" ${Math.round(Number(rond()))}, "slnt" ${Math.round(Number(slnt()))}, "opsz" ${Math.round(Number(opsz()))}`;
 
   return (
     <>
       <Section
-        title="Variable Font Axes (fontVariationSettings)"
-        description="Bring any variable font (e.g. Roboto Flex, Google Sans Flex, Inter) and pair it with composable presets: M3.opticalTypography, M3.robotoFlexTypography, or M3.googleSansFlexTypography."
+        title="Variable Font Axes (Google Sans Flex)"
+        description="Pick a preset chip or drag any axis slider to see live Google Sans Flex variations."
         code={() =>
-          `import RobotoFlex from "../fonts/RobotoFlex-Subset.ttf";\n\n<ThemeProvider typography={M3.robotoFlexTypography(RobotoFlex)}>\n  <Text style={{ ...M3.typography("displaySmall"), fontFamily: RobotoFlex, fontVariationSettings: '${variationCss()}' }}>\n    Expressive Typography\n  </Text>\n</ThemeProvider>`
+          `import GoogleSansFlex from "../fonts/GoogleSansFlex.woff2";\n\n<ThemeProvider typography={${presets[activePreset()].helper}}>\n  <Text style={{ ...M3.typography("displaySmall"), fontFamily: GoogleSansFlex, fontVariationSettings: '${variationCss()}' }}>\n    Expressive Typography\n  </Text>\n</ThemeProvider>`
         }
       >
         <View style={{ gap: 16 }}>
+          <View style={{ ...row, gap: 8 }}>
+            {presets.map((preset, idx) => (
+              <Chip
+                variant="filter"
+                label={preset.label}
+                selected={activePreset() === idx}
+                onPress={() => applyPreset(idx)}
+              />
+            ))}
+          </View>
           <View class="bg-m3-surface-container-low" style={{ padding: 16, borderRadius: 16, gap: 6 }}>
-            <Text style={{ ...M3.typography("displaySmall"), fontFamily: RobotoFlex, fontVariationSettings: variationCss() }}>
+            <Text style={{ ...M3.typography("displaySmall"), fontFamily: GoogleSansFlex, fontVariationSettings: variationCss() }}>
               Expressive Typography
             </Text>
             <Text class="text-m3-on-surface-variant" style={M3.typography("bodySmall")}>
@@ -45,26 +73,18 @@ export function TypographyPage() {
             </Text>
             <Slider value={wdth()} min={50} max={150} step={5} onChange={({ value }) => wdth.set(value)} accessibilityLabel="Width axis" />
             <Text class="text-m3-on-surface-variant" style={M3.typography("labelMedium")}>
-              {() => `Grade (GRAD): ${Math.round(Number(grad()))}`}
+              {() => `Roundness (ROND): ${Math.round(Number(rond()))}`}
             </Text>
-            <Slider value={grad()} min={-200} max={150} step={10} onChange={({ value }) => grad.set(value)} accessibilityLabel="Grade axis" />
+            <Slider value={rond()} min={0} max={100} step={10} onChange={({ value }) => rond.set(value)} accessibilityLabel="Roundness axis" />
+            <Text class="text-m3-on-surface-variant" style={M3.typography("labelMedium")}>
+              {() => `Slant (slnt): ${Math.round(Number(slnt()))}`}
+            </Text>
+            <Slider value={slnt()} min={-10} max={0} step={1} onChange={({ value }) => slnt.set(value)} accessibilityLabel="Slant axis" />
             <Text class="text-m3-on-surface-variant" style={M3.typography("labelMedium")}>
               {() => `Optical Size (opsz): ${Math.round(Number(opsz()))}`}
             </Text>
             <Slider value={opsz()} min={8} max={144} step={4} onChange={({ value }) => opsz.set(value)} accessibilityLabel="Optical size axis" />
           </View>
-          <ThemeProvider typography={{ ...M3.robotoFlexTypography(RobotoFlex), selectedGrade: 120 }}>
-            <View style={{ ...row, gap: 8 }}>
-              {["Optical", "Roboto Flex", "Google Sans Flex"].map((label, idx) => (
-                <Chip
-                  variant="filter"
-                  label={label}
-                  selected={activeTab() === idx}
-                  onPress={() => activeTab.set(idx)}
-                />
-              ))}
-            </View>
-          </ThemeProvider>
         </View>
       </Section>
       {roles.map((role) => (
