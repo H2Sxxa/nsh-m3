@@ -21,18 +21,12 @@ pub(crate) struct Ripple {
 
 impl Ripple {
     pub fn new(enabled: impl Fn() -> bool + 'static) -> Self {
-        let ripple = Self {
+        Self {
             enabled: computed(move || enabled() && !reduce_motion()),
             size: signal(Size::default()),
             press: signal(None),
             released: signal(false),
-        };
-        effect(move || {
-            if !ripple.enabled() {
-                ripple.press.set(None);
-            }
-        });
-        ripple
+        }
     }
 
     pub fn enabled(self) -> bool {
@@ -40,7 +34,13 @@ impl Ripple {
     }
 
     pub fn press_origin(self) -> Memo<Option<Point<Points>>> {
-        computed(move || self.press.get().and_then(|press| press.origin))
+        computed(move || {
+            if self.enabled() {
+                self.press.get().and_then(|press| press.origin)
+            } else {
+                None
+            }
+        })
     }
 
     fn start(self, origin: Option<Point<Points>>) {
@@ -80,7 +80,7 @@ impl Ripple {
         // subtracts content padding, which a full-bleed overlay ignores.
         button
             .style_when(
-                move || self.press.with(Option::is_some),
+                move || self.enabled() && self.press.with(Option::is_some),
                 |s| s.overflow_hidden(),
             )
             .on_layout(move |bounds: &Bounds<Points>| self.size.set(bounds.size))
@@ -93,6 +93,9 @@ impl Ripple {
         // The dynamic region owns the animation nodes and tasks. Replacing
         // a wave or removing the button disposes them together.
         dynamic(move || {
+            if !self.enabled() {
+                return None;
+            }
             let press = self.press.get()?;
             let size = self.size.get();
             let (width, height) = (size.width.0, size.height.0);

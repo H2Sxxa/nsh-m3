@@ -118,9 +118,7 @@ fn indicator(props: LoadingIndicatorProps, variant: LoadingIndicatorVariant) -> 
         let generation = Arc::clone(&generation);
         effect(move || {
             let next_gen = generation.fetch_add(1, Ordering::Relaxed) + 1;
-            if reduce_motion() {
-                frame.set(AnimationFrame::default());
-            } else {
+            if !reduce_motion() {
                 animate_frame(frame, Instant::now(), Arc::clone(&generation), next_gen);
             }
         });
@@ -138,7 +136,11 @@ fn indicator(props: LoadingIndicatorProps, variant: LoadingIndicatorVariant) -> 
         LoadingIndicatorVariant::Uncontained => move || theme().adaptive(|colors| colors.primary),
     };
     let content = canvas(move || {
-        let current = frame.get();
+        let current = if reduce_motion() {
+            AnimationFrame::default()
+        } else {
+            frame.get()
+        };
         morphs.with(|morphs| {
             let index = (current.morph_index % morphs.len() as u64) as usize;
             morph_drawing(
