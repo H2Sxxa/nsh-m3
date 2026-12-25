@@ -3,12 +3,14 @@ use crate::icon;
 use crate::interaction::{Ripple, state_layer};
 use crate::theme::{Elevation, MotionToken, TypographyToken, design, theme};
 use nsh_core::{TransformKind, element::LayoutTransition, prelude::*};
+use std::cell::Cell;
+use std::rc::Rc;
 use std::time::Duration;
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct FabMenuContext {
     open: Prop<bool>,
-    count: Signal<usize>,
+    count: Rc<Cell<usize>>,
 }
 
 /// Size of a Material 3 Floating Action Button.
@@ -261,7 +263,7 @@ pub enum FabMenuEvent {
 /// An M3 Expressive FAB Menu expanding 2–6 secondary actions above a morphing FAB.
 #[component]
 pub fn FabMenu(props: FabMenuProps, cx: Scope<FabMenuEvent>) -> impl IntoElement {
-    let item_count = signal(0usize);
+    let item_count = Rc::new(Cell::new(0usize));
     provide_context(FabMenuContext {
         open: props.open,
         count: item_count,
@@ -387,8 +389,9 @@ pub struct FabMenuItemProps {
 pub fn FabMenuItem(props: FabMenuItemProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
     let ctx = use_context::<FabMenuContext>();
     let my_index = ctx
+        .as_ref()
         .map(|c| {
-            let idx = c.count.get_untracked();
+            let idx = c.count.get();
             c.count.set(idx + 1);
             idx
         })
@@ -400,11 +403,11 @@ pub fn FabMenuItem(props: FabMenuItemProps, cx: Scope<ButtonEvent>) -> impl Into
 
     let stagger_prog = animated_value(if reduce_motion() { 1.0 } else { 0.0 });
     effect(move || {
-        let open = ctx.map(|c| c.open.get()).unwrap_or(true);
+        let open = ctx.as_ref().map(|c| c.open.get()).unwrap_or(true);
         if reduce_motion() {
             stagger_prog.set(if open { 1.0 } else { 0.0 });
         } else if open {
-            let total = ctx.map(|c| c.count.get_untracked()).unwrap_or(1).max(1);
+            let total = ctx.as_ref().map(|c| c.count.get()).unwrap_or(1).max(1);
             // Bottom-most item (nearest the FAB) springs in first.
             let order_from_bottom = total.saturating_sub(1).saturating_sub(my_index);
             let delay_ms = (order_from_bottom as u64) * 28;

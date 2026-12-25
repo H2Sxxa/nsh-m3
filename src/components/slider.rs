@@ -746,16 +746,14 @@ pub fn Slider(props: SliderProps, cx: Scope<SliderEvent>) -> impl IntoElement {
 
     let elapsed_ms = signal(0.0_f64);
     let generation = Arc::new(AtomicU64::new(0));
+    let should_animate =
+        move || props.wavy.get() && props.playing.get() && !disabled.get() && !reduce_motion();
     {
         let generation = Arc::clone(&generation);
         effect(move || {
             let next_gen = generation.fetch_add(1, Ordering::Relaxed) + 1;
-            let should_animate =
-                props.wavy.get() && props.playing.get() && !disabled.get() && !reduce_motion();
-            if should_animate {
+            if should_animate() {
                 animate_clock(elapsed_ms, Instant::now(), Arc::clone(&generation), next_gen);
-            } else {
-                elapsed_ms.set(0.0);
             }
         });
     }
@@ -781,7 +779,11 @@ pub fn Slider(props: SliderProps, cx: Scope<SliderEvent>) -> impl IntoElement {
             props.playing.get(),
             props.ticks.get(),
             disabled.get(),
-            elapsed_ms.get(),
+            if should_animate() {
+                elapsed_ms.get()
+            } else {
+                0.0
+            },
         )
     })
     .absolute()

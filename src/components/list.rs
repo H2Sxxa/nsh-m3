@@ -1,3 +1,6 @@
+use std::cell::Cell;
+use std::rc::Rc;
+
 use crate::components::button::ButtonEvent;
 use crate::interaction::{Ripple, state_layer};
 use crate::theme::{MotionToken, ShapeToken, TypographyToken, design, theme};
@@ -13,10 +16,10 @@ pub enum ListVariant {
     Segmented,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct ListContext {
     variant: Prop<ListVariant>,
-    count: Signal<usize>,
+    count: Rc<Cell<usize>>,
 }
 
 /// Properties for [`List`].
@@ -32,7 +35,7 @@ pub struct ListProps {
 /// A Material 3 List supporting Standard and M3 Expressive Segmented styles.
 #[component]
 pub fn List(props: ListProps) -> impl IntoElement {
-    let count = signal(0usize);
+    let count = Rc::new(Cell::new(0usize));
     provide_context(ListContext {
         variant: props.variant,
         count,
@@ -78,15 +81,19 @@ pub struct ListItemProps {
 pub fn ListItem(props: ListItemProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
     let ctx = use_context::<ListContext>();
     let my_index = ctx
+        .as_ref()
         .map(|c| {
-            let idx = c.count.get_untracked();
+            let idx = c.count.get();
             c.count.set(idx + 1);
             idx
         })
         .unwrap_or(0);
 
+    let list_variant = ctx.as_ref().map(|c| c.variant);
+    let list_count = ctx.as_ref().map(|c| Rc::clone(&c.count));
     let segmented = move || {
-        ctx.map(|c| c.variant.get() == ListVariant::Segmented)
+        list_variant
+            .map(|v| v.get() == ListVariant::Segmented)
             .unwrap_or(false)
     };
     let ripple = Ripple::new(move || props.interactive.get() && !props.disabled.get());
@@ -154,7 +161,7 @@ pub fn ListItem(props: ListItemProps, cx: Scope<ButtonEvent>) -> impl IntoElemen
                 // M3E selected segmented list item morphs all 4 corners to large pill-card radius.
                 s.rounded_t(px(outer)).rounded_b(px(outer))
             } else {
-                let total = ctx.map(|c| c.count.get()).unwrap_or(1).max(1);
+                let total = list_count.as_ref().map(|c| c.get()).unwrap_or(1).max(1);
                 let top_r = if my_index == 0 { outer } else { inner };
                 let bot_r = if my_index + 1 >= total { outer } else { inner };
                 s.rounded_t(px(top_r)).rounded_b(px(bot_r))

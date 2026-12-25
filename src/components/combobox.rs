@@ -370,7 +370,7 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
         }))
         .clear_button_class(
             "rounded-[14px] hover:bg-m3-on-surface/8 active:bg-m3-on-surface/10 \
-             active:rounded-[8px] starting:opacity-0 transition-[colors,border-radius,opacity]",
+             active:rounded-[8px] transition-[colors,border-radius,opacity]",
         )
         .clear_button_style(|s| {
             s.size(px(28.0))

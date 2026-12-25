@@ -432,22 +432,22 @@ pub fn LinearProgressIndicator(props: LinearProgressIndicatorProps) -> impl Into
     let measured_width = signal(LINEAR_DEFAULT_WIDTH);
     let elapsed_ms = signal(0.0_f64);
     let generation = Arc::new(AtomicU64::new(0));
+    let should_animate = move || {
+        let value = props.value.get();
+        let wavy = props.wavy.get();
+        let needs_wave = wavy
+            && value.is_some_and(|v| {
+                let p = clamp_progress(v);
+                p > 0.0 && p < 1.0
+            });
+        (value.is_none() || needs_wave) && !reduce_motion()
+    };
     {
         let generation = Arc::clone(&generation);
         effect(move || {
             let next_gen = generation.fetch_add(1, Ordering::Relaxed) + 1;
-            let value = props.value.get();
-            let wavy = props.wavy.get();
-            let needs_wave = wavy
-                && value.is_some_and(|v| {
-                    let p = clamp_progress(v);
-                    p > 0.0 && p < 1.0
-                });
-            let should_animate = (value.is_none() || needs_wave) && !reduce_motion();
-            if should_animate {
+            if should_animate() {
                 animate_clock(elapsed_ms, Instant::now(), Arc::clone(&generation), next_gen);
-            } else {
-                elapsed_ms.set(0.0);
             }
         });
     }
@@ -478,7 +478,11 @@ pub fn LinearProgressIndicator(props: LinearProgressIndicatorProps) -> impl Into
                 .max(4.0),
             amplitude(),
             props.stop_indicator.get().unwrap_or(true),
-            elapsed_ms.get(),
+            if should_animate() {
+                elapsed_ms.get()
+            } else {
+                0.0
+            },
             active_color,
             track_color,
         )
@@ -514,22 +518,22 @@ pub fn LinearProgressIndicator(props: LinearProgressIndicatorProps) -> impl Into
 pub fn CircularProgressIndicator(props: CircularProgressIndicatorProps) -> impl IntoElement {
     let elapsed_ms = signal(0.0_f64);
     let generation = Arc::new(AtomicU64::new(0));
+    let should_animate = move || {
+        let value = props.value.get();
+        let wavy = props.wavy.get();
+        let needs_wave = wavy
+            && value.is_some_and(|v| {
+                let p = clamp_progress(v);
+                p > 0.0 && p < 1.0
+            });
+        (value.is_none() || needs_wave) && !reduce_motion()
+    };
     {
         let generation = Arc::clone(&generation);
         effect(move || {
             let next_gen = generation.fetch_add(1, Ordering::Relaxed) + 1;
-            let value = props.value.get();
-            let wavy = props.wavy.get();
-            let needs_wave = wavy
-                && value.is_some_and(|v| {
-                    let p = clamp_progress(v);
-                    p > 0.0 && p < 1.0
-                });
-            let should_animate = (value.is_none() || needs_wave) && !reduce_motion();
-            if should_animate {
+            if should_animate() {
                 animate_clock(elapsed_ms, Instant::now(), Arc::clone(&generation), next_gen);
-            } else {
-                elapsed_ms.set(0.0);
             }
         });
     }
@@ -568,7 +572,11 @@ pub fn CircularProgressIndicator(props: CircularProgressIndicatorProps) -> impl 
                 .get()
                 .unwrap_or(CIRCULAR_DEFAULT_AMPLITUDE)
                 .max(0.0),
-            elapsed_ms.get(),
+            if should_animate() {
+                elapsed_ms.get()
+            } else {
+                0.0
+            },
             active_color,
             track_color,
         )

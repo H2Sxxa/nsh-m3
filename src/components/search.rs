@@ -66,7 +66,7 @@ pub fn SearchBar(props: SearchBarProps, cx: Scope<SearchEvent>) -> impl IntoElem
                 .items_center()
                 .justify_center()
                 .text_color(fg)
-                .app_class("starting:opacity-0 transition-[colors,border-radius,opacity]")
+                .app_class("transition-[colors,border-radius,opacity]")
                 .ease_spring(MotionToken::FastSpatial.spring())
                 .hover(|s| s.bg(move || state_layer(AdaptiveColor::TRANSPARENT, fg(), 0.08)))
                 .active(move |s| {
@@ -321,7 +321,7 @@ pub fn SearchView(props: SearchViewProps, cx: Scope<SearchEvent>) -> impl IntoEl
                                             .justify_center()
                                             .text_color(fg)
                                             .app_class(
-                                                "starting:opacity-0 transition-[colors,border-radius,opacity]",
+                                                "transition-[colors,border-radius,opacity]",
                                             )
                                             .ease_spring(MotionToken::FastSpatial.spring())
                                             .hover(|s| {

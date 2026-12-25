@@ -1,3 +1,6 @@
+use std::cell::Cell;
+use std::rc::Rc;
+
 use crate::components::button::{ButtonEvent, ButtonSize};
 use crate::interaction::{Ripple, state_layer};
 use crate::theme::{MotionToken, ShapeToken, TypographyToken, design, theme};
@@ -81,11 +84,11 @@ pub enum ButtonGroupVariant {
     Connected,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct ButtonGroupContext {
     variant: Prop<ButtonGroupVariant>,
     size: Prop<ButtonSize>,
-    count: Signal<usize>,
+    count: Rc<Cell<usize>>,
     /// `(index, layout_width)` of the currently pressed item in this group.
     pressed: Signal<Option<(usize, f32)>>,
 }
@@ -108,7 +111,7 @@ pub struct ButtonGroupProps {
 /// An M3 Expressive button group (Standard with neighbor squeeze, or Connected replacing SegmentedButton).
 #[component]
 pub fn ButtonGroup(props: ButtonGroupProps) -> impl IntoElement {
-    let count = signal(0usize);
+    let count = Rc::new(Cell::new(0usize));
     let pressed = signal(None::<(usize, f32)>);
     provide_context(ButtonGroupContext {
         variant: props.variant,
@@ -156,8 +159,9 @@ pub struct ButtonGroupItemProps {
 pub fn ButtonGroupItem(props: ButtonGroupItemProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
     let group = use_context::<ButtonGroupContext>();
     let my_index = group
+        .as_ref()
         .map(|g| {
-            let idx = g.count.get_untracked();
+            let idx = g.count.get();
             g.count.set(idx + 1);
             idx
         })
@@ -190,9 +194,14 @@ pub fn ButtonGroupItem(props: ButtonGroupItemProps, cx: Scope<ButtonEvent>) -> i
         ],
     );
 
+    let group_variant = group.as_ref().map(|g| g.variant);
+    let group_size = group.as_ref().map(|g| g.size);
+    let group_pressed = group.as_ref().map(|g| g.pressed);
+    let group_count = group.as_ref().map(|g| Rc::clone(&g.count));
+
     let is_connected = move || {
-        group
-            .map(|g| g.variant.get() == ButtonGroupVariant::Connected)
+        group_variant
+            .map(|v| v.get() == ButtonGroupVariant::Connected)
             .unwrap_or(false)
     };
 
@@ -203,8 +212,8 @@ pub fn ButtonGroupItem(props: ButtonGroupItemProps, cx: Scope<ButtonEvent>) -> i
     effect(move || {
         let (target_scale, target_shift) = if props.disabled.get() || is_connected() {
             (1.0_f32, 0.0_f32)
-        } else if let Some(g) = group {
-            let total = g.count.get();
+        } else if let (Some(count), Some(pressed_sig)) = (&group_count, group_pressed) {
+            let total = count.get();
             let w = my_width.get();
             if total <= 1 || w <= 1.0 {
                 (1.0, 0.0)
@@ -223,7 +232,7 @@ pub fn ButtonGroupItem(props: ButtonGroupItemProps, cx: Scope<ButtonEvent>) -> i
                     0.0
                 };
                 (s, shift)
-            } else if let Some((active_idx, active_w)) = g.pressed.get()
+            } else if let Some((active_idx, active_w)) = pressed_sig.get()
                 && active_idx.abs_diff(my_index) == 1
                 && active_w > 1.0
             {
@@ -284,7 +293,7 @@ pub fn ButtonGroupItem(props: ButtonGroupItemProps, cx: Scope<ButtonEvent>) -> i
     };
 
     let metrics = move || {
-        GroupMetrics::resolve(group.map(|g| g.size.get()).unwrap_or_default())
+        GroupMetrics::resolve(group_size.map(|s| s.get()).unwrap_or_default())
     };
 
     // Exact half-height avoids border-radius spring overshoot / corner flicker.
@@ -299,11 +308,14 @@ pub fn ButtonGroupItem(props: ButtonGroupItemProps, cx: Scope<ButtonEvent>) -> i
 
     let set_pressed = move |down: bool| {
         local_pressed.set(down);
-        if let Some(g) = group {
+        if let Some(pressed_sig) = group_pressed {
             if down {
-                g.pressed.set(Some((my_index, my_width.get_untracked())));
-            } else if g.pressed.get_untracked().is_some_and(|(idx, _)| idx == my_index) {
-                g.pressed.set(None);
+                pressed_sig.set(Some((my_index, my_width.get_untracked())));
+            } else if pressed_sig
+                .get_untracked()
+                .is_some_and(|(idx, _)| idx == my_index)
+            {
+                pressed_sig.set(None);
             }
         }
     };
