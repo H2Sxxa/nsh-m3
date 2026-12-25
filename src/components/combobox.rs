@@ -1,4 +1,4 @@
-use crate::components::select::SelectOption;
+use crate::components::select::{SelectItemContext, SelectOption};
 use crate::components::text_field::{TextFieldSize, TextFieldVariant, draw_notched_outline};
 use crate::icon;
 use crate::interaction::state_layer;
@@ -50,6 +50,8 @@ pub struct ComboboxProps {
     pub empty_text: Prop<SharedString>,
     /// Optional leading icon slot.
     pub leading_icon: Prop<Option<Slot>>,
+    /// Optional custom renderer for each dropdown item's inner content.
+    pub render_item: Prop<Option<Renderer<SelectItemContext>>>,
     /// Accessible name override for the combobox.
     pub accessibility_label: Prop<Option<SharedString>>,
 }
@@ -468,29 +470,41 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
         .render_item(move |entry: &SelectEntry| {
             let entry_val = entry.value.clone();
             let title = entry.title.clone();
-            view()
-                .flex_row()
-                .items_center()
-                .justify_between()
-                .w_full()
-                .gap(px(12.0))
-                .child(
-                    text(title)
-                        .flex_1()
-                        .min_w(px(0.0))
-                        .number_of_lines(1),
-                )
-                .child(dynamic(move || {
-                    let is_selected = props.value.get().as_ref() == Some(&entry_val);
-                    if !is_selected {
-                        return None;
-                    }
-                    Some(
-                        icon::draw(icon::outlined::CHECK)
-                            .size(px(18.0))
-                            .flex_shrink_0(),
+            let entry_disabled = entry.disabled;
+            dynamic(move || {
+                let is_selected = props.value.get().as_ref() == Some(&entry_val);
+                if let Some(renderer) = props.render_item.get() {
+                    let ctx = SelectItemContext {
+                        value: entry_val.clone(),
+                        label: title.clone(),
+                        selected: is_selected,
+                        disabled: entry_disabled,
+                    };
+                    return renderer.render("item", ctx).into_element();
+                }
+                view()
+                    .flex_row()
+                    .items_center()
+                    .justify_between()
+                    .w_full()
+                    .gap(px(12.0))
+                    .child(
+                        text(title.clone())
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .number_of_lines(1),
                     )
-                }))
+                    .child(if is_selected {
+                        Some(
+                            icon::draw(icon::outlined::CHECK)
+                                .size(px(18.0))
+                                .flex_shrink_0(),
+                        )
+                    } else {
+                        None
+                    })
+                    .into_element()
+            })
         })
         .empty(
             view()

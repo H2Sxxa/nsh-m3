@@ -69,3 +69,12 @@ When merging `*Defaults` across nested providers or between defaults and props:
 - **Motion**: Use `MotionToken` springs (`DefaultEffects`, `FastEffects`, `DefaultSpatial`, `FastSpatial`) for color, radius, shadow, and layout transitions. Always respect `reduce_motion()`.
 - **Interaction feedback**: Use `crate::interaction::state_layer` (8% hover, 10% focus-visible/active) and `Ripple` for press feedback on interactive surfaces.
 - **Primitives**: Build interactive behavior and accessibility (roles, focus, keyboard activation, modals, collapsibles) on `nsh_base` primitives rather than reimplementing them on raw `view()`.
+
+## 5. Custom Builders & Render Props
+
+Keep custom rendering APIs aligned with `nsh_base` across both Rust and TSX:
+
+- **Static slots** (0 or 1 per component, no per-item data): use `Prop<Option<Slot>>` (`leading_icon`, `trailing_icon`, `actions`, `trigger`, `header`, `footer`).
+- **Data-driven item builders**: use `render_item: Prop<Option<Renderer<XxxContext>>>` (`renderItem` in TSX), matching `nsh_base`'s `Select`, `Combobox`, `Command`, `Calendar`, and `Tree`. For other scoped parts, use `render_<part>` (e.g. `render_empty`, `render_group`); for single-surface callbacks, use `render` (e.g. `ThemeProvider`).
+- **Flat context payloads**: Pass a `#[derive(Debug, Clone, PartialEq, JsObject)]` context struct containing both item data and resolved state (e.g. `SelectItemContext { value, label, selected, disabled }`) so callers do not recompute selection state externally.
+- **Container ownership**: The component retains row chrome (padding, min-height, corner radius, hover/focus/selected state layers, keyboard navigation, and accessibility roles). `render_item` replaces only the inner row content and falls back to the M3 default when omitted.

@@ -16,6 +16,19 @@ pub struct SelectOption {
     pub disabled: Option<bool>,
 }
 
+/// Context passed to `render_item` in [`Select`] and [`Combobox`](crate::Combobox).
+#[derive(Debug, Clone, PartialEq, JsObject)]
+pub struct SelectItemContext {
+    /// Machine value of the option.
+    pub value: SharedString,
+    /// Visible label text of the option.
+    pub label: SharedString,
+    /// Whether this option is currently selected.
+    pub selected: bool,
+    /// Whether this option is disabled.
+    pub disabled: bool,
+}
+
 /// Properties for [`Select`], a Material 3 Exposed Dropdown Menu.
 #[derive(Debug, Clone, PartialEq, Props)]
 pub struct SelectProps {
@@ -48,6 +61,8 @@ pub struct SelectProps {
     pub disabled: Prop<bool>,
     /// Optional leading icon slot.
     pub leading_icon: Prop<Option<Slot>>,
+    /// Optional custom renderer for each dropdown item's inner content.
+    pub render_item: Prop<Option<Renderer<SelectItemContext>>>,
     /// Accessible name override for the dropdown trigger.
     pub accessibility_label: Prop<Option<SharedString>>,
 }
@@ -390,21 +405,39 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
                         open.set(false);
                         cx.emit(SelectEvent::Change(val));
                     })
-                    .child(
-                        text(move || opt_sig.with(|opt| opt.label.clone()))
-                            .flex_1()
-                            .min_w(px(0.0))
-                            .state_inline_style(|| {
-                                design(|d| {
-                                    d.text_style(TypographyToken::BodyLarge).style()
-                                })
-                            }),
-                    )
                     .child(dynamic(move || {
-                        if !is_selected() {
-                            return None;
+                        if let Some(renderer) = props.render_item.get() {
+                            let ctx = opt_sig.with(|opt| SelectItemContext {
+                                value: opt.value.clone(),
+                                label: opt.label.clone(),
+                                selected: is_selected(),
+                                disabled: opt.disabled.unwrap_or(false),
+                            });
+                            return renderer.render("item", ctx).into_element();
                         }
-                        Some(icon::draw(icon::outlined::CHECK).size(px(18.0)))
+                        view()
+                            .flex_row()
+                            .items_center()
+                            .justify_between()
+                            .w_full()
+                            .gap(px(12.0))
+                            .child(
+                                text(move || opt_sig.with(|opt| opt.label.clone()))
+                                    .flex_1()
+                                    .min_w(px(0.0))
+                                    .state_inline_style(|| {
+                                        design(|d| {
+                                            d.text_style(TypographyToken::BodyLarge).style()
+                                        })
+                                    }),
+                            )
+                            .child(dynamic(move || {
+                                if !is_selected() {
+                                    return None;
+                                }
+                                Some(icon::draw(icon::outlined::CHECK).size(px(18.0)))
+                            }))
+                            .into_element()
                     }))
             },
         ));

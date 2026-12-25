@@ -76,7 +76,7 @@ pub use components::search::{
     SearchBar, SearchBarProps, SearchEvent, SearchView, SearchViewProps, search_bar, search_view,
 };
 pub use components::select::{
-    Select, SelectEvent, SelectOption, SelectProps, select,
+    Select, SelectEvent, SelectItemContext, SelectOption, SelectProps, select,
 };
 pub use components::shape_view::{Shape, ShapeProps, shape};
 pub use components::sheet::{
