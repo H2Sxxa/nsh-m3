@@ -30,6 +30,12 @@ pub struct BottomSheetProps {
     pub children: Prop<Children>,
 }
 
+/// Extra solid skirt below the bottom edge of a modal bottom sheet so upward
+/// rubber-band dragging and spring overshoot never expose a transparent gap.
+const BOTTOM_SHEET_SKIRT: f32 = 96.0;
+/// Asymptotic cap for upward rubber-band drag distance (always well below `BOTTOM_SHEET_SKIRT`).
+const BOTTOM_SHEET_MAX_UPWARD_PULL: f32 = 48.0;
+
 /// A Material 3 Standard or Modal Bottom Sheet with spring slide animation.
 #[component]
 pub fn BottomSheet(props: BottomSheetProps, cx: Scope<SheetEvent>) -> impl IntoElement {
@@ -38,6 +44,7 @@ pub fn BottomSheet(props: BottomSheetProps, cx: Scope<SheetEvent>) -> impl IntoE
     when(
         move || props.open.get() || mounted.get(),
         move || {
+            let is_modal = props.modal.get_untracked();
             let handle = dynamic(move || {
                 if !props.show_handle.get() {
                     return None;
@@ -110,6 +117,9 @@ pub fn BottomSheet(props: BottomSheetProps, cx: Scope<SheetEvent>) -> impl IntoE
                 .w_full()
                 .max_w(px(640.0))
                 .flex_col()
+                .when(is_modal, |v| {
+                    v.pb(px(BOTTOM_SHEET_SKIRT)).mb(px(-BOTTOM_SHEET_SKIRT))
+                })
                 .rounded_t(px(design(|d| d.shapes.corner(ShapeToken::ExtraLarge))))
                 .bg(|| theme().adaptive(|c| c.surface_container_low))
                 .text_color(|| theme().adaptive(|c| c.on_surface))
@@ -126,8 +136,18 @@ pub fn BottomSheet(props: BottomSheetProps, cx: Scope<SheetEvent>) -> impl IntoE
                 .keep_touches(true)
                 .on_responder_move(move |e: &ResponderEvent| {
                     let dy = e.gesture.delta.y.0;
-                    // Downward 1:1 follow; upward soft rubber-band resistance.
-                    let clamped = if dy < 0.0 { dy * 0.18 } else { dy };
+                    // Downward 1:1 follow; upward asymptotic rubber-band bounded well inside the skirt.
+                    let clamped = if dy < 0.0 {
+                        if is_modal {
+                            let d = -dy;
+                            -(1.0 - 1.0 / (0.55 * d / BOTTOM_SHEET_MAX_UPWARD_PULL + 1.0))
+                                * BOTTOM_SHEET_MAX_UPWARD_PULL
+                        } else {
+                            0.0
+                        }
+                    } else {
+                        dy
+                    };
                     drag_y.set(clamped);
                 })
                 .on_responder_release(move |e: &ResponderEvent| {
@@ -158,7 +178,7 @@ pub fn BottomSheet(props: BottomSheetProps, cx: Scope<SheetEvent>) -> impl IntoE
                         .child(props.children),
                 );
 
-            if props.modal.get_untracked() {
+            if is_modal {
                 let backdrop = overlay()
                     .inset_0()
                     .focusable(false)
@@ -185,10 +205,10 @@ pub fn BottomSheet(props: BottomSheetProps, cx: Scope<SheetEvent>) -> impl IntoE
                     .child(backdrop)
                     .child(
                         overlay()
-                            .left_0()
-                            .right_0()
-                            .bottom_0()
+                            .inset_0()
+                            .justify_end()
                             .items_center()
+                            .overflow_hidden()
                             .pointer_events(PointerEvents::BoxNone)
                             .child(sheet_card),
                     )
