@@ -413,7 +413,8 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
                                 selected: is_selected(),
                                 disabled: opt.disabled.unwrap_or(false),
                             });
-                            return renderer.render("item", ctx).into_element();
+                            let key = format!("item:{}", ctx.value);
+                            return renderer.render(key, ctx).flex_auto().into_element();
                         }
                         view()
                             .flex_row()

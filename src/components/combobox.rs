@@ -468,6 +468,7 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
             )
         })
         .render_item(move |entry: &SelectEntry| {
+            let entry_index = entry.index;
             let entry_val = entry.value.clone();
             let title = entry.title.clone();
             let entry_disabled = entry.disabled;
@@ -480,7 +481,10 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
                         selected: is_selected,
                         disabled: entry_disabled,
                     };
-                    return renderer.render("item", ctx).into_element();
+                    return renderer
+                        .render(format!("item:{entry_index}:{entry_val}"), ctx)
+                        .flex_auto()
+                        .into_element();
                 }
                 view()
                     .flex_row()
