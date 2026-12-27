@@ -1,6 +1,6 @@
 [package]
 name = "nsh-m3"
-version = "0.3.0"
+version = "0.3.1"
 edition = "2024"
 description = "Material 3 Expressive (M3E) components and design system for Native Shell (NSH)"
 license = "MIT"
@@ -20,8 +20,8 @@ exclude = [
 [dependencies]
 material-colors = "0.5"
 md-icons = "0.4"
-nsh-core = "0.11"
-nsh-base = { version = "0.11", default-features = false }
+nsh-core = "0.11.1"
+nsh-base = { version = "0.11.1", default-features = false }
 
 [dev-dependencies]
 serde_json = "1"
