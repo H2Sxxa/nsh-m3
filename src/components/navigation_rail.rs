@@ -1,3 +1,5 @@
+use std::{cell::RefCell, rc::Rc};
+
 use crate::components::button::ButtonEvent;
 use crate::interaction::{Ripple, state_layer};
 use crate::theme::{ColorRole, Elevation, MotionToken, ShapeToken, TypographyToken, design, theme};
@@ -19,16 +21,34 @@ pub enum NavigationRailArrangement {
     Bottom,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct NavRailContext {
     expanded: Prop<bool>,
     forced_expanded: Option<bool>,
-    items: Signal<Vec<(ElementRef, Prop<bool>)>>,
+    items: Rc<RefCell<Vec<(ElementRef, Prop<bool>)>>>,
+    changed: Signal<u64>,
 }
 
 impl NavRailContext {
-    fn is_expanded(self) -> bool {
+    fn new(expanded: Prop<bool>, forced_expanded: Option<bool>) -> Self {
+        Self {
+            expanded,
+            forced_expanded,
+            items: Rc::new(RefCell::new(Vec::new())),
+            changed: signal(0u64),
+        }
+    }
+
+    fn is_expanded(&self) -> bool {
         self.forced_expanded.unwrap_or_else(|| self.expanded.get())
+    }
+
+    fn bump(&self) {
+        untracked(|| {
+            if let Some(n) = self.changed.try_get() {
+                self.changed.try_set(n.wrapping_add(1));
+            }
+        });
     }
 }
 
@@ -71,21 +91,26 @@ pub fn NavigationRail(
     props: NavigationRailProps,
     cx: Scope<NavigationRailEvent>,
 ) -> impl IntoElement {
-    let items = signal(Vec::<(ElementRef, Prop<bool>)>::new());
-    let ctx = NavRailContext {
-        expanded: props.expanded,
-        forced_expanded: None,
-        items,
-    };
-    provide_context(ctx);
+    let ctx = NavRailContext::new(props.expanded, None);
+    provide_context(ctx.clone());
 
     let make_sliding_pill = move |rail_ctx: NavRailContext| {
-        let active_target = move || {
-            rail_ctx.items.with(|list| {
-                list.iter()
+        let active_target = {
+            let rail_ctx = rail_ctx.clone();
+            move || {
+                let _ = rail_ctx.changed.try_get()?;
+                rail_ctx
+                    .items
+                    .borrow()
+                    .iter()
                     .find(|(_, selected)| selected.get())
                     .map(|(node, _)| *node)
-            })
+            }
+        };
+        let is_hidden = {
+            let rail_ctx = rail_ctx.clone();
+            let active_target = active_target.clone();
+            move || !rail_ctx.is_expanded() || active_target().is_none()
         };
         view()
             .absolute()
@@ -100,10 +125,7 @@ pub fn NavigationRail(
                 (!reduce_motion())
                     .then_some(LayoutTransition::spring(MotionToken::FastSpatial.spring()))
             })
-            .style_when(
-                move || !rail_ctx.is_expanded() || active_target().is_none(),
-                |s| s.hidden(),
-            )
+            .style_when(is_hidden, |s| s.hidden())
             .bg(|| theme().adaptive(|c| c.secondary_container))
     };
 
@@ -131,11 +153,7 @@ pub fn NavigationRail(
                         .into_element(),
                 );
             }
-            let collapsed_ctx = NavRailContext {
-                expanded: props.expanded,
-                forced_expanded: Some(false),
-                items: signal(Vec::new()),
-            };
+            let collapsed_ctx = NavRailContext::new(props.expanded, Some(false));
             provide_context(collapsed_ctx);
             Some(
                 view()
@@ -179,12 +197,8 @@ pub fn NavigationRail(
         let modal_overlay = when(
             move || props.expanded.get() || mounted.get(),
             move || {
-                let modal_ctx = NavRailContext {
-                    expanded: props.expanded,
-                    forced_expanded: Some(true),
-                    items: signal(Vec::new()),
-                };
-                provide_context(modal_ctx);
+                let modal_ctx = NavRailContext::new(props.expanded, Some(true));
+                provide_context(modal_ctx.clone());
                 let slide = animated_value(0.0);
                 let fade = animated_value(0.0);
                 let width = || (window().width.0 - 56.0).clamp(220.0, 360.0);
@@ -208,8 +222,11 @@ pub fn NavigationRail(
                             let exit = slide.spring(0.0, MotionToken::FastSpatial.spring());
                             fade.spring(0.0, MotionToken::FastEffects.spring());
                             spawn(async move {
-                                if exit.await && !props.expanded.get_untracked() {
-                                    mounted.set(false);
+                                if exit.await
+                                    && mounted.try_get().is_some()
+                                    && !props.expanded.get_untracked()
+                                {
+                                    mounted.try_set(false);
                                 }
                             });
                         }
@@ -376,7 +393,12 @@ pub struct NavigationRailSectionProps {
 #[component]
 pub fn NavigationRailSection(props: NavigationRailSectionProps) -> impl IntoElement {
     let ctx = use_context::<NavRailContext>();
-    let expanded = move || ctx.map(|c| c.is_expanded()).unwrap_or(false);
+    let rail_expanded = ctx.as_ref().map(|c| (c.expanded, c.forced_expanded));
+    let expanded = move || {
+        rail_expanded
+            .map(|(prop, forced)| forced.unwrap_or_else(|| prop.get()))
+            .unwrap_or(false)
+    };
 
     dynamic(move || {
         if expanded() {
@@ -442,16 +464,21 @@ pub fn NavigationRailItem(
     cx: Scope<ButtonEvent>,
 ) -> impl IntoElement {
     let ctx = use_context::<NavRailContext>();
+    let rail_expanded = ctx.as_ref().map(|c| (c.expanded, c.forced_expanded));
     let item_ref = element_ref();
     if let Some(rail) = ctx {
-        let selected = props.selected;
-        rail.items.update(|list| list.push((item_ref, selected)));
+        rail.items.borrow_mut().push((item_ref, props.selected));
         cleanup(move || {
-            rail.items.update(|list| list.retain(|(node, _)| *node != item_ref));
+            rail.items.borrow_mut().retain(|(node, _)| *node != item_ref);
+            rail.bump();
         });
     }
 
-    let expanded = move || ctx.map(|c| c.is_expanded()).unwrap_or(false);
+    let expanded = move || {
+        rail_expanded
+            .map(|(prop, forced)| forced.unwrap_or_else(|| prop.get()))
+            .unwrap_or(false)
+    };
     let ripple = Ripple::new(move || expanded() && !props.disabled.get());
     let scale_x = animated_value(if props.selected.get_untracked() {
         1.0

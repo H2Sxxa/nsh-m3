@@ -28,7 +28,7 @@ struct CarouselContext {
     viewport_w: Signal<f32>,
     /// Continuous scroll position in item-index units (`0.0 ..= (count - 1)`).
     position: Signal<f32>,
-    item_count: Signal<usize>,
+    item_count: Rc<std::cell::Cell<usize>>,
     snap_to: Rc<dyn Fn(f32)>,
 }
 
@@ -225,7 +225,7 @@ struct DragState {
 pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElement {
     let init_pos = props.active_index.get_untracked().unwrap_or(0) as f32;
     let position = signal(init_pos);
-    let item_count = signal(0usize);
+    let item_count = Rc::new(std::cell::Cell::new(0usize));
     let viewport_w = signal(600.0_f32);
     let drag = stored(DragState::default());
 
@@ -240,8 +240,9 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
     let animate_to: Rc<dyn Fn(f32)> = {
         let spring_state = Rc::clone(&spring_state);
         let spring_gen = Arc::clone(&spring_gen);
+        let item_count = Rc::clone(&item_count);
         Rc::new(move |target: f32| {
-            let max_idx = item_count.get_untracked().saturating_sub(1) as f32;
+            let max_idx = item_count.get().saturating_sub(1) as f32;
             let clamped = target.clamp(0.0, max_idx);
             if reduce_motion() {
                 spring_gen.fetch_add(1, Ordering::Relaxed);
@@ -278,9 +279,10 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
     {
         let spring_state = Rc::clone(&spring_state);
         let spring_gen = Arc::clone(&spring_gen);
+        let item_count = Rc::clone(&item_count);
         effect(move || {
             if let Some(idx) = props.active_index.get() {
-                let max_idx = item_count.get_untracked().saturating_sub(1) as f32;
+                let max_idx = item_count.get().saturating_sub(1) as f32;
                 let clamped = (idx as f32).clamp(0.0, max_idx);
                 if (position.get_untracked() - clamped).abs() > 0.01 {
                     let mut st = spring_state.borrow_mut();
@@ -306,27 +308,31 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
         gap: props.gap,
         viewport_w,
         position,
-        item_count,
+        item_count: Rc::clone(&item_count),
         snap_to: Rc::clone(&animate_to),
     });
 
     let last_idx = stored(init_pos.round() as u32);
-    effect(move || {
-        let max_idx = item_count.get_untracked().saturating_sub(1) as u32;
-        let cur = (position.get().round().max(0.0) as u32).min(max_idx);
-        let prev = last_idx.with(|v| {
-            let old = *v;
-            *v = cur;
-            old
+    {
+        let item_count = Rc::clone(&item_count);
+        effect(move || {
+            let max_idx = item_count.get().saturating_sub(1) as u32;
+            let cur = (position.get().round().max(0.0) as u32).min(max_idx);
+            let prev = last_idx.with(|v| {
+                let old = *v;
+                *v = cur;
+                old
+            });
+            if cur != prev {
+                cx.emit(CarouselEvent::Change(cur));
+            }
         });
-        if cur != prev {
-            cx.emit(CarouselEvent::Change(cur));
-        }
-    });
+    }
 
     let finish_drag = {
         let animate_to = Rc::clone(&animate_to);
         let spring_state = Rc::clone(&spring_state);
+        let item_count = Rc::clone(&item_count);
         move |vel_x: f32| {
             let was_drag = drag.with(|d| {
                 if !d.active {
@@ -341,7 +347,7 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
                 return;
             }
             let cur = position.get_untracked();
-            let max_idx = item_count.get_untracked().saturating_sub(1) as f32;
+            let max_idx = item_count.get().saturating_sub(1) as f32;
             // Fling velocity shifts target by +/-1 slide for snappy M3 swipe feel.
             let target = if vel_x < -280.0 {
                 (cur.floor() + 1.0).clamp(0.0, max_idx)
@@ -396,7 +402,7 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
             }
         })
         .on_responder_move(move |e: &ResponderEvent| {
-            let max_idx = item_count.get_untracked().saturating_sub(1) as f32;
+            let max_idx = item_count.get().saturating_sub(1) as f32;
             let stride = keyline_sizes(
                 props.variant.get_untracked(),
                 viewport_w.get_untracked(),
@@ -443,7 +449,7 @@ pub fn CarouselItem(props: CarouselItemProps) -> impl IntoElement {
     let my_index = ctx
         .as_ref()
         .map(|c| {
-            let idx = c.item_count.get_untracked();
+            let idx = c.item_count.get();
             c.item_count.set(idx + 1);
             idx
         })

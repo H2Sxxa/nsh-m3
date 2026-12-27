@@ -4,9 +4,8 @@ import {
 } from "nsh";
 import { Window } from "nsh/desktop";
 import {
-  Icon, AppBar, Card, IconButton, M3, NavigationRail, NavigationRailItem, NavigationRailSection,
-  Sidebar, SidebarGroup, SidebarItem, ThemeProvider, ThemeReveal, ThemeToggleButton,
-  type ColorRole, type ComponentDefaults,
+  Icon, AppBar, Card, IconButton, M3, NavigationRail, Sidebar, SidebarGroup, SidebarItem,
+  ThemeProvider, ThemeReveal, ThemeToggleButton, type ColorRole, type ComponentDefaults,
 } from "nsh-m3";
 import { outlined } from "../../src/icon/tsx";
 import GoogleSansFlex from "./fonts/GoogleSansFlex.woff2";
@@ -170,12 +169,9 @@ function Gallery() {
     current.set(page);
     menu.set(false);
   }
-  function Navigation() {
+  function NavigationItems() {
     return (
-      <Sidebar
-        testID="gallery-sidebar"
-        style={{ width: sidebarWidth(), height: "100%" }}
-      >
+      <>
         <SidebarItem
           label={homePage.title}
           icon={<Icon source={homePage.icon} />}
@@ -199,6 +195,16 @@ function Gallery() {
             ))}
           </SidebarGroup>
         ))}
+      </>
+    );
+  }
+  function Navigation() {
+    return (
+      <Sidebar
+        testID="gallery-sidebar"
+        style={{ width: sidebarWidth(), height: "100%" }}
+      >
+        <NavigationItems />
       </Sidebar>
     );
   }
@@ -296,25 +302,7 @@ function Gallery() {
               </IconButton>
             }
           >
-            <NavigationRailItem
-              label={homePage.title}
-              icon={<Icon source={homePage.icon} />}
-              selected={current() === homePage}
-              onPress={() => select(homePage)}
-            />
-            {groups.map((group) => (
-              <>
-                <NavigationRailSection label={group.title} />
-                {group.pages.map((page) => (
-                  <NavigationRailItem
-                    label={page.title}
-                    icon={<Icon source={page.icon} />}
-                    selected={current() === page}
-                    onPress={() => select(page)}
-                  />
-                ))}
-              </>
-            ))}
+            <NavigationItems />
           </NavigationRail>
         </If>
       </ThemeProvider>
