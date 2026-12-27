@@ -21,11 +21,13 @@ pub enum NavigationRailArrangement {
     Bottom,
 }
 
+type NavRailItemList = Rc<RefCell<Vec<(ElementRef, Prop<bool>)>>>;
+
 #[derive(Clone)]
 struct NavRailContext {
     expanded: Prop<bool>,
     forced_expanded: Option<bool>,
-    items: Rc<RefCell<Vec<(ElementRef, Prop<bool>)>>>,
+    items: NavRailItemList,
     changed: Signal<u64>,
 }
 
