@@ -226,7 +226,10 @@ pub fn SearchView(props: SearchViewProps, cx: Scope<SearchEvent>) -> impl IntoEl
                 .inset_0()
                 .items_center()
                 .justify_start()
-                .p(px(24.0))
+                .pt_safe_area_plus(px(24.0))
+                .pb_safe_area_plus(px(24.0))
+                .pl_safe_area_plus(px(24.0))
+                .pr_safe_area_plus(px(24.0))
                 .pointer_events(PointerEvents::BoxNone)
                 .child(
                     view()

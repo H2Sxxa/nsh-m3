@@ -102,7 +102,10 @@ pub fn Dialog(props: DialogProps, cx: Scope<DialogEvent>) -> impl IntoElement {
                         .inset_0()
                         .items_center()
                         .justify_center()
-                        .p(px(24.0))
+                        .pt_safe_area_plus(px(24.0))
+                        .pb_safe_area_plus(px(24.0))
+                        .pl_safe_area_plus(px(24.0))
+                        .pr_safe_area_plus(px(24.0))
                         .pointer_events(PointerEvents::BoxNone)
                         .child(
                             view()
@@ -173,53 +176,70 @@ pub fn Dialog(props: DialogProps, cx: Scope<DialogEvent>) -> impl IntoElement {
                         .on_layout(move |_: &Bounds<Points>| mounted.set(true))
                         .child(
                             view()
-                                .flex_row()
-                                .items_center()
-                                .h(px(56.0))
-                                .px(px(12.0))
-                                .gap(px(12.0))
+                                .flex_col()
+                                .flex_shrink_0()
+                                .w_full()
+                                .pt_safe_area()
+                                .pl_safe_area()
+                                .pr_safe_area()
                                 .bg(|| theme().adaptive(|c| c.surface_container_low))
                                 .child(
-                                    nsh_base::button()
-                                        .accessibility_label("Close")
-                                        .size(px(40.0))
-                                        .rounded_full()
+                                    view()
+                                        .flex_row()
                                         .items_center()
-                                        .justify_center()
-                                        .text_color(|| theme().adaptive(|c| c.on_surface))
-                                        .hover(|s| {
-                                            s.bg(|| {
-                                                state_layer(
-                                                    AdaptiveColor::TRANSPARENT,
-                                                    theme().adaptive(|c| c.on_surface),
-                                                    0.08,
-                                                )
-                                            })
-                                        })
-                                        .on_press(dismiss)
-                                        .child(icon::draw(icon::outlined::CLOSE).size(px(24.0))),
-                                )
-                                .child(
-                                    text(move || props.title.get().unwrap_or_default())
-                                        .flex_1()
-                                        .min_w(px(0.0))
-                                        .state_inline_style(|| {
-                                            design(|d| {
-                                                d.typography
-                                                    .resolve(TypographyToken::TitleLarge)
-                                                    .style()
-                                            })
-                                        }),
-                                )
-                                .child(props.actions.place(|slot| {
-                                    slot.flex_row().items_center().gap(px(8.0))
-                                })),
+                                        .h(px(56.0))
+                                        .px(px(12.0))
+                                        .gap(px(12.0))
+                                        .child(
+                                            nsh_base::button()
+                                                .accessibility_label("Close")
+                                                .size(px(40.0))
+                                                .rounded_full()
+                                                .items_center()
+                                                .justify_center()
+                                                .text_color(|| theme().adaptive(|c| c.on_surface))
+                                                .hover(|s| {
+                                                    s.bg(|| {
+                                                        state_layer(
+                                                            AdaptiveColor::TRANSPARENT,
+                                                            theme().adaptive(|c| c.on_surface),
+                                                            0.08,
+                                                        )
+                                                    })
+                                                })
+                                                .on_press(dismiss)
+                                                .child(icon::draw(icon::outlined::CLOSE).size(px(24.0))),
+                                        )
+                                        .child(
+                                            text(move || props.title.get().unwrap_or_default())
+                                                .flex_1()
+                                                .min_w(px(0.0))
+                                                .state_inline_style(|| {
+                                                    design(|d| {
+                                                        d.typography
+                                                            .resolve(TypographyToken::TitleLarge)
+                                                            .style()
+                                                    })
+                                                }),
+                                        )
+                                        .child(props.actions.place(|slot| {
+                                            slot.flex_row().items_center().gap(px(8.0))
+                                        })),
+                                ),
                         )
                         .child(
                             scroll()
                                 .flex_1()
                                 .min_h(px(0.0))
-                                .child(view().flex_col().p(px(24.0)).child(props.children)),
+                                .child(
+                                    view()
+                                        .flex_col()
+                                        .pt(px(24.0))
+                                        .pl_safe_area_plus(px(24.0))
+                                        .pr_safe_area_plus(px(24.0))
+                                        .pb_safe_area_plus(px(24.0))
+                                        .child(props.children),
+                                ),
                         )
                         .into_element(),
                 ),

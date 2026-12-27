@@ -219,6 +219,7 @@ function Gallery() {
         <AppBar
           testID="gallery-appbar"
           title="NSH M3"
+          class="pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
           navigation={
             <IconButton
               accessibilityLabel={navigationVisible() ? "Hide navigation" : "Open navigation"}
@@ -236,7 +237,11 @@ function Gallery() {
           </IconButton>
           <ThemeToggleButton />
         </AppBar>
-        <View ref={body} class="flex-1 flex-row" style={{ minHeight: 0, overflow: "hidden" }}>
+        <View
+          ref={body}
+          class="flex-1 flex-row pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)]"
+          style={{ minHeight: 0, overflow: "hidden" }}
+        >
           <If when={!compact()}>
             <View
               style={{ marginLeft: pinned() ? 0 : -sidebarWidth(), pointerEvents: pinned() ? "auto" : "none" }}

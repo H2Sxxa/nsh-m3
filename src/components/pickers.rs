@@ -1535,7 +1535,10 @@ pub fn DatePickerDialog(
                 .inset_0()
                 .items_center()
                 .justify_center()
-                .p(px(24.0))
+                .pt_safe_area_plus(px(24.0))
+                .pb_safe_area_plus(px(24.0))
+                .pl_safe_area_plus(px(24.0))
+                .pr_safe_area_plus(px(24.0))
                 .pointer_events(PointerEvents::BoxNone)
                 .child(
                     view()
@@ -1679,7 +1682,10 @@ pub fn TimePickerDialog(
                 .inset_0()
                 .items_center()
                 .justify_center()
-                .p(px(24.0))
+                .pt_safe_area_plus(px(24.0))
+                .pb_safe_area_plus(px(24.0))
+                .pl_safe_area_plus(px(24.0))
+                .pr_safe_area_plus(px(24.0))
                 .pointer_events(PointerEvents::BoxNone)
                 .child(
                     view()

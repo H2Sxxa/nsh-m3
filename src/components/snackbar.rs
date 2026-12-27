@@ -322,9 +322,12 @@ pub fn Snackbar(props: SnackbarProps, cx: Scope<SnackbarEvent>) -> impl IntoElem
             .on_layout(move |_: &Bounds<Points>| mounted.set(true));
 
             overlay()
-                .bottom(px(24.0))
+                .bottom_0()
                 .left_0()
                 .right_0()
+                .pb_safe_area_plus(px(24.0))
+                .pl_safe_area()
+                .pr_safe_area()
                 .items_center()
                 .pointer_events(PointerEvents::BoxNone)
                 .child(attach_swipe_dismiss(surface, swipe_x, move || {
@@ -603,7 +606,10 @@ pub fn SnackbarHost(props: SnackbarHostProps, cx: Scope<SnackbarHostEvent>) -> i
 
             overlay()
                 .inset_0()
-                .p(px(24.0))
+                .pt_safe_area_plus(px(24.0))
+                .pb_safe_area_plus(px(24.0))
+                .pl_safe_area_plus(px(24.0))
+                .pr_safe_area_plus(px(24.0))
                 .pointer_events(PointerEvents::BoxNone)
                 .style_with(move |s| match props.placement.get() {
                     SnackbarPlacement::BottomCenter => {

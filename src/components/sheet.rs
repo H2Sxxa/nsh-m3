@@ -173,8 +173,12 @@ pub fn BottomSheet(props: BottomSheetProps, cx: Scope<SheetEvent>) -> impl IntoE
                 .child(
                     view()
                         .flex_col()
-                        .px(px(24.0))
-                        .pb(px(24.0))
+                        .when(is_modal, |v| {
+                            v.pl_safe_area_plus(px(24.0))
+                                .pr_safe_area_plus(px(24.0))
+                                .pb_safe_area_plus(px(24.0))
+                        })
+                        .when(!is_modal, |v| v.px(px(24.0)).pb(px(24.0)))
                         .child(props.children),
                 );
 
@@ -324,10 +328,12 @@ pub fn SideSheet(props: SideSheetProps, cx: Scope<SheetEvent>) -> impl IntoEleme
                         .child(icon::draw(icon::outlined::CLOSE).size(px(22.0))),
                 );
 
+            let is_modal = props.modal.get_untracked();
             let panel = view()
                 .flex_col()
                 .w(move || px(width_fn()))
                 .h_full()
+                .when(is_modal, |v| v.pt_safe_area().pr_safe_area().pb_safe_area())
                 .rounded_l(px(design(|d| d.shapes.corner(ShapeToken::Large))))
                 .overflow_hidden()
                 .bg(|| theme().adaptive(|c| c.surface_container_low))
@@ -353,7 +359,7 @@ pub fn SideSheet(props: SideSheetProps, cx: Scope<SheetEvent>) -> impl IntoEleme
                         .border_color(|| theme().adaptive(|c| c.outline_variant))
                 }));
 
-            if props.modal.get_untracked() {
+            if is_modal {
                 let backdrop = overlay()
                     .inset_0()
                     .focusable(false)

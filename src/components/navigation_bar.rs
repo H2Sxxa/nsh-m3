@@ -36,24 +36,30 @@ pub fn NavigationBar(props: NavigationBarProps) -> impl IntoElement {
     view()
         .role(AccessibilityRole::Navigation)
         .optional_label(props.accessibility_label)
-        .flex_row()
-        .items_center()
-        .justify_around()
+        .flex_col()
+        .flex_shrink_0()
         .w_full()
-        .min_h(move || {
-            px(match props.layout.get() {
-                NavigationBarLayout::Vertical => 80.0,
-                NavigationBarLayout::Horizontal => 64.0,
-            })
-        })
-        .px(px(8.0))
-        .py(px(8.0))
-        .gap(px(4.0))
         .bg(|| theme().adaptive(|c| c.surface_container))
         .text_color(|| theme().adaptive(|c| c.on_surface_variant))
         .transition_colors()
         .ease_spring(MotionToken::DefaultEffects.spring())
-        .child(props.children)
+        .child(
+            view()
+                .flex_row()
+                .items_center()
+                .justify_around()
+                .w_full()
+                .min_h(move || {
+                    px(match props.layout.get() {
+                        NavigationBarLayout::Vertical => 80.0,
+                        NavigationBarLayout::Horizontal => 64.0,
+                    })
+                })
+                .px(px(8.0))
+                .py(px(8.0))
+                .gap(px(4.0))
+                .child(props.children),
+        )
 }
 
 /// Properties for [`NavigationBarItem`].

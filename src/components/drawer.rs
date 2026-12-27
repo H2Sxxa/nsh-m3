@@ -89,6 +89,9 @@ pub fn Drawer(props: DrawerProps, cx: Scope<DrawerEvent>) -> impl IntoElement {
                 .top_0()
                 .bottom(|| (keyboard_height() - safe_area().bottom).max(Points::ZERO))
                 .w(move || px(width()))
+                .pt_safe_area()
+                .pl_safe_area()
+                .pb_safe_area()
                 .flex_col()
                 .rounded_r(move || {
                     let drawer = options.get();
