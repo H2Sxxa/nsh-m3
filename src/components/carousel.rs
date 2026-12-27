@@ -174,6 +174,15 @@ fn step_snap_spring(
         if generation.load(Ordering::Relaxed) != my_gen {
             return;
         }
+        if reduce_motion() {
+            let mut st = st_rc.borrow_mut();
+            st.pos = st.target;
+            st.vel = 0.0;
+            let snapped = st.target;
+            drop(st);
+            position.set(snapped);
+            return;
+        }
         let spring = MotionToken::DefaultSpatial.spring();
         let now = Instant::now();
         let (next_pos, done) = {
@@ -267,12 +276,25 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
     }
 
     {
-        let animate_to = Rc::clone(&animate_to);
+        let spring_state = Rc::clone(&spring_state);
+        let spring_gen = Arc::clone(&spring_gen);
         effect(move || {
             if let Some(idx) = props.active_index.get() {
-                let target = idx as f32;
-                if (position.get_untracked() - target).abs() > 0.01 {
-                    animate_to(target);
+                let max_idx = item_count.get_untracked().saturating_sub(1) as f32;
+                let clamped = (idx as f32).clamp(0.0, max_idx);
+                if (position.get_untracked() - clamped).abs() > 0.01 {
+                    let mut st = spring_state.borrow_mut();
+                    st.pos = position.get_untracked();
+                    st.target = clamped;
+                    st.last_tick = Instant::now();
+                    let next_gen = spring_gen.fetch_add(1, Ordering::Relaxed) + 1;
+                    drop(st);
+                    step_snap_spring(
+                        Rc::clone(&spring_state),
+                        position,
+                        Arc::clone(&spring_gen),
+                        next_gen,
+                    );
                 }
             }
         });

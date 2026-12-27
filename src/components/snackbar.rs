@@ -515,7 +515,11 @@ pub fn SnackbarHost(props: SnackbarHostProps, cx: Scope<SnackbarHostEvent>) -> i
                                 started_at.set(None);
                                 if reduce_motion() {
                                     let id = id.clone();
-                                    queue.update(|list| list.retain(|e| e.id != id));
+                                    request_animation_frame(move |_| {
+                                        queue.update(|list| {
+                                            list.retain(|e| e.id != id || !e.dismissing);
+                                        });
+                                    });
                                 } else {
                                     let exit =
                                         progress.spring(0.0, MotionToken::FastEffects.spring());

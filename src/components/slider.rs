@@ -194,7 +194,7 @@ struct SpringState {
 
 fn step_slider_spring(
     state: Rc<RefCell<SpringState>>,
-    visual_fractions: Signal<(f32, f32)>,
+    visual_fractions: Signal<Option<(u64, (f32, f32))>>,
     generation: Arc<AtomicU64>,
     my_generation: u64,
 ) {
@@ -212,9 +212,8 @@ fn step_slider_spring(
                 pos: st.target_end_frac,
                 vel: 0.0,
             };
-            let snapped = (st.target_start_frac, st.target_end_frac);
             drop(st);
-            visual_fractions.set(snapped);
+            visual_fractions.set(None);
             return;
         }
 
@@ -230,8 +229,10 @@ fn step_slider_spring(
             let done = done_start && done_end;
             ((st.start.pos.clamp(0.0, 1.0), st.end.pos.clamp(0.0, 1.0)), done)
         };
-        visual_fractions.set(next_pair);
-        if !done {
+        if done {
+            visual_fractions.set(None);
+        } else {
+            visual_fractions.set(Some((my_generation, next_pair)));
             step_slider_spring(state, visual_fractions, generation, my_generation);
         }
     });
@@ -678,7 +679,7 @@ pub fn Slider(props: SliderProps, cx: Scope<SliderEvent>) -> impl IntoElement {
             scale.get_untracked(),
         ),
     );
-    let visual_fractions = signal((init_start, init_end));
+    let visual_fractions = signal(None::<(u64, (f32, f32))>);
     let spring_state = Rc::new(RefCell::new(SpringState {
         start: SpringAxis {
             pos: init_start,
@@ -712,7 +713,6 @@ pub fn Slider(props: SliderProps, cx: Scope<SliderEvent>) -> impl IntoElement {
                 st.end = SpringAxis { pos: te, vel: 0.0 };
                 drop(st);
                 spring_gen.fetch_add(1, Ordering::Relaxed);
-                visual_fractions.set((ts, te));
                 return;
             }
             let delta = (st.start.pos - ts).abs().max((st.end.pos - te).abs());
@@ -730,11 +730,17 @@ pub fn Slider(props: SliderProps, cx: Scope<SliderEvent>) -> impl IntoElement {
         });
     }
 
-    let effective_fractions = move || {
-        if reduce_motion() || drag_pending.get().is_some() {
-            target_fractions()
-        } else {
-            visual_fractions.get()
+    let effective_fractions = {
+        let spring_gen = Arc::clone(&spring_gen);
+        move || {
+            if reduce_motion() || drag_pending.get().is_some() {
+                return target_fractions();
+            }
+            let cur_gen = spring_gen.load(Ordering::Relaxed);
+            match visual_fractions.get() {
+                Some((gen_id, pair)) if gen_id == cur_gen => pair,
+                _ => target_fractions(),
+            }
         }
     };
 
@@ -761,30 +767,33 @@ pub fn Slider(props: SliderProps, cx: Scope<SliderEvent>) -> impl IntoElement {
     let metrics = move || props.size.get().metrics();
     let cross_extent = move || metrics().handle_length;
 
-    let track_canvas = canvas(move || {
-        let sz = measured.get();
-        let (f_start, f_end) = effective_fractions();
-        draw_slider(
-            sz.width.0,
-            sz.height.0,
-            axis,
-            metrics(),
-            current_value().is_range(),
-            f_start,
-            f_end,
-            min.get(),
-            max.get(),
-            step.get(),
-            props.wavy.get(),
-            props.playing.get(),
-            props.ticks.get(),
-            disabled.get(),
-            if should_animate() {
-                elapsed_ms.get()
-            } else {
-                0.0
-            },
-        )
+    let track_canvas = canvas({
+        let effective_fractions = effective_fractions.clone();
+        move || {
+            let sz = measured.get();
+            let (f_start, f_end) = effective_fractions();
+            draw_slider(
+                sz.width.0,
+                sz.height.0,
+                axis,
+                metrics(),
+                current_value().is_range(),
+                f_start,
+                f_end,
+                min.get(),
+                max.get(),
+                step.get(),
+                props.wavy.get(),
+                props.playing.get(),
+                props.ticks.get(),
+                disabled.get(),
+                if should_animate() {
+                    elapsed_ms.get()
+                } else {
+                    0.0
+                },
+            )
+        }
     })
     .absolute()
     .inset_0()
@@ -826,7 +835,7 @@ pub fn Slider(props: SliderProps, cx: Scope<SliderEvent>) -> impl IntoElement {
                     st.target_end_frac = pair.1;
                     drop(st);
                     spring_gen.fetch_add(1, Ordering::Relaxed);
-                    visual_fractions.set(pair);
+                    visual_fractions.set(None);
                 }
                 if controlled.get_untracked().is_none() {
                     internal.set(*next);
@@ -870,14 +879,17 @@ pub fn Slider(props: SliderProps, cx: Scope<SliderEvent>) -> impl IntoElement {
                 let num = if is_start { v.start() } else { v.end() };
                 format_value(num, step.get())
             };
-            let delta = move || {
-                let (vs, ve) = effective_fractions();
-                let (ts, te) = target_fractions();
-                let (vf, tf) = if is_start { (vs, ts) } else { (ve, te) };
-                let sz = measured.get();
-                match axis {
-                    Axis::Horizontal => (vf - tf) * sz.width.0,
-                    Axis::Vertical => (tf - vf) * sz.height.0,
+            let delta = {
+                let effective_fractions = effective_fractions.clone();
+                move || {
+                    let (vs, ve) = effective_fractions();
+                    let (ts, te) = target_fractions();
+                    let (vf, tf) = if is_start { (vs, ts) } else { (ve, te) };
+                    let sz = measured.get();
+                    match axis {
+                        Axis::Horizontal => (vf - tf) * sz.width.0,
+                        Axis::Vertical => (tf - vf) * sz.height.0,
+                    }
                 }
             };
             let handle_bar = view()
