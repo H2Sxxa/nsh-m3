@@ -4,8 +4,9 @@ import {
 } from "nsh";
 import { Window } from "nsh/desktop";
 import {
-  Icon, AppBar, Card, Drawer, IconButton, M3, Sidebar, SidebarGroup, SidebarItem, ThemeProvider,
-  ThemeReveal, ThemeToggleButton, type ColorRole, type ComponentDefaults,
+  Icon, AppBar, Card, IconButton, M3, NavigationRail, NavigationRailItem, NavigationRailSection,
+  Sidebar, SidebarGroup, SidebarItem, ThemeProvider, ThemeReveal, ThemeToggleButton,
+  type ColorRole, type ComponentDefaults,
 } from "nsh-m3";
 import { outlined } from "../../src/icon/tsx";
 import GoogleSansFlex from "./fonts/GoogleSansFlex.woff2";
@@ -163,7 +164,6 @@ function Gallery() {
     return {
       appBar: { containerColor },
       sidebar: { containerColor },
-      drawer: { containerColor },
     };
   });
   function select(page: Page) {
@@ -174,12 +174,7 @@ function Gallery() {
     return (
       <Sidebar
         testID="gallery-sidebar"
-        style={{ width: compact() ? "100%" : sidebarWidth(), height: "100%" }}
-        header={compact() ? (
-          <IconButton accessibilityLabel="Close navigation" onPress={() => menu.set(false)}>
-            <Icon source={outlined.CLOSE} />
-          </IconButton>
-        ) : null}
+        style={{ width: sidebarWidth(), height: "100%" }}
       >
         <SidebarItem
           label={homePage.title}
@@ -288,9 +283,39 @@ function Gallery() {
           </Card>
         </View>
         <If when={compact()}>
-          <Drawer open={menu()} accessibilityLabel="Navigation" onDismiss={() => menu.set(false)}>
-            <Navigation />
-          </Drawer>
+          <NavigationRail
+            modal
+            hideOnCollapse
+            expanded={menu()}
+            containerColor={shellSurface()}
+            accessibilityLabel="Navigation"
+            onDismiss={() => menu.set(false)}
+            header={
+              <IconButton accessibilityLabel="Close navigation" onPress={() => menu.set(false)}>
+                <Icon source={outlined.CLOSE} />
+              </IconButton>
+            }
+          >
+            <NavigationRailItem
+              label={homePage.title}
+              icon={<Icon source={homePage.icon} />}
+              selected={current() === homePage}
+              onPress={() => select(homePage)}
+            />
+            {groups.map((group) => (
+              <>
+                <NavigationRailSection label={group.title} />
+                {group.pages.map((page) => (
+                  <NavigationRailItem
+                    label={page.title}
+                    icon={<Icon source={page.icon} />}
+                    selected={current() === page}
+                    onPress={() => select(page)}
+                  />
+                ))}
+              </>
+            ))}
+          </NavigationRail>
         </If>
       </ThemeProvider>
     </ThemeReveal>

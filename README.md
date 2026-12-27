@@ -56,6 +56,10 @@ nsh package --target web # build static web bundle
 | :---: | :---: |
 | <img src="docs/assets/shapes.png" alt="35 M3E Shapes" width="100%" /> | <img src="docs/assets/hero-dark.png" alt="Dark Theme Gallery" width="100%" /> |
 
+| M3E NavigationBar & Expanded NavigationRail |
+| :---: |
+| <img src="docs/assets/navigation.png" alt="M3E NavigationBar & Expanded NavigationRail" width="100%" /> |
+
 ---
 
 ## Highlights
