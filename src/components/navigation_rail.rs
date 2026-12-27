@@ -1,39 +1,311 @@
 use crate::components::button::ButtonEvent;
 use crate::interaction::{Ripple, state_layer};
-use crate::theme::{ColorRole, MotionToken, TypographyToken, design, theme};
-use nsh_core::{TransformKind, element::LayoutTransition, prelude::*};
+use crate::theme::{ColorRole, Elevation, MotionToken, ShapeToken, TypographyToken, design, theme};
+use nsh_core::{
+    TransformKind,
+    element::{LayoutTransition, StyleRefinement},
+    prelude::*,
+};
+
+/// Vertical alignment of destinations inside a [`NavigationRail`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PropEnum)]
+pub enum NavigationRailArrangement {
+    /// Align destinations to the top below the header (default).
+    #[default]
+    Top,
+    /// Center destinations vertically within the available rail height.
+    Center,
+    /// Align destinations to the bottom of the rail.
+    Bottom,
+}
 
 #[derive(Clone, Copy)]
 struct NavRailContext {
     expanded: Prop<bool>,
+    forced_expanded: Option<bool>,
     items: Signal<Vec<(ElementRef, Prop<bool>)>>,
+}
+
+impl NavRailContext {
+    fn is_expanded(self) -> bool {
+        self.forced_expanded.unwrap_or_else(|| self.expanded.get())
+    }
+}
+
+/// Events emitted by [`NavigationRail`].
+#[derive(Debug, Clone, PartialEq, Event)]
+pub enum NavigationRailEvent {
+    /// Escape, system back, or a press on the backdrop requested dismissal of a modal navigation rail.
+    Dismiss,
 }
 
 /// Properties for [`NavigationRail`].
 #[derive(Debug, Clone, PartialEq, Props)]
 pub struct NavigationRailProps {
-    /// Expand the rail into an M3 Expressive `ExpandedNavigationRail` (240dp wide with horizontal pill items).
+    /// Expand the rail into an M3 Expressive Expanded Navigation Rail (240dp inline, or modal overlay when `modal` is `true`).
     #[prop(default)]
     pub expanded: Prop<bool>,
-    /// Background color role, `surfaceContainerLow` by default.
+    /// Present the expanded state as an M3 Expressive Modal Navigation Rail over content with a dimmed scrim.
+    #[prop(default)]
+    pub modal: Prop<bool>,
+    /// When `modal` is `true`, hide the rail completely while collapsed instead of keeping the 96dp collapsed rail visible.
+    #[prop(default)]
+    pub hide_on_collapse: Prop<bool>,
+    /// Vertical alignment of destinations (`top`, `center`, `bottom`).
+    #[prop(default)]
+    pub arrangement: Prop<NavigationRailArrangement>,
+    /// Background color role, `surfaceContainerLow` (standard) or `surfaceContainer` (modal expanded) by default.
     pub container_color: Prop<Option<ColorRole>>,
-    /// Optional header slot above destinations (e.g. expand toggle button or FAB).
+    /// Optional header slot above destinations (e.g. menu toggle button or FAB).
     pub header: Prop<Option<Slot>>,
     /// Accessible label for the navigation rail.
     pub accessibility_label: Prop<Option<SharedString>>,
-    /// [`NavigationRailItem`] destinations.
+    /// [`NavigationRailItem`] destinations and optional [`NavigationRailSection`] headers.
     pub children: Prop<Children>,
 }
 
-/// An M3 Expressive Navigation Rail that smoothly toggles between collapsed (80dp) and expanded (240dp) modes,
-/// with a vertically sliding spring highlight pill in expanded mode.
+/// An M3 Expressive Navigation Rail supporting Standard (inline 96dp collapsed ↔ 240dp expanded)
+/// and Modal (leading-edge overlay with scrim, safe-area insets, and optional `hideOnCollapse`) configurations.
 #[component]
-pub fn NavigationRail(props: NavigationRailProps) -> impl IntoElement {
+pub fn NavigationRail(
+    props: NavigationRailProps,
+    cx: Scope<NavigationRailEvent>,
+) -> impl IntoElement {
     let items = signal(Vec::<(ElementRef, Prop<bool>)>::new());
-    provide_context(NavRailContext {
+    let ctx = NavRailContext {
         expanded: props.expanded,
+        forced_expanded: None,
         items,
-    });
+    };
+    provide_context(ctx);
+
+    let make_sliding_pill = move |rail_ctx: NavRailContext| {
+        let active_target = move || {
+            rail_ctx.items.with(|list| {
+                list.iter()
+                    .find(|(_, selected)| selected.get())
+                    .map(|(node, _)| *node)
+            })
+        };
+        view()
+            .absolute()
+            .left_0()
+            .right_0()
+            .h(px(56.0))
+            .rounded(px(28.0))
+            .pointer_events(PointerEvents::None)
+            .accessibility_elements_hidden(true)
+            .follow(active_target)
+            .follow_transition(move || {
+                (!reduce_motion())
+                    .then_some(LayoutTransition::spring(MotionToken::FastSpatial.spring()))
+            })
+            .style_when(
+                move || !rail_ctx.is_expanded() || active_target().is_none(),
+                |s| s.hidden(),
+            )
+            .bg(|| theme().adaptive(|c| c.secondary_container))
+    };
+
+    let apply_arrangement = move |s: StyleRefinement| match props.arrangement.get() {
+        NavigationRailArrangement::Top => s.justify_start(),
+        NavigationRailArrangement::Center => s.justify_center(),
+        NavigationRailArrangement::Bottom => s.justify_end(),
+    };
+
+    if props.modal.get_untracked() {
+        let mounted = signal(false);
+        let hide_on_collapse = props.hide_on_collapse;
+
+        let inline_collapsed = dynamic(move || {
+            if hide_on_collapse.get() {
+                return None;
+            }
+            if props.expanded.get() || mounted.get() {
+                // Keep the 96dp slot reserved behind the modal scrim so the layout grid does not shift.
+                return Some(
+                    view()
+                        .w(px(96.0))
+                        .flex_shrink_0()
+                        .accessibility_elements_hidden(true)
+                        .into_element(),
+                );
+            }
+            let collapsed_ctx = NavRailContext {
+                expanded: props.expanded,
+                forced_expanded: Some(false),
+                items: signal(Vec::new()),
+            };
+            provide_context(collapsed_ctx);
+            Some(
+                view()
+                    .role(AccessibilityRole::Navigation)
+                    .optional_label(props.accessibility_label)
+                    .flex_col()
+                    .flex_shrink_0()
+                    .overflow_hidden()
+                    .w(px(96.0))
+                    .px(px(12.0))
+                    .py(px(16.0))
+                    .gap(px(16.0))
+                    .bg(move || {
+                        props
+                            .container_color
+                            .get()
+                            .unwrap_or(ColorRole::SurfaceContainerLow)
+                            .resolve()
+                    })
+                    .text_color(|| theme().adaptive(|c| c.on_surface_variant))
+                    .transition_colors()
+                    .ease_spring(MotionToken::DefaultEffects.spring())
+                    .child(
+                        props
+                            .header
+                            .place(|slot| slot.flex_col().items_center().gap(px(8.0)).pb(px(8.0))),
+                    )
+                    .child(
+                        view()
+                            .relative()
+                            .flex_1()
+                            .flex_col()
+                            .gap(px(4.0))
+                            .style_with(apply_arrangement)
+                            .child(props.children),
+                    )
+                    .into_element(),
+            )
+        });
+
+        let modal_overlay = when(
+            move || props.expanded.get() || mounted.get(),
+            move || {
+                let modal_ctx = NavRailContext {
+                    expanded: props.expanded,
+                    forced_expanded: Some(true),
+                    items: signal(Vec::new()),
+                };
+                provide_context(modal_ctx);
+                let slide = animated_value(0.0);
+                let fade = animated_value(0.0);
+                let width = || (window().width.0 - 56.0).clamp(220.0, 360.0);
+                let distance = animated_value(width());
+                effect(move || distance.set(width()));
+                let offset = slide.interpolate(&[0.0, 1.0], &[-1.0, 0.0]).mul(&distance);
+
+                effect(move || {
+                    let open = props.expanded.get();
+                    if reduce_motion() {
+                        slide.set(if open { 1.0 } else { 0.0 });
+                        fade.set(if open { 1.0 } else { 0.0 });
+                        if !open {
+                            untracked(|| mounted.set(false));
+                        }
+                    } else if mounted.get() {
+                        if open {
+                            slide.spring(1.0, MotionToken::DefaultSpatial.spring());
+                            fade.spring(1.0, MotionToken::DefaultEffects.spring());
+                        } else {
+                            let exit = slide.spring(0.0, MotionToken::FastSpatial.spring());
+                            fade.spring(0.0, MotionToken::FastEffects.spring());
+                            spawn(async move {
+                                if exit.await && !props.expanded.get_untracked() {
+                                    mounted.set(false);
+                                }
+                            });
+                        }
+                    }
+                });
+
+                let dismiss = move || {
+                    if props.expanded.get_untracked() {
+                        cx.emit(NavigationRailEvent::Dismiss);
+                    }
+                };
+
+                let backdrop = overlay()
+                    .inset_0()
+                    .focusable(false)
+                    .accessibility_elements_hidden(true)
+                    .bg(|| theme().adaptive(|c| c.scrim).opacity(0.32))
+                    .bind_opacity(&fade)
+                    .on_press(dismiss);
+
+                let panel = overlay()
+                    .role(AccessibilityRole::Navigation)
+                    .optional_label(props.accessibility_label)
+                    .left_0()
+                    .top_0()
+                    .bottom(|| (keyboard_height() - safe_area().bottom).max(Points::ZERO))
+                    .w(move || px(width()))
+                    .pt_safe_area()
+                    .pl_safe_area()
+                    .pb_safe_area()
+                    .flex_col()
+                    .rounded_r(px(design(|d| d.shapes.corner(ShapeToken::Large))))
+                    .overflow_hidden()
+                    .bg(move || {
+                        props
+                            .container_color
+                            .get()
+                            .unwrap_or(ColorRole::SurfaceContainer)
+                            .resolve()
+                    })
+                    .text_color(|| theme().adaptive(|c| c.on_surface_variant))
+                    .state_inline_style(|| Elevation::Level2.surface_style())
+                    .transition_colors()
+                    .ease_spring(MotionToken::DefaultEffects.spring())
+                    .bind_translate_x(&offset)
+                    .on_layout(move |_: &Bounds<Points>| mounted.set(true))
+                    .child(
+                        view()
+                            .flex_1()
+                            .min_h(px(0.0))
+                            .flex_col()
+                            .px(px(16.0))
+                            .py(px(16.0))
+                            .gap(px(16.0))
+                            .child(props.header.place(|slot| {
+                                slot.flex_col().items_start().gap(px(8.0)).pb(px(8.0))
+                            }))
+                            .child(
+                                scroll().flex_1().min_h(px(0.0)).child(
+                                    view()
+                                        .relative()
+                                        .flex_col()
+                                        .gap(px(4.0))
+                                        .style_with(apply_arrangement)
+                                        .child(make_sliding_pill(modal_ctx))
+                                        .child(props.children),
+                                ),
+                            ),
+                    );
+
+                nsh_base::dialog()
+                    .label(move || {
+                        props
+                            .accessibility_label
+                            .get()
+                            .unwrap_or_else(|| SharedString::from("Navigation"))
+                    })
+                    .status_bar_translucent(true)
+                    .animation(nsh_core::ModalAnimation::None)
+                    .close_on_escape(false)
+                    .close_on_swipe(false)
+                    .close_on_backdrop_press(false)
+                    .auto_focus(true)
+                    .on_cancel(dismiss)
+                    .child(backdrop)
+                    .child(panel)
+            },
+        );
+
+        return view()
+            .flex_shrink_0()
+            .child(inline_collapsed)
+            .child(modal_overlay)
+            .into_element();
+    }
+
     let rail_ref = element_ref();
     let initialized = std::cell::Cell::new(false);
 
@@ -46,32 +318,6 @@ pub fn NavigationRail(props: NavigationRailProps) -> impl IntoElement {
         }
     });
 
-    let active_target = move || {
-        items.with(|list| {
-            list.iter()
-                .find(|(_, selected)| selected.get())
-                .map(|(node, _)| *node)
-        })
-    };
-
-    let sliding_pill = view()
-        .absolute()
-        .left_0()
-        .right_0()
-        .h(px(48.0))
-        .rounded(px(24.0))
-        .pointer_events(PointerEvents::None)
-        .accessibility_elements_hidden(true)
-        .follow(active_target)
-        .follow_transition(move || {
-            (!reduce_motion()).then_some(LayoutTransition::spring(MotionToken::FastSpatial.spring()))
-        })
-        .style_when(
-            move || !props.expanded.get() || active_target().is_none(),
-            |s| s.hidden(),
-        )
-        .bg(|| theme().adaptive(|c| c.secondary_container));
-
     view()
         .element_ref(&rail_ref)
         .role(AccessibilityRole::Navigation)
@@ -79,10 +325,10 @@ pub fn NavigationRail(props: NavigationRailProps) -> impl IntoElement {
         .flex_col()
         .flex_shrink_0()
         .overflow_hidden()
-        .w(move || px(if props.expanded.get() { 240.0 } else { 80.0 }))
+        .w(move || px(if props.expanded.get() { 240.0 } else { 96.0 }))
         .px(px(12.0))
-        .py(px(12.0))
-        .gap(px(12.0))
+        .py(px(16.0))
+        .gap(px(16.0))
         .bg(move || {
             props
                 .container_color
@@ -93,19 +339,80 @@ pub fn NavigationRail(props: NavigationRailProps) -> impl IntoElement {
         .text_color(|| theme().adaptive(|c| c.on_surface_variant))
         .transition_colors()
         .ease_spring(MotionToken::DefaultEffects.spring())
-        .child(
-            props
-                .header
-                .place(|slot| slot.flex_col().items_start().gap(px(8.0)).pb(px(4.0))),
-        )
+        .child(props.header.place(move |slot| {
+            slot.flex_col()
+                .gap(px(8.0))
+                .pb(px(8.0))
+                .style_with(move |s| {
+                    if props.expanded.get() {
+                        s.items_start()
+                    } else {
+                        s.items_center()
+                    }
+                })
+        }))
         .child(
             view()
                 .relative()
+                .flex_1()
                 .flex_col()
                 .gap(px(4.0))
-                .child(sliding_pill)
+                .style_with(apply_arrangement)
+                .child(make_sliding_pill(ctx))
                 .child(props.children),
         )
+        .into_element()
+}
+
+/// Properties for [`NavigationRailSection`].
+#[derive(Debug, Clone, PartialEq, Props)]
+pub struct NavigationRailSectionProps {
+    /// Section heading displayed when the parent [`NavigationRail`] is expanded.
+    pub label: Prop<SharedString>,
+}
+
+/// An M3 Expressive section header inside a [`NavigationRail`].
+/// Renders a title in expanded mode and collapses to a subtle divider in collapsed mode.
+#[component]
+pub fn NavigationRailSection(props: NavigationRailSectionProps) -> impl IntoElement {
+    let ctx = use_context::<NavRailContext>();
+    let expanded = move || ctx.map(|c| c.is_expanded()).unwrap_or(false);
+
+    dynamic(move || {
+        if expanded() {
+            Some(
+                view()
+                    .w_full()
+                    .px(px(16.0))
+                    .pt(px(12.0))
+                    .pb(px(4.0))
+                    .child(
+                        text(props.label)
+                            .number_of_lines(1)
+                            .text_color(|| theme().adaptive(|c| c.on_surface_variant))
+                            .state_inline_style(|| {
+                                design(|d| d.text_style(TypographyToken::TitleSmall).style())
+                            }),
+                    )
+                    .into_element(),
+            )
+        } else {
+            Some(
+                view()
+                    .w_full()
+                    .py(px(8.0))
+                    .items_center()
+                    .accessibility_elements_hidden(true)
+                    .child(
+                        view()
+                            .w(px(32.0))
+                            .h(px(1.0))
+                            .bg(|| theme().adaptive(|c| c.outline_variant)),
+                    )
+                    .into_element(),
+            )
+        }
+    })
 }
 
 /// Properties for [`NavigationRailItem`].
@@ -121,6 +428,11 @@ pub struct NavigationRailItemProps {
     /// Disable interaction.
     #[prop(default)]
     pub disabled: Prop<bool>,
+    /// Optional numeric badge count (e.g. unread items).
+    pub badge_count: Prop<Option<u32>>,
+    /// Show a small dot badge when `badgeCount` is not set.
+    #[prop(default)]
+    pub badge_dot: Prop<bool>,
 }
 
 /// A destination inside a [`NavigationRail`], adapting automatically between collapsed and expanded layouts.
@@ -139,7 +451,7 @@ pub fn NavigationRailItem(
         });
     }
 
-    let expanded = move || ctx.map(|c| c.expanded.get()).unwrap_or(false);
+    let expanded = move || ctx.map(|c| c.is_expanded()).unwrap_or(false);
     let ripple = Ripple::new(move || expanded() && !props.disabled.get());
     let scale_x = animated_value(if props.selected.get_untracked() {
         1.0
@@ -171,6 +483,90 @@ pub fn NavigationRailItem(
         }
     };
 
+    let make_icon_badge = move || {
+        dynamic(move || {
+            if expanded() {
+                return None;
+            }
+            if let Some(count) = props.badge_count.get() {
+                let text_val = if count > 999 {
+                    SharedString::from("999+")
+                } else {
+                    SharedString::from(count.to_string())
+                };
+                Some(
+                    view()
+                        .absolute()
+                        .top(px(-4.0))
+                        .right(px(-8.0))
+                        .h(px(16.0))
+                        .min_w(px(16.0))
+                        .px(px(4.0))
+                        .rounded_full()
+                        .items_center()
+                        .justify_center()
+                        .bg(|| theme().adaptive(|c| c.error))
+                        .text_color(|| theme().adaptive(|c| c.on_error))
+                        .child(text(text_val).state_inline_style(|| {
+                            design(|d| d.text_style(TypographyToken::LabelSmall).style())
+                        })),
+                )
+            } else if props.badge_dot.get() {
+                Some(
+                    view()
+                        .absolute()
+                        .top(px(-1.0))
+                        .right(px(-2.0))
+                        .size(px(6.0))
+                        .rounded_full()
+                        .bg(|| theme().adaptive(|c| c.error)),
+                )
+            } else {
+                None
+            }
+        })
+    };
+
+    let make_trailing_badge = move || {
+        dynamic(move || {
+            if !expanded() {
+                return None;
+            }
+            if let Some(count) = props.badge_count.get() {
+                let text_val = if count > 999 {
+                    SharedString::from("999+")
+                } else {
+                    SharedString::from(count.to_string())
+                };
+                Some(
+                    view()
+                        .flex_shrink_0()
+                        .h(px(20.0))
+                        .min_w(px(20.0))
+                        .px(px(6.0))
+                        .rounded_full()
+                        .items_center()
+                        .justify_center()
+                        .bg(|| theme().adaptive(|c| c.error))
+                        .text_color(|| theme().adaptive(|c| c.on_error))
+                        .child(text(text_val).state_inline_style(|| {
+                            design(|d| d.text_style(TypographyToken::LabelSmall).style())
+                        })),
+                )
+            } else if props.badge_dot.get() {
+                Some(
+                    view()
+                        .flex_shrink_0()
+                        .size(px(8.0))
+                        .rounded_full()
+                        .bg(|| theme().adaptive(|c| c.error)),
+                )
+            } else {
+                None
+            }
+        })
+    };
+
     let button = nsh_base::button()
         .group()
         .disabled(props.disabled)
@@ -184,16 +580,18 @@ pub fn NavigationRailItem(
             if expanded() {
                 s.flex_row()
                     .items_center()
-                    .h(px(48.0))
+                    .h(px(56.0))
                     .px(px(16.0))
                     .gap(px(12.0))
-                    .rounded(px(24.0))
+                    .rounded(px(28.0))
                     .text_color(fg())
             } else {
                 s.flex_col()
                     .items_center()
                     .justify_center()
-                    .py(px(6.0))
+                    .min_h(px(64.0))
+                    .pt(px(6.0))
+                    .pb(px(4.0))
                     .gap(px(4.0))
                     .rounded(px(0.0))
                     .text_color(fg())
@@ -281,11 +679,20 @@ pub fn NavigationRailItem(
                             })
                         }),
                 )
-                .child(props.icon.place(|slot| slot.size(px(22.0)))),
+                .child(
+                    view()
+                        .relative()
+                        .size(px(22.0))
+                        .items_center()
+                        .justify_center()
+                        .child(props.icon.place(|slot| slot.size(px(22.0))))
+                        .child(make_icon_badge()),
+                ),
         )
         .child(
             text(props.label)
                 .number_of_lines(1)
+                .style_when(expanded, |s| s.flex_1().min_w(px(0.0)))
                 .state_inline_style(move || {
                     let token = if expanded() {
                         TypographyToken::LabelLarge
@@ -302,7 +709,8 @@ pub fn NavigationRailItem(
                         .style()
                     })
                 }),
-        );
+        )
+        .child(make_trailing_badge());
 
     view().element_ref(&item_ref).w_full().child(ripple.attach(button))
 }

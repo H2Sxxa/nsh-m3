@@ -32,6 +32,7 @@ pub use components::chip::{Chip, ChipEvent, ChipProps, ChipVariant, chip};
 pub use components::combobox::{Combobox, ComboboxEvent, ComboboxProps, combobox};
 pub use components::dialog::{Dialog, DialogEvent, DialogProps, DialogVariant, dialog};
 pub use components::divider::{Divider, DividerInset, DividerOrientation, DividerProps, divider};
+#[allow(deprecated)]
 pub use components::drawer::{Drawer, DrawerEvent, DrawerProps, drawer};
 pub use components::fab::{
     ExtendedFab, ExtendedFabProps, Fab, FabMenu, FabMenuEvent, FabMenuItem, FabMenuItemProps,
@@ -54,8 +55,9 @@ pub use components::navigation_bar::{
     NavigationBarProps, navigation_bar, navigation_bar_item,
 };
 pub use components::navigation_rail::{
-    NavigationRail, NavigationRailItem, NavigationRailItemProps, NavigationRailProps,
-    navigation_rail, navigation_rail_item,
+    NavigationRail, NavigationRailArrangement, NavigationRailEvent, NavigationRailItem,
+    NavigationRailItemProps, NavigationRailProps, NavigationRailSection,
+    NavigationRailSectionProps, navigation_rail, navigation_rail_item, navigation_rail_section,
 };
 pub use components::pickers::{
     DatePicker, DatePickerDialog, DatePickerDialogProps, DatePickerEvent, DatePickerMode,
@@ -112,6 +114,7 @@ pub use shape::{MaterialShape, SpinnerShape};
 use nsh_core::prelude::{Registry, native_module};
 
 /// Components exported to TSX as `nsh-m3`.
+#[allow(deprecated)]
 #[native_module("nsh-m3")]
 fn native(registry: &mut Registry) {
     registry
@@ -158,6 +161,7 @@ fn native(registry: &mut Registry) {
         .register::<NavigationBarItem>()
         .register::<NavigationRail>()
         .register::<NavigationRailItem>()
+        .register::<NavigationRailSection>()
         .register::<RadioGroup>()
         .register::<RadioButton>()
         .register::<SearchBar>()

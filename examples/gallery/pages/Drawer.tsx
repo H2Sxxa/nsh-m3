@@ -1,5 +1,5 @@
-import { signal } from "nsh";
-import { Icon, AppBar, Drawer, IconButton, Sidebar, SidebarItem } from "nsh-m3";
+import { signal, Text } from "nsh";
+import { Icon, AppBar, Drawer, IconButton, M3, Sidebar, SidebarItem } from "nsh-m3";
 import { outlined } from "../../../src/icon/tsx";
 import { Section } from "../shared";
 
@@ -8,11 +8,14 @@ export function DrawerPage() {
   const folder = signal("Inbox");
   return (
     <Section
-      title="Modal navigation"
+      title="Modal navigation (Deprecated in M3E)"
       code={() =>
         `<Drawer open={${open()}} accessibilityLabel="Folders" onDismiss={() => open.set(false)}>\n  <Sidebar style={{ width: "100%", height: "100%" }}>\n    <SidebarItem label="${folder()}" selected onPress={() => open.set(false)} />\n  </Sidebar>\n</Drawer>`
       }
     >
+      <Text class="text-m3-on-surface-variant" style={M3.typography("bodyMedium")}>
+        Deprecated in Material 3 Expressive. Prefer NavigationRail (expanded / modal) for adaptive navigation across breakpoints.
+      </Text>
       <AppBar
         title={folder()}
         navigation={

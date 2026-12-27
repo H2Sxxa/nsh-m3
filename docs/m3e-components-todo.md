@@ -34,8 +34,8 @@ Implementation checklist tracking `nsh-m3`'s coverage of the Material 3 & Materi
 ## 2. Navigation
 
 - [x] **AppBar (Top App Bar)** *(M3E Upgraded)* — Small / CenterAligned / Medium / Large variants, subtitle, and spring collapse (`src/components/app_bar.rs`)
-- [x] **Navigation Drawer** *(M3 Core)* — Modal drawer (`src/components/drawer.rs`)
-- [x] **Sidebar / Navigation Rail** *(M3E Upgraded)* — `Sidebar` and collapsible/expandable `NavigationRail` with sliding active pill (`src/components/sidebar.rs`, `src/components/navigation_rail.rs`)
+- [x] **Navigation Drawer** *(Deprecated in M3E)* — Modal drawer (`src/components/drawer.rs`); use expanded/modal `NavigationRail` instead
+- [x] **Sidebar / Navigation Rail** *(M3E Upgraded)* — `Sidebar` and Standard/Modal `NavigationRail` (96dp collapsed ↔ expanded, `hideOnCollapse`, `NavigationRailSection`, badges, vertical arrangement, sliding active pill) (`src/components/sidebar.rs`, `src/components/navigation_rail.rs`)
 - [x] **Toolbar** *(M3E New)* — Floating (horizontal/vertical) and Docked toolbars in Standard & Vibrant colorways (`src/components/toolbar.rs`)
 - [x] **Navigation Bar** *(M3E Upgraded)* — Bottom navigation bar with vertical/horizontal item layouts and spring indicator (`src/components/navigation_bar.rs`)
 - [x] **Tabs** *(M3 Core)* — Primary & Secondary tabs with spring-sliding indicator (`src/components/tabs.rs`)

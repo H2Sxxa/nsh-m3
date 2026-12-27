@@ -1,7 +1,16 @@
+#![allow(deprecated)]
+
 use crate::theme::{ColorRole, DrawerDefaults, MotionToken, ShapeToken, design, theme};
 use nsh_core::prelude::*;
 
 /// A controlled navigation drawer.
+///
+/// **Deprecated:** Material 3 Expressive recommends [`crate::NavigationRail`]
+/// (`expanded` / `modal`) instead of a navigation drawer.
+#[deprecated(
+    since = "0.3.2",
+    note = "Material 3 Expressive recommends NavigationRail (expanded/modal) instead."
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Props)]
 pub struct DrawerProps {
     /// Background role, surfaceContainerLow by default.
@@ -19,6 +28,12 @@ pub struct DrawerProps {
 }
 
 /// Requests from a modal drawer.
+///
+/// **Deprecated:** Material 3 Expressive recommends [`crate::NavigationRailEvent`] instead.
+#[deprecated(
+    since = "0.3.2",
+    note = "Material 3 Expressive recommends NavigationRail (expanded/modal) instead."
+)]
 #[derive(Debug, Clone, PartialEq, Event)]
 pub enum DrawerEvent {
     /// Escape, system back, or a press on the backdrop requested dismissal.
@@ -26,6 +41,14 @@ pub enum DrawerEvent {
 }
 
 /// A left-edge modal panel with native focus handling and a dimmed backdrop.
+///
+/// **Deprecated:** Material 3 Expressive no longer recommends the navigation drawer.
+/// Use [`crate::NavigationRail`] with `expanded` / `modal` instead.
+#[deprecated(
+    since = "0.3.2",
+    note = "Material 3 Expressive recommends NavigationRail (expanded/modal) instead."
+)]
+#[allow(deprecated)]
 #[component]
 pub fn Drawer(props: DrawerProps, cx: Scope<DrawerEvent>) -> impl IntoElement {
     // Keep the modal and its focus scope alive until the exit spring settles.

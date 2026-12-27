@@ -1,7 +1,7 @@
 import { signal, Text, View } from "nsh";
 import {
   Button, Icon, IconButton, List, ListItem, M3, NavigationBar, NavigationBarItem,
-  NavigationRail, NavigationRailItem, SearchBar, SearchView, Tab, Tabs,
+  NavigationRail, NavigationRailItem, NavigationRailSection, SearchBar, SearchView, Tab, Tabs,
 } from "nsh-m3";
 import { outlined } from "../../../src/icon/tsx";
 import { row, Section } from "../shared";
@@ -10,6 +10,7 @@ export function NavigationM3EPage() {
   const tab = signal(0);
   const nav = signal(0);
   const railExpanded = signal(false);
+  const modalRailExpanded = signal(false);
   const query = signal("");
   const searchOpen = signal(false);
 
@@ -54,8 +55,10 @@ export function NavigationM3EPage() {
       </Section>
 
       <Section
-        title="NavigationRail (Collapsed & Expanded)"
-        code={() => `<NavigationRail expanded={${railExpanded()}}>...</NavigationRail>`}
+        title="NavigationRail (M3E Standard & Modal)"
+        code={() =>
+          `<NavigationRail expanded={${railExpanded()}}>\n  <NavigationRailSection label="Workspace" />\n  <NavigationRailItem label="Inbox" badgeCount={4} selected />\n</NavigationRail>\n<NavigationRail modal hideOnCollapse expanded={${modalRailExpanded()}} onDismiss={() => setOpen(false)}>...</NavigationRail>`
+        }
       >
         <View style={{ ...row, alignItems: "stretch", gap: 16 }}>
           <NavigationRail
@@ -67,15 +70,41 @@ export function NavigationM3EPage() {
             }
           >
             <NavigationRailItem label="Home" icon={<Icon source={outlined.HOME} size={22} />} selected={nav() === 0} onPress={() => nav.set(0)} />
-            <NavigationRailItem label="Inbox" icon={<Icon source={outlined.MAIL} size={22} />} selected={nav() === 1} onPress={() => nav.set(1)} />
-            <NavigationRailItem label="Settings" icon={<Icon source={outlined.SETTINGS} size={22} />} selected={nav() === 2} onPress={() => nav.set(2)} />
+            <NavigationRailItem label="Inbox" icon={<Icon source={outlined.MAIL} size={22} />} badgeCount={4} selected={nav() === 1} onPress={() => nav.set(1)} />
+            <NavigationRailSection label="System" />
+            <NavigationRailItem label="Settings" icon={<Icon source={outlined.SETTINGS} size={22} />} badgeDot selected={nav() === 2} onPress={() => nav.set(2)} />
           </NavigationRail>
-          <View style={{ flex: 1, justifyContent: "center" }}>
+          <View style={{ flex: 1, justifyContent: "center", gap: 12 }}>
             <Text class="text-m3-on-surface-variant" style={M3.typography("bodyMedium")}>
-              Click the top menu icon to animate between collapsed 80dp and expanded 240dp M3E NavigationRail.
+              Click the menu icon to animate between M3E collapsed (96dp) and expanded (240dp) states, with section headers and badges.
             </Text>
+            <View style={{ flexDirection: "row" }}>
+              <Button
+                label="Open modal NavigationRail"
+                variant="tonal"
+                onPress={() => modalRailExpanded.set(true)}
+              />
+            </View>
           </View>
         </View>
+        <NavigationRail
+          modal
+          hideOnCollapse
+          expanded={modalRailExpanded()}
+          accessibilityLabel="Modal navigation rail"
+          onDismiss={() => modalRailExpanded.set(false)}
+          header={
+            <IconButton accessibilityLabel="Close navigation rail" onPress={() => modalRailExpanded.set(false)}>
+              <Icon source={outlined.MENU_OPEN} size={22} />
+            </IconButton>
+          }
+        >
+          <NavigationRailSection label="Main" />
+          <NavigationRailItem label="Home" icon={<Icon source={outlined.HOME} size={22} />} selected={nav() === 0} onPress={() => { nav.set(0); modalRailExpanded.set(false); }} />
+          <NavigationRailItem label="Inbox" icon={<Icon source={outlined.MAIL} size={22} />} badgeCount={4} selected={nav() === 1} onPress={() => { nav.set(1); modalRailExpanded.set(false); }} />
+          <NavigationRailSection label="System" />
+          <NavigationRailItem label="Settings" icon={<Icon source={outlined.SETTINGS} size={22} />} badgeDot selected={nav() === 2} onPress={() => { nav.set(2); modalRailExpanded.set(false); }} />
+        </NavigationRail>
       </Section>
 
       <Section
