@@ -338,6 +338,6 @@ fn navigation_button(
         })
         .disabled_style(|s| s.bg(container))
         .child(indicator)
-        .child(ripple.layer_rounded(ink, || px(9999.0)));
+        .child(ripple.layer(ink));
     ripple.attach(button)
 }

@@ -148,19 +148,7 @@ pub fn SplitButton(props: SplitButtonProps, cx: Scope<SplitButtonEvent>) -> impl
                 .rounded_r(move || px(metrics(props.size.get()).4))
         })
         .on_press(move || cx.emit(SplitButtonEvent::Press))
-        .child(leading_ripple.layer_corners(fg, move || {
-            if leading_ripple.pressed() {
-                Corners::all(px(metrics(props.size.get()).4))
-            } else {
-                let half = px(metrics(props.size.get()).0 * 0.5);
-                Corners {
-                    top_left: half,
-                    bottom_left: half,
-                    top_right: px(4.0),
-                    bottom_right: px(4.0),
-                }
-            }
-        }))
+        .child(leading_ripple.layer(fg))
         .child(
             // Keep slot inside a plain view so NSH does not forward it to nsh_base::Button.
             view()
@@ -230,23 +218,7 @@ pub fn SplitButton(props: SplitButtonProps, cx: Scope<SplitButtonEvent>) -> impl
                 .rounded_r(move || px(metrics(props.size.get()).4))
         })
         .on_press(move || cx.emit(SplitButtonEvent::Toggle))
-        .child(trailing_ripple.layer_corners(fg, move || {
-            if trailing_ripple.pressed() {
-                Corners::all(px(metrics(props.size.get()).4))
-            } else {
-                let half = px(metrics(props.size.get()).0 * 0.5);
-                if props.open.get() {
-                    Corners::all(half)
-                } else {
-                    Corners {
-                        top_left: px(4.0),
-                        bottom_left: px(4.0),
-                        top_right: half,
-                        bottom_right: half,
-                    }
-                }
-            }
-        }))
+        .child(trailing_ripple.layer(fg))
         .child(
             view()
                 .items_center()

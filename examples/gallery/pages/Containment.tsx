@@ -14,30 +14,32 @@ export function ListPage() {
       code={`<List variant="segmented">\n  <ListItem headline="Material You" supportingText="Dynamic color system" />\n</List>\n<Divider inset="middleInset" />`}
     >
       <View style={{ gap: 16 }}>
-        <List variant="segmented">
-          <ListItem
-            overline="DESIGN SYSTEM"
-            headline="Material 3 Expressive"
-            supportingText="Spring physics, 35 morphing shapes, and vibrant tokens"
-            leading={<Icon source={outlined.PALETTE} size={22} />}
-            selected={selectedItem() === 0}
-            onPress={() => selectedItem.set(0)}
-          />
-          <ListItem
-            headline="Native Shell"
-            supportingText="Cross-platform native Rust & TSX UI framework"
-            leading={<Icon source={outlined.BOLT} size={22} />}
-            selected={selectedItem() === 1}
-            onPress={() => selectedItem.set(1)}
-          />
-          <ListItem
-            headline="Accessibility"
-            supportingText="Built-in keyboard roving focus and screen-reader roles"
-            leading={<Icon source={outlined.ACCESSIBILITY_NEW} size={22} />}
-            selected={selectedItem() === 2}
-            onPress={() => selectedItem.set(2)}
-          />
-        </List>
+        <View class="bg-m3-surface-container rounded-[20px] p-3">
+          <List variant="segmented">
+            <ListItem
+              overline="DESIGN SYSTEM"
+              headline="Material 3 Expressive"
+              supportingText="Spring physics, 35 morphing shapes, and vibrant tokens"
+              leading={<Icon source={outlined.PALETTE} size={22} />}
+              selected={selectedItem() === 0}
+              onPress={() => selectedItem.set(0)}
+            />
+            <ListItem
+              headline="Native Shell"
+              supportingText="Cross-platform native Rust & TSX UI framework"
+              leading={<Icon source={outlined.BOLT} size={22} />}
+              selected={selectedItem() === 1}
+              onPress={() => selectedItem.set(1)}
+            />
+            <ListItem
+              headline="Accessibility"
+              supportingText="Built-in keyboard roving focus and screen-reader roles"
+              leading={<Icon source={outlined.ACCESSIBILITY_NEW} size={22} />}
+              selected={selectedItem() === 2}
+              onPress={() => selectedItem.set(2)}
+            />
+          </List>
+        </View>
         <Divider inset="middleInset" />
       </View>
     </Section>

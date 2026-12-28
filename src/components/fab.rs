@@ -141,13 +141,7 @@ pub fn Fab(props: FabProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
         })
         .active(|s| s.rounded(px(12.0)))
         .on_press(move || cx.emit(ButtonEvent::Press))
-        .child(ripple.layer_rounded(fg, move || {
-            if ripple.pressed() {
-                px(12.0)
-            } else {
-                px(fab_metrics(props.size.get()).1)
-            }
-        }))
+        .child(ripple.layer(fg))
         .child(
             view()
                 .size(move || px(fab_metrics(props.size.get()).2))
@@ -252,7 +246,7 @@ pub fn ExtendedFab(props: ExtendedFabProps, cx: Scope<ButtonEvent>) -> impl Into
                 .outline_color(|| theme().adaptive(|c| c.primary))
         })
         .on_press(move || cx.emit(ButtonEvent::Press))
-        .child(ripple.layer_rounded(fg, move || px(fab_metrics(props.size.get()).1)))
+        .child(ripple.layer(fg))
         .child(
             // Keep icon slot inside a plain view so NSH does not forward it to nsh_base::Button.
             view()
@@ -367,9 +361,7 @@ pub fn FabMenu(props: FabMenuProps, cx: Scope<FabMenuEvent>) -> impl IntoElement
         .ease_spring(MotionToken::FastSpatial.spring())
         .hover(|s| s.bg(move || state_layer(bg(), fg(), 0.08)))
         .on_press(move || cx.emit(FabMenuEvent::Toggle(!props.open.get_untracked())))
-        .child(ripple.layer_rounded(fg, move || {
-            px(if props.open.get() { 28.0 } else { 16.0 })
-        }))
+        .child(ripple.layer(fg))
         .child(
             view()
                 .size(px(24.0))
@@ -517,7 +509,7 @@ pub fn FabMenuItem(props: FabMenuItemProps, cx: Scope<ButtonEvent>) -> impl Into
                 .outline_color(|| theme().adaptive(|c| c.primary))
         })
         .on_press(move || cx.emit(ButtonEvent::Press))
-        .child(ripple.layer_rounded(fg, || px(24.0)))
+        .child(ripple.layer(fg))
         .child(
             // Keep icon slot inside a plain view so NSH does not forward it to nsh_base::Button.
             view()

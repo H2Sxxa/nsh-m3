@@ -269,7 +269,13 @@ pub fn ContextMenu(props: ContextMenuProps, cx: Scope<MenuEvent>) -> impl IntoEl
             view()
                 .flex_col()
                 .w_full()
-                .gap(move || px(if grouped.get() { 4.0 } else { 2.0 }))
+                .style_with(move |s| {
+                    if grouped.get() {
+                        s.gap(px(4.0)).px(px(10.0)).pt(px(6.0)).pb(px(12.0))
+                    } else {
+                        s.gap(px(2.0))
+                    }
+                })
                 .child(props.children),
         )
 }
@@ -311,8 +317,8 @@ fn apply_menu_surface_style(
 ) -> StyleRefinement {
     if grouped {
         return style
-            .min_w(px(140.0))
-            .max_w(px(280.0))
+            .min_w(px(160.0))
+            .max_w(px(300.0))
             .flex_col()
             .bg(AdaptiveColor::TRANSPARENT)
             .transition_all()
@@ -426,7 +432,13 @@ pub fn Menu(props: MenuProps, cx: Scope<MenuEvent>) -> impl IntoElement {
             view()
                 .flex_col()
                 .w_full()
-                .gap(move || px(if grouped.get() { 4.0 } else { 2.0 }))
+                .style_with(move |s| {
+                    if grouped.get() {
+                        s.gap(px(4.0)).px(px(10.0)).pt(px(6.0)).pb(px(12.0))
+                    } else {
+                        s.gap(px(2.0))
+                    }
+                })
                 .child(props.children),
         )
 }

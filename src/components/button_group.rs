@@ -449,20 +449,7 @@ pub fn ButtonGroupItem(props: ButtonGroupItemProps, cx: Scope<ButtonEvent>) -> i
             }
             cx.emit(ButtonEvent::Press);
         })
-        .child(ripple.layer_corners(fg, move || {
-            if ripple.pressed() {
-                let pr = (metrics().height * 0.25).clamp(6.0, 16.0);
-                Corners::all(px(pr))
-            } else {
-                let (l, r) = corner_radii();
-                Corners {
-                    top_left: px(l),
-                    bottom_left: px(l),
-                    top_right: px(r),
-                    bottom_right: px(r),
-                }
-            }
-        }));
+        .child(ripple.layer(fg));
 
     let mut inner = view()
         .flex_row()

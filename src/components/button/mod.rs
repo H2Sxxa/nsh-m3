@@ -325,13 +325,7 @@ fn surface(
                 })
         })
         .disabled_style(|style| style.bg(container).rounded(radius))
-        .child(ripple.layer_rounded(content, move || {
-            if ripple.pressed() {
-                px(appearance.get().metrics.pressed)
-            } else {
-                radius()
-            }
-        }))
+        .child(ripple.layer(content))
         .child(dynamic(move || {
             loading.get().then(|| {
                 view()
