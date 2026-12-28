@@ -247,15 +247,7 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
         .items_center()
         .min_h(move || px(height()))
         .px(move || px(if is_compact() { 12.0 } else { 16.0 }))
-        .style_with(move |s| {
-            if has_label() {
-                s.pt(px(22.0)).pb(px(6.0))
-            } else if is_compact() {
-                s.py(px(4.0))
-            } else {
-                s.py(px(8.0))
-            }
-        })
+        .py(move || px(if is_compact() { 4.0 } else { 8.0 }))
         .gap(move || px(if is_compact() { 8.0 } else { 12.0 }))
         .input_style(move |s| {
             let p = theme();
@@ -282,13 +274,14 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
             } else {
                 p.adaptive(|c| c.on_surface)
             };
-            typo.apply(
-                s.flex_1()
-                    .min_w(px(0.0))
-                    .text_color(fg)
-                    .placeholder_color(Hsla::from(placeholder_c))
-                    .caret_color(Hsla::from(caret_c)),
-            )
+            let s = s
+                .flex_1()
+                .min_w(px(0.0))
+                .text_color(fg)
+                .placeholder_color(Hsla::from(placeholder_c))
+                .caret_color(Hsla::from(caret_c));
+            let s = if has_label() { s.pt(px(18.0)) } else { s };
+            typo.apply(s)
         })
         .prefix(props.leading_icon.place(move |slot| {
             slot.size(move || px(if is_compact() { 18.0 } else { 24.0 }))
