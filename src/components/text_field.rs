@@ -253,11 +253,14 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
     });
 
     let metrics = move || FieldMetrics::resolve(props.size.get());
+    let is_compact = move || metrics().height <= 42.0;
     let corner_radius = move || {
-        design(|d| {
-            d.shapes
-                .corner(props.shape.get().unwrap_or(ShapeToken::Medium))
-        })
+        let default_shape = if is_compact() {
+            ShapeToken::Small
+        } else {
+            ShapeToken::Medium
+        };
+        design(|d| d.shapes.corner(props.shape.get().unwrap_or(default_shape)))
     };
 
     // Both Filled and Outlined (M3E): label glides from centered inside the inner content column up to top (y=0).
@@ -290,7 +293,27 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
         }
     };
 
+    let compact_label = dynamic(move || {
+        if !is_compact() {
+            return None;
+        }
+        let label = props.label.get()?;
+        Some(
+            text(label)
+                .number_of_lines(1)
+                .px(px(2.0))
+                .pb(px(4.0))
+                .text_color(label_color)
+                .state_inline_style(|| {
+                    design(|d| d.text_style(TypographyToken::LabelMedium).style())
+                }),
+        )
+    });
+
     let floating_label = dynamic(move || {
+        if is_compact() {
+            return None;
+        }
         let label = props.label.get()?;
         Some(
             view()
@@ -361,7 +384,7 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
         .min_w(px(0.0))
         .value(move || props.value.get().to_string())
         .placeholder(move || {
-            if props.label.get().is_some() && !is_floated() {
+            if !is_compact() && props.label.get().is_some() && !is_floated() {
                 String::new()
             } else {
                 props
@@ -511,7 +534,7 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                         .flex_col()
                         .justify_center()
                         .style_when(
-                            move || props.label.get().is_some(),
+                            move || !is_compact() && props.label.get().is_some(),
                             move |s| s.pt(px(metrics().filled_label_pt)),
                         )
                         .child(floating_label)
@@ -582,5 +605,10 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
         )
     });
 
-    view().flex_col().w_full().child(container).child(footer)
+    view()
+        .flex_col()
+        .w_full()
+        .child(compact_label)
+        .child(container)
+        .child(footer)
 }
