@@ -1,11 +1,6 @@
 use crate::interaction::state_layer;
 use crate::theme::{ColorRole, MotionToken, ShapeToken, TypographyToken, design, theme};
-use nsh_core::{
-    Color, TransformKind,
-    canvas::{LineCap, LineJoin},
-    element::Painter,
-    prelude::*,
-};
+use nsh_core::{TransformKind, prelude::*};
 
 /// Visual style of a Material 3 Expressive text field.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PropEnum)]
@@ -166,66 +161,6 @@ pub enum TextFieldEvent {
     Focus,
     /// Emitted when the field loses focus.
     Blur,
-}
-
-pub(crate) fn draw_notched_outline(
-    w: f32,
-    h: f32,
-    radius: f32,
-    stroke_w: f32,
-    color: Color,
-    notch: Option<(f32, f32)>,
-    float_progress: &AnimatedValue,
-) -> Painter {
-    let p = Painter::new();
-    if w <= 2.0 || h <= 2.0 {
-        return p;
-    }
-    let ins = stroke_w * 0.5;
-    let l = ins;
-    let t = ins;
-    let r_edge = w - ins;
-    let b = h - ins;
-    let cr = radius.min((r_edge - l) * 0.5).min((b - t) * 0.5).max(0.0);
-
-    let p = p
-        .stroke_color(color)
-        .line_width(stroke_w)
-        .line_cap(LineCap::Round)
-        .line_join(LineJoin::Round)
-        .begin_path();
-
-    let pt = |x: f32, y: f32| point(px(x), px(y));
-    if let Some((n_start, n_end)) = notch {
-        let ns = n_start.clamp(l + cr, r_edge - cr);
-        let ne = n_end.clamp(ns, r_edge - cr);
-        let mid = (ns + ne) * 0.5;
-        let right_start = float_progress.interpolate(&[0.0, 1.0], &[mid, ne]);
-        let left_end = float_progress.interpolate(&[0.0, 1.0], &[mid, ns]);
-        p.move_to(&right_start, t)
-            .line_to(r_edge - cr, t)
-            .quadratic_curve_to(pt(r_edge, t), pt(r_edge, t + cr))
-            .line_to(r_edge, b - cr)
-            .quadratic_curve_to(pt(r_edge, b), pt(r_edge - cr, b))
-            .line_to(l + cr, b)
-            .quadratic_curve_to(pt(l, b), pt(l, b - cr))
-            .line_to(l, t + cr)
-            .quadratic_curve_to(pt(l, t), pt(l + cr, t))
-            .line_to(&left_end, t)
-            .stroke()
-    } else {
-        p.move_to(l + cr, t)
-            .line_to(r_edge - cr, t)
-            .quadratic_curve_to(pt(r_edge, t), pt(r_edge, t + cr))
-            .line_to(r_edge, b - cr)
-            .quadratic_curve_to(pt(r_edge, b), pt(r_edge - cr, b))
-            .line_to(l + cr, b)
-            .quadratic_curve_to(pt(l, b), pt(l, b - cr))
-            .line_to(l, t + cr)
-            .quadratic_curve_to(pt(l, t), pt(l + cr, t))
-            .close_path()
-            .stroke()
-    }
 }
 
 /// A Material 3 Expressive Filled or Outlined text field with rounded M3E container geometry,
@@ -457,6 +392,7 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
         .style_with(move |s| {
             let radius = px(corner_radius());
             let disabled = props.disabled.get();
+            let focus_w = if is_compact() { 2.0 } else { 3.0 };
             match props.variant.get() {
                 TextFieldVariant::Filled => {
                     let base = if disabled {
@@ -475,12 +411,12 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                     };
                     let s = s.rounded(radius).overflow_hidden().bg(bg);
                     if !disabled && is_error() {
-                        s.outline(px(2.0))
-                            .outline_offset(px(-2.0))
+                        s.outline(px(focus_w))
+                            .outline_offset(px(-focus_w))
                             .outline_color(theme().adaptive(|c| c.error))
                     } else if !disabled && focused.get() {
-                        s.outline(px(2.0))
-                            .outline_offset(px(-2.0))
+                        s.outline(px(focus_w))
+                            .outline_offset(px(-focus_w))
                             .outline_color(theme().adaptive(|c| c.primary))
                     } else {
                         s
@@ -491,11 +427,11 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                         (1.0, theme().adaptive(|c| c.on_surface).opacity(0.12))
                     } else if is_error() {
                         (
-                            if focused.get() { 2.0 } else { 1.0 },
+                            if focused.get() { focus_w } else { 1.0 },
                             theme().adaptive(|c| c.error),
                         )
                     } else if focused.get() {
-                        (2.0, theme().adaptive(|c| c.primary))
+                        (focus_w, theme().adaptive(|c| c.primary))
                     } else if hovered.get() {
                         (1.0, theme().adaptive(|c| c.on_surface))
                     } else {

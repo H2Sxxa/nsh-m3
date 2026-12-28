@@ -1,10 +1,10 @@
 use crate::components::select::{SelectItemContext, SelectOption};
-use crate::components::text_field::{TextFieldSize, TextFieldVariant, draw_notched_outline};
+use crate::components::text_field::{TextFieldSize, TextFieldVariant};
 use crate::icon;
 use crate::interaction::state_layer;
 use crate::theme::{ColorRole, Elevation, MotionToken, ShapeToken, TypographyToken, design, theme};
 use nsh_base::{SelectEntry, SelectItem};
-use nsh_core::{Color, TransformKind, prelude::*};
+use nsh_core::{TransformKind, prelude::*};
 
 /// Properties for [`Combobox`], a Material 3 Expressive Editable / Searchable Exposed Dropdown Menu.
 #[derive(Debug, Clone, PartialEq, Props)]
@@ -31,8 +31,10 @@ pub struct ComboboxProps {
     /// Force error styling even without `errorText`.
     #[prop(default)]
     pub error: Prop<bool>,
-    /// Optional container background override (for `filled` variant).
+    /// Optional container background override (for `filled` variant, defaults to `surfaceContainer`).
     pub container_color: Prop<Option<ColorRole>>,
+    /// Container corner shape role (`medium` / 12dp on standard, `small` / 8dp on compact by default).
+    pub shape: Prop<Option<ShapeToken>>,
     /// Show a clear button while an option is selected (`true` by default).
     #[prop(default = true)]
     pub clearable: Prop<bool>,
@@ -68,15 +70,13 @@ pub enum ComboboxEvent {
 }
 
 /// A Material 3 Expressive Editable / Searchable Exposed Dropdown Menu built on `nsh_base::Combobox`,
-/// matching [`TextField`](crate::TextField) (zero-CLS notched outline, spring floating label,
-/// center-out active indicator) and [`Menu`](crate::Menu) (16dp expressive surface, rounded rows,
-/// checked indicator).
+/// matching [`TextField`](crate::TextField) (rounded M3E geometry, inside-box floating label,
+/// 3dp focus outline) and [`Menu`](crate::Menu) (16dp expressive surface, rounded rows, checked indicator).
 #[component]
 pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElement {
     let open = signal(false);
     let hovered = signal(false);
     let query = signal(String::new());
-    let box_size = signal(Size::<Points>::default());
     let label_width = signal(0.0_f32);
 
     let is_error = move || props.error.get() || props.error_text.get().is_some();
@@ -85,6 +85,14 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
     let height = move || props.size.get().height();
     let is_compact = move || height() <= 42.0;
     let has_label = move || !is_compact() && props.label.get().is_some();
+    let corner_radius = move || {
+        let default_shape = if is_compact() {
+            ShapeToken::Small
+        } else {
+            ShapeToken::Medium
+        };
+        design(|d| d.shapes.corner(props.shape.get().unwrap_or(default_shape)))
+    };
     let is_floated = move || {
         open.get()
             || props.value.get().is_some_and(|v| !v.is_empty())
@@ -93,56 +101,43 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
     };
 
     let chevron_rot = animated_value(0.0);
-    let focus_scale = animated_value(0.0);
     let float_progress = animated_value(if untracked(is_floated) { 1.0 } else { 0.0 });
 
     effect(move || {
         let active = open.get() && !props.disabled.get();
         let target_rot = if active { 180.0 } else { 0.0 };
-        let target_focus = if active { 1.0 } else { 0.0 };
         let target_float = if is_floated() { 1.0 } else { 0.0 };
         if reduce_motion() {
             chevron_rot.set(target_rot);
-            focus_scale.set(target_focus);
             float_progress.set(target_float);
         } else {
             chevron_rot.spring(target_rot, MotionToken::FastSpatial.spring());
-            focus_scale.spring(target_focus, MotionToken::FastSpatial.spring());
             float_progress.spring(target_float, MotionToken::DefaultSpatial.spring());
         }
     });
 
-    let outlined_float_y = animated_value(-28.0);
-    let outlined_lead_offset = animated_value(-36.0);
-    let filled_rest_y = animated_value(11.0);
+    let label_rest_y = animated_value(8.0);
     let label_half_shrink = animated_value(0.0);
     effect(move || {
         let h = height();
         let inner_min_h = (h - 16.0).max(24.0);
-        filled_rest_y.set(((inner_min_h - 18.0) * 0.5).max(2.0));
-        outlined_float_y.set(-h * 0.5);
-        outlined_lead_offset.set(-(24.0 + 12.0));
+        label_rest_y.set(((inner_min_h - 24.0) * 0.5).max(0.0));
     });
     effect(move || {
         label_half_shrink.set(label_width.get() * 0.125);
     });
 
-    let filled_label_y = float_progress
+    let label_y = float_progress
         .interpolate(&[0.0, 1.0], &[1.0, 0.0])
-        .mul(&filled_rest_y);
-    let outlined_label_y = float_progress.mul(&outlined_float_y);
+        .mul(&label_rest_y);
     let label_scale = float_progress.interpolate(&[0.0, 1.0], &[1.0, 0.75]);
-    let filled_label_x = float_progress.mul(&label_half_shrink).mul(-1.0);
-    let outlined_lead_shift = float_progress.mul(&outlined_lead_offset);
-    let outlined_label_x_lead = outlined_lead_shift.add(&filled_label_x);
+    let label_x = float_progress.mul(&label_half_shrink).mul(-1.0);
 
-    let accent_color = move || {
+    let label_color = move || {
         if props.disabled.get() {
             theme().adaptive(|c| c.on_surface).opacity(0.38)
         } else if is_error() {
             theme().adaptive(|c| c.error)
-        } else if open.get() {
-            theme().adaptive(|c| c.primary)
         } else {
             theme().adaptive(|c| c.on_surface_variant)
         }
@@ -169,93 +164,25 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
         )
     };
 
-    let outlined_stroke = dynamic(move || {
-        if !is_outlined() {
-            return None;
-        }
-        Some(
-            canvas(move || {
-                let sz = box_size.get();
-                let disabled = props.disabled.get();
-                let stroke_w = if open.get() && !disabled { 2.0 } else { 1.0 };
-                let p = theme();
-                let scheme = if dark() { &p.dark } else { &p.light };
-                let color = if disabled {
-                    Color::from(Hsla::from(scheme.on_surface).opacity(0.12))
-                } else if is_error() {
-                    scheme.error
-                } else if open.get() {
-                    scheme.primary
-                } else if hovered.get() {
-                    scheme.on_surface
-                } else {
-                    scheme.outline
-                };
-                let radius = design(|d| d.shapes.corner(ShapeToken::ExtraSmall));
-                let lw = label_width.get();
-                let notch = if has_label() && lw > 0.0 {
-                    let pad_x = 16.0;
-                    const GAP: f32 = 6.0;
-                    Some((pad_x - GAP, pad_x + lw * 0.75 + GAP))
-                } else {
-                    None
-                };
-                draw_notched_outline(
-                    sz.width.0,
-                    sz.height.0,
-                    radius,
-                    stroke_w,
-                    color,
-                    notch,
-                    &float_progress,
-                )
-            })
-            .absolute()
-            .inset_0()
-            .pointer_events(PointerEvents::None),
-        )
-    });
-
-    let outlined_label = dynamic(move || {
-        if !is_outlined() || is_compact() {
+    let compact_label = dynamic(move || {
+        if !is_compact() {
             return None;
         }
         let label = props.label.get()?;
-        let lead = has_leading();
-        let top = ((height() - 24.0) * 0.5).max(8.0);
-        let node = view()
-            .absolute()
-            .left(px(if lead { 16.0 + 24.0 + 12.0 } else { 16.0 }))
-            .top(px(top))
-            .pointer_events(PointerEvents::None)
-            .on_layout(move |b: &Bounds<Points>| {
-                if (label_width.get_untracked() - b.size.width.0).abs() > 0.5 {
-                    label_width.set(b.size.width.0);
-                }
-            });
-        let node = if lead {
-            node.bind_translate_x(&outlined_label_x_lead)
-        } else {
-            node.bind_translate_x(&filled_label_x)
-        };
         Some(
-            node.bind_translate_y(&outlined_label_y)
-                .bind_transform(TransformKind::Scale, &label_scale)
-                .child(
-                    text(label)
-                        .number_of_lines(1)
-                        .text_color(accent_color)
-                        .transition_colors()
-                        .ease_spring(MotionToken::FastEffects.spring())
-                        .state_inline_style(|| {
-                            design(|d| d.text_style(TypographyToken::BodyLarge).style())
-                        }),
-                ),
+            text(label)
+                .number_of_lines(1)
+                .px(px(2.0))
+                .pb(px(4.0))
+                .text_color(label_color)
+                .state_inline_style(|| {
+                    design(|d| d.text_style(TypographyToken::LabelMedium).style())
+                }),
         )
     });
 
-    let filled_label = dynamic(move || {
-        if is_outlined() || is_compact() {
+    let floating_label = dynamic(move || {
+        if is_compact() {
             return None;
         }
         let label = props.label.get()?;
@@ -271,13 +198,13 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
                         label_width.set(b.size.width.0);
                     }
                 })
-                .bind_translate_x(&filled_label_x)
-                .bind_translate_y(&filled_label_y)
+                .bind_translate_x(&label_x)
+                .bind_translate_y(&label_y)
                 .bind_transform(TransformKind::Scale, &label_scale)
                 .child(
                     text(label)
                         .number_of_lines(1)
-                        .text_color(accent_color)
+                        .text_color(label_color)
                         .transition_colors()
                         .ease_spring(MotionToken::FastEffects.spring())
                         .state_inline_style(|| {
@@ -321,7 +248,7 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
         .min_h(move || px(height()))
         .px(move || px(if is_compact() { 12.0 } else { 16.0 }))
         .style_with(move |s| {
-            if !is_outlined() && has_label() {
+            if has_label() {
                 s.pt(px(22.0)).pb(px(6.0))
             } else if is_compact() {
                 s.py(px(4.0))
@@ -391,7 +318,7 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
                 .items_center()
                 .justify_center()
                 .flex_shrink_0()
-                .text_color(accent_color)
+                .text_color(label_color)
                 .app_class(
                     "hover:bg-m3-on-surface/8 active:bg-m3-on-surface/10 \
                      active:rounded-[8px] transition-[colors,border-radius]",
@@ -547,82 +474,66 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
         .relative()
         .w_full()
         .flex_col()
-        .on_layout(move |b: &Bounds<Points>| {
-            if box_size.get_untracked() != b.size {
-                box_size.set(b.size);
-            }
-        })
         .on_mouse_enter(move |_: &MouseEvent| hovered.set(true))
         .on_mouse_leave(move |_: &MouseEvent| hovered.set(false))
         .transition_colors()
         .ease_spring(MotionToken::FastEffects.spring())
         .style_with(move |s| {
-            let radius = px(design(|d| d.shapes.corner(ShapeToken::ExtraSmall)));
+            let radius = px(corner_radius());
             let disabled = props.disabled.get();
+            let focus_w = if is_compact() { 2.0 } else { 3.0 };
             if is_outlined() {
-                let s = s.rounded(radius).bg(AdaptiveColor::TRANSPARENT);
-                if has_label() {
-                    s.mt(px(8.0))
+                let (stroke_w, outline_color) = if disabled {
+                    (1.0, theme().adaptive(|c| c.on_surface).opacity(0.12))
+                } else if is_error() {
+                    (
+                        if open.get() { focus_w } else { 1.0 },
+                        theme().adaptive(|c| c.error),
+                    )
+                } else if open.get() {
+                    (focus_w, theme().adaptive(|c| c.primary))
+                } else if hovered.get() {
+                    (1.0, theme().adaptive(|c| c.on_surface))
                 } else {
-                    s
-                }
+                    (1.0, theme().adaptive(|c| c.outline))
+                };
+                s.rounded(radius)
+                    .overflow_hidden()
+                    .bg(AdaptiveColor::TRANSPARENT)
+                    .outline(px(stroke_w))
+                    .outline_offset(px(-stroke_w))
+                    .outline_color(outline_color)
             } else {
                 let base = if disabled {
-                    theme().adaptive(|c| c.on_surface).opacity(0.04)
+                    theme().adaptive(|c| c.on_surface).opacity(0.06)
                 } else {
                     props
                         .container_color
                         .get()
                         .map(ColorRole::resolve)
-                        .unwrap_or_else(|| theme().adaptive(|c| c.surface_container_highest))
+                        .unwrap_or_else(|| theme().adaptive(|c| c.surface_container))
                 };
                 let bg = if hovered.get() && !disabled && !open.get() {
                     state_layer(base, theme().adaptive(|c| c.on_surface), 0.08)
                 } else {
                     base
                 };
-                s.rounded_t(radius).overflow_hidden().bg(bg)
+                let s = s.rounded(radius).overflow_hidden().bg(bg);
+                if !disabled && is_error() {
+                    s.outline(px(focus_w))
+                        .outline_offset(px(-focus_w))
+                        .outline_color(theme().adaptive(|c| c.error))
+                } else if !disabled && open.get() {
+                    s.outline(px(focus_w))
+                        .outline_offset(px(-focus_w))
+                        .outline_color(theme().adaptive(|c| c.primary))
+                } else {
+                    s
+                }
             }
         })
-        .child(outlined_stroke)
-        .child(filled_label)
-        .child(field_box)
-        .child(outlined_label)
-        .child(dynamic(move || {
-            if is_outlined() {
-                return None;
-            }
-            Some(
-                view()
-                    .relative()
-                    .w_full()
-                    .h(px(2.0))
-                    .items_center()
-                    .justify_end()
-                    .child(view().w_full().h(px(1.0)).bg(move || {
-                        if is_error() {
-                            theme().adaptive(|c| c.error)
-                        } else if hovered.get() && !props.disabled.get() {
-                            theme().adaptive(|c| c.on_surface)
-                        } else {
-                            theme().adaptive(|c| c.on_surface_variant)
-                        }
-                    }))
-                    .child(
-                        view()
-                            .absolute()
-                            .inset_0()
-                            .bg(move || {
-                                if is_error() {
-                                    theme().adaptive(|c| c.error)
-                                } else {
-                                    theme().adaptive(|c| c.primary)
-                                }
-                            })
-                            .bind_transform(TransformKind::ScaleX, &focus_scale),
-                    ),
-            )
-        }));
+        .child(floating_label)
+        .child(field_box);
 
     let footer = dynamic(move || {
         let helper = props.error_text.get().or_else(|| props.supporting_text.get())?;
@@ -644,5 +555,10 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
         )
     });
 
-    view().flex_col().w_full().child(container).child(footer)
+    view()
+        .flex_col()
+        .w_full()
+        .child(compact_label)
+        .child(container)
+        .child(footer)
 }

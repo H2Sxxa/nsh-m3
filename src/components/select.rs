@@ -2,7 +2,7 @@ use crate::components::text_field::{TextFieldSize, TextFieldVariant};
 use crate::icon;
 use crate::interaction::state_layer;
 use crate::theme::{ColorRole, Elevation, MotionToken, ShapeToken, TypographyToken, design, theme};
-use nsh_core::{TransformKind, prelude::*};
+use nsh_core::prelude::*;
 
 /// A selectable option inside a [`Select`] (Material 3 Exposed Dropdown Menu).
 #[derive(Debug, Clone, PartialEq, JsObject)]
@@ -54,8 +54,10 @@ pub struct SelectProps {
     /// Force error styling even without `errorText`.
     #[prop(default)]
     pub error: Prop<bool>,
-    /// Optional container background override (for `filled` variant).
+    /// Optional container background override (for `filled` variant, defaults to `surfaceContainer`).
     pub container_color: Prop<Option<ColorRole>>,
+    /// Container corner shape role (`medium` / 12dp on standard, `small` / 8dp on compact by default).
+    pub shape: Prop<Option<ShapeToken>>,
     /// Disable opening and selection.
     #[prop(default)]
     pub disabled: Prop<bool>,
@@ -82,18 +84,14 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
     let hovered = signal(false);
     let trigger_width = signal(200.0_f32);
     let chevron_rot = animated_value(0.0);
-    let focus_scale = animated_value(0.0);
 
     effect(move || {
         let active = open.get() && !props.disabled.get();
         let target_rot = if active { 180.0 } else { 0.0 };
-        let target_focus = if active { 1.0 } else { 0.0 };
         if reduce_motion() {
             chevron_rot.set(target_rot);
-            focus_scale.set(target_focus);
         } else {
             chevron_rot.spring(target_rot, MotionToken::FastSpatial.spring());
-            focus_scale.spring(target_focus, MotionToken::FastSpatial.spring());
         }
     });
 
@@ -101,6 +99,14 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
     let is_outlined = move || props.variant.get() == TextFieldVariant::Outlined;
     let height = move || props.size.get().height();
     let is_compact = move || height() <= 42.0;
+    let corner_radius = move || {
+        let default_shape = if is_compact() {
+            ShapeToken::Small
+        } else {
+            ShapeToken::Medium
+        };
+        design(|d| d.shapes.corner(props.shape.get().unwrap_or(default_shape)))
+    };
 
     let selected_label = move || {
         let current = props.value.get()?;
@@ -111,17 +117,32 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
         })
     };
 
-    let accent_color = move || {
+    let label_color = move || {
         if props.disabled.get() {
             theme().adaptive(|c| c.on_surface).opacity(0.38)
         } else if is_error() {
             theme().adaptive(|c| c.error)
-        } else if open.get() {
-            theme().adaptive(|c| c.primary)
         } else {
             theme().adaptive(|c| c.on_surface_variant)
         }
     };
+
+    let compact_label = dynamic(move || {
+        if !is_compact() {
+            return None;
+        }
+        let label = props.label.get()?;
+        Some(
+            text(label)
+                .number_of_lines(1)
+                .px(px(2.0))
+                .pb(px(4.0))
+                .text_color(label_color)
+                .state_inline_style(|| {
+                    design(|d| d.text_style(TypographyToken::LabelMedium).style())
+                }),
+        )
+    });
 
     let trigger = nsh_base::button()
         .relative()
@@ -146,60 +167,59 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
         .transition_colors()
         .ease_spring(MotionToken::FastEffects.spring())
         .style_with(move |s| {
-            let radius = px(design(|d| d.shapes.corner(ShapeToken::ExtraSmall)));
+            let radius = px(corner_radius());
             let disabled = props.disabled.get();
+            let focus_w = if is_compact() { 2.0 } else { 3.0 };
             if is_outlined() {
-                s.rounded(radius).bg(AdaptiveColor::TRANSPARENT)
+                let (stroke_w, outline_color) = if disabled {
+                    (1.0, theme().adaptive(|c| c.on_surface).opacity(0.12))
+                } else if is_error() {
+                    (
+                        if open.get() { focus_w } else { 1.0 },
+                        theme().adaptive(|c| c.error),
+                    )
+                } else if open.get() {
+                    (focus_w, theme().adaptive(|c| c.primary))
+                } else if hovered.get() {
+                    (1.0, theme().adaptive(|c| c.on_surface))
+                } else {
+                    (1.0, theme().adaptive(|c| c.outline))
+                };
+                s.rounded(radius)
+                    .overflow_hidden()
+                    .bg(AdaptiveColor::TRANSPARENT)
+                    .outline(px(stroke_w))
+                    .outline_offset(px(-stroke_w))
+                    .outline_color(outline_color)
             } else {
                 let base = if disabled {
-                    theme().adaptive(|c| c.on_surface).opacity(0.04)
+                    theme().adaptive(|c| c.on_surface).opacity(0.06)
                 } else {
                     props
                         .container_color
                         .get()
                         .map(ColorRole::resolve)
-                        .unwrap_or_else(|| theme().adaptive(|c| c.surface_container_highest))
+                        .unwrap_or_else(|| theme().adaptive(|c| c.surface_container))
                 };
                 let bg = if hovered.get() && !disabled && !open.get() {
                     state_layer(base, theme().adaptive(|c| c.on_surface), 0.08)
                 } else {
                     base
                 };
-                s.rounded_t(radius).overflow_hidden().bg(bg)
+                let s = s.rounded(radius).overflow_hidden().bg(bg);
+                if !disabled && is_error() {
+                    s.outline(px(focus_w))
+                        .outline_offset(px(-focus_w))
+                        .outline_color(theme().adaptive(|c| c.error))
+                } else if !disabled && open.get() {
+                    s.outline(px(focus_w))
+                        .outline_offset(px(-focus_w))
+                        .outline_color(theme().adaptive(|c| c.primary))
+                } else {
+                    s
+                }
             }
         })
-        .child(dynamic(move || {
-            if !is_outlined() {
-                return None;
-            }
-            Some(
-                view()
-                    .absolute()
-                    .inset_0()
-                    .pointer_events(PointerEvents::None)
-                    .transition_colors()
-                    .ease_spring(MotionToken::FastEffects.spring())
-                    .style_with(move |s| {
-                        let radius = px(design(|d| d.shapes.corner(ShapeToken::ExtraSmall)));
-                        let disabled = props.disabled.get();
-                        let border_color = if disabled {
-                            theme().adaptive(|c| c.on_surface).opacity(0.12)
-                        } else if is_error() {
-                            theme().adaptive(|c| c.error)
-                        } else if open.get() {
-                            theme().adaptive(|c| c.primary)
-                        } else if hovered.get() {
-                            theme().adaptive(|c| c.on_surface)
-                        } else {
-                            theme().adaptive(|c| c.outline)
-                        };
-                        let border_w = if open.get() && !disabled { 2.0 } else { 1.0 };
-                        s.rounded(radius)
-                            .border(px(border_w))
-                            .border_color(border_color)
-                    }),
-            )
-        }))
         .child(
             view()
                 .flex_row()
@@ -230,7 +250,7 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
                             Some(
                                 text(label)
                                     .number_of_lines(1)
-                                    .text_color(accent_color)
+                                    .text_color(label_color)
                                     .state_inline_style(|| {
                                         design(|d| {
                                             d.typography
@@ -244,7 +264,6 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
                             text(move || {
                                 selected_label()
                                     .or_else(|| props.placeholder.get())
-                                    .or_else(|| if is_compact() { props.label.get() } else { None })
                                     .unwrap_or_default()
                             })
                             .number_of_lines(1)
@@ -273,49 +292,14 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
                         .items_center()
                         .justify_center()
                         .flex_shrink_0()
-                        .text_color(accent_color)
+                        .text_color(label_color)
                         .bind_rotate(&chevron_rot)
                         .child(
                             icon::draw(icon::outlined::ARROW_DROP_DOWN)
                                 .size(move || px(if is_compact() { 18.0 } else { 22.0 })),
                         ),
                 ),
-        )
-        .child(dynamic(move || {
-            if is_outlined() {
-                return None;
-            }
-            Some(
-                view()
-                    .relative()
-                    .w_full()
-                    .h(px(2.0))
-                    .items_center()
-                    .justify_end()
-                    .child(view().w_full().h(px(1.0)).bg(move || {
-                        if is_error() {
-                            theme().adaptive(|c| c.error)
-                        } else if hovered.get() && !props.disabled.get() {
-                            theme().adaptive(|c| c.on_surface)
-                        } else {
-                            theme().adaptive(|c| c.on_surface_variant)
-                        }
-                    }))
-                    .child(
-                        view()
-                            .absolute()
-                            .inset_0()
-                            .bg(move || {
-                                if is_error() {
-                                    theme().adaptive(|c| c.error)
-                                } else {
-                                    theme().adaptive(|c| c.primary)
-                                }
-                            })
-                            .bind_transform(TransformKind::ScaleX, &focus_scale),
-                    ),
-            )
-        }));
+        );
 
     let menu_surface = nsh_base::menu()
         .open(move || Some(open.get()))
@@ -470,6 +454,7 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
     view()
         .flex_col()
         .w_full()
+        .child(compact_label)
         .child(menu_surface)
         .child(footer)
 }
