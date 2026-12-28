@@ -261,10 +261,11 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
     };
 
     // Both Filled and Outlined (M3E): label glides from centered inside the inner content column up to top (y=0).
-    let label_rest_y = animated_value(11.0);
+    let label_rest_y = animated_value(8.0);
     effect(move || {
         let m = metrics();
-        label_rest_y.set(((m.inner_min_h - 18.0) * 0.5).max(2.0));
+        let line_h = if m.height <= 42.0 { 20.0 } else { 24.0 };
+        label_rest_y.set(((m.inner_min_h - line_h) * 0.5).max(0.0));
     });
 
     let label_y = float_progress
