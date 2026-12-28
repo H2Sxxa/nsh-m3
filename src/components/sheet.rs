@@ -52,7 +52,7 @@ pub fn BottomSheet(props: BottomSheetProps, cx: Scope<SheetEvent>) -> impl IntoE
                 Some(
                     view()
                         .w_full()
-                        .py(px(12.0))
+                        .py(px(16.0))
                         .items_center()
                         .justify_center()
                         .child(
@@ -250,6 +250,8 @@ pub struct SideSheetProps {
     pub modal: Prop<bool>,
     /// Sheet header title.
     pub title: Prop<Option<SharedString>>,
+    /// Optional leading header affordance (e.g. a back button for nested side sheet navigation).
+    pub leading: Prop<Option<Slot>>,
     /// Optional footer action buttons slot.
     pub actions: Prop<Option<Slot>>,
     /// Panel width in logical pixels (default `360`).
@@ -271,7 +273,7 @@ pub fn SideSheet(props: SideSheetProps, cx: Scope<SheetEvent>) -> impl IntoEleme
         move || {
             let slide = animated_value(0.0);
             let fade = animated_value(0.0);
-            let width_fn = move || props.width.get().clamp(240.0, (window().width.0 - 48.0).max(240.0));
+            let width_fn = move || props.width.get().clamp(256.0, (window().width.0 - 72.0).max(256.0));
             let distance = animated_value(width_fn());
             effect(move || distance.set(width_fn()));
             let offset_x = slide.interpolate(&[0.0, 1.0], &[1.0, 0.0]).mul(&distance);
@@ -310,9 +312,11 @@ pub fn SideSheet(props: SideSheetProps, cx: Scope<SheetEvent>) -> impl IntoEleme
                 .flex_row()
                 .items_center()
                 .justify_between()
-                .px(px(20.0))
+                .pl(px(24.0))
+                .pr(px(16.0))
                 .py(px(16.0))
                 .gap(px(12.0))
+                .child(props.leading.place(|slot| slot.flex_shrink_0()))
                 .child(
                     text(move || props.title.get().unwrap_or_default())
                         .flex_1()
@@ -330,6 +334,8 @@ pub fn SideSheet(props: SideSheetProps, cx: Scope<SheetEvent>) -> impl IntoEleme
                         .items_center()
                         .justify_center()
                         .text_color(|| theme().adaptive(|c| c.on_surface_variant))
+                        .transition_colors()
+                        .ease_spring(MotionToken::FastEffects.spring())
                         .hover(|s| {
                             s.bg(|| {
                                 state_layer(
@@ -339,8 +345,22 @@ pub fn SideSheet(props: SideSheetProps, cx: Scope<SheetEvent>) -> impl IntoEleme
                                 )
                             })
                         })
+                        .active(|s| {
+                            s.bg(|| {
+                                state_layer(
+                                    AdaptiveColor::TRANSPARENT,
+                                    theme().adaptive(|c| c.on_surface_variant),
+                                    0.10,
+                                )
+                            })
+                        })
+                        .focus_visible(|s| {
+                            s.outline(px(3.0))
+                                .outline_offset(px(2.0))
+                                .outline_color(|| theme().adaptive(|c| c.secondary))
+                        })
                         .on_press(dismiss)
-                        .child(icon::draw(icon::outlined::CLOSE).size(px(22.0))),
+                        .child(icon::draw(icon::outlined::CLOSE).size(px(24.0))),
                 );
 
             let is_modal = props.modal.get_untracked();
@@ -348,12 +368,22 @@ pub fn SideSheet(props: SideSheetProps, cx: Scope<SheetEvent>) -> impl IntoEleme
                 .flex_col()
                 .w(move || px(width_fn()))
                 .h_full()
-                .when(is_modal, |v| v.pt_safe_area().pr_safe_area().pb_safe_area())
-                .rounded_l(px(design(|d| d.shapes.corner(ShapeToken::Large))))
+                .when(is_modal, |v| {
+                    v.pt_safe_area()
+                        .pr_safe_area()
+                        .pb_safe_area()
+                        .rounded_l(px(design(|d| d.shapes.corner(ShapeToken::Large))))
+                        .bg(|| theme().adaptive(|c| c.surface_container_low))
+                        .state_inline_style(|| Elevation::Level1.surface_style())
+                })
+                .when(!is_modal, |v| {
+                    v.bg(|| theme().adaptive(|c| c.surface))
+                        .border_l_1()
+                        .border_color(|| theme().adaptive(|c| c.outline_variant))
+                        .state_inline_style(|| Elevation::Level0.surface_style())
+                })
                 .overflow_hidden()
-                .bg(|| theme().adaptive(|c| c.surface_container_low))
                 .text_color(|| theme().adaptive(|c| c.on_surface))
-                .state_inline_style(|| Elevation::Level1.surface_style())
                 .bind_translate_x(&offset_x)
                 .on_layout(move |_: &Bounds<Points>| mounted.set(true))
                 .child(header)
@@ -361,14 +391,14 @@ pub fn SideSheet(props: SideSheetProps, cx: Scope<SheetEvent>) -> impl IntoEleme
                     scroll()
                         .flex_1()
                         .min_h(px(0.0))
-                        .child(view().flex_col().px(px(20.0)).pb(px(20.0)).child(props.children)),
+                        .child(view().flex_col().px(px(24.0)).pb(px(20.0)).child(props.children)),
                 )
                 .child(props.actions.place(|slot| {
                     slot.flex_row()
                         .items_center()
-                        .justify_end()
+                        .justify_start()
                         .gap(px(8.0))
-                        .px(px(20.0))
+                        .px(px(24.0))
                         .py(px(16.0))
                         .border_t_1()
                         .border_color(|| theme().adaptive(|c| c.outline_variant))

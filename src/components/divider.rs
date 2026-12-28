@@ -57,7 +57,7 @@ pub fn Divider(props: DividerProps) -> impl IntoElement {
             let t = props.thickness.get().unwrap_or(1.0).max(0.5);
             match props.orientation.get() {
                 DividerOrientation::Horizontal => {
-                    let s = style.h(px(t)).w_full();
+                    let s = style.h(px(t)).self_stretch();
                     match props.inset.get() {
                         DividerInset::FullWidth => s,
                         DividerInset::Inset => s.ml(px(16.0)),
@@ -65,7 +65,7 @@ pub fn Divider(props: DividerProps) -> impl IntoElement {
                     }
                 }
                 DividerOrientation::Vertical => {
-                    let s = style.w(px(t)).h_full();
+                    let s = style.w(px(t)).self_stretch();
                     match props.inset.get() {
                         DividerInset::FullWidth => s,
                         DividerInset::Inset => s.mt(px(16.0)),

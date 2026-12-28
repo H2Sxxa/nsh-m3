@@ -1,7 +1,24 @@
 use nsh_base::{MenuPresentation, OpenChangeReason};
 use nsh_core::{element::StyleRefinement, prelude::*};
 
+use crate::interaction::state_layer;
 use crate::theme::{ColorRole, Elevation, MotionToken, ShapeToken, TypographyToken, design, theme};
+
+/// Color style of an M3 Expressive [`Menu`] or [`ContextMenu`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PropEnum)]
+pub enum MenuColor {
+    /// Neutral surface container with standard emphasis.
+    #[default]
+    Standard,
+    /// High-emphasis M3 Expressive tertiary container colorway.
+    Vibrant,
+}
+
+#[derive(Clone, Copy)]
+struct MenuContext {
+    color: Prop<MenuColor>,
+    grouped: Prop<bool>,
+}
 
 /// Properties for [`Menu`], an M3 Expressive anchored popup menu (or mobile bottom sheet).
 #[derive(Debug, Clone, PartialEq, Props)]
@@ -25,13 +42,19 @@ pub struct MenuProps {
     /// Close when pressing outside the popup. Defaults to true.
     #[prop(default = true)]
     pub close_on_press_outside: Prop<bool>,
-    /// Container surface role. Defaults to `surfaceContainer`.
+    /// Color style (`standard` or M3 Expressive `vibrant`).
+    #[prop(default)]
+    pub color: Prop<MenuColor>,
+    /// Render children as M3 Expressive gap-separated [`MenuGroup`] cards instead of one combined surface.
+    #[prop(default)]
+    pub grouped: Prop<bool>,
+    /// Container surface role override. Defaults to `surfaceContainer` (`tertiaryContainer` when `vibrant`).
     pub container_color: Prop<Option<ColorRole>>,
     /// Container corner role. Defaults to `large` (16px).
     pub shape: Prop<Option<ShapeToken>>,
     /// Element that toggles the menu when pressed.
     pub trigger: Prop<Option<Slot>>,
-    /// Menu items (`MenuItem`, `MenuDivider`), instantiated when opened.
+    /// Menu items (`MenuItem`, `MenuDivider`, `MenuGroup`, `Submenu`), instantiated when opened.
     #[prop(lazy)]
     pub children: Prop<Children>,
 }
@@ -172,13 +195,19 @@ pub struct ContextMenuProps {
     /// Presentation mode (`popover` by default, `auto`, or `sheet`).
     #[prop(default = MenuPresentation::Popover)]
     pub presentation: Prop<MenuPresentation>,
-    /// Container surface role. Defaults to `surfaceContainer`.
+    /// Color style (`standard` or M3 Expressive `vibrant`).
+    #[prop(default)]
+    pub color: Prop<MenuColor>,
+    /// Render children as M3 Expressive gap-separated [`MenuGroup`] cards.
+    #[prop(default)]
+    pub grouped: Prop<bool>,
+    /// Container surface role override. Defaults to `surfaceContainer` (`tertiaryContainer` when `vibrant`).
     pub container_color: Prop<Option<ColorRole>>,
     /// Container corner role. Defaults to `large`.
     pub shape: Prop<Option<ShapeToken>>,
     /// Target region that opens the context menu on secondary click or long press.
     pub trigger: Prop<Option<Slot>>,
-    /// Menu items (`MenuItem`, `MenuDivider`, `Submenu`).
+    /// Menu items (`MenuItem`, `MenuDivider`, `MenuGroup`, `Submenu`).
     #[prop(lazy)]
     pub children: Prop<Children>,
 }
@@ -186,15 +215,23 @@ pub struct ContextMenuProps {
 /// A Material 3 right-click / long-press context menu built on `nsh_base::ContextMenu`.
 #[component]
 pub fn ContextMenu(props: ContextMenuProps, cx: Scope<MenuEvent>) -> impl IntoElement {
+    provide_context(MenuContext {
+        color: props.color,
+        grouped: props.grouped,
+    });
     let container_color = props.container_color;
     let shape = props.shape;
+    let color = props.color;
+    let grouped = props.grouped;
     nsh_base::context_menu()
         .open(props.open)
         .disabled(props.disabled)
         .presentation(props.presentation)
         .offset(px(4.0))
         .margin(px(8.0))
-        .popup_style(move |s| apply_menu_surface_style(s, container_color.get(), shape.get()))
+        .popup_style(move |s| {
+            apply_menu_surface_style(s, color.get(), grouped.get(), container_color.get(), shape.get())
+        })
         .popup_starting_style(|s| {
             if reduce_motion() {
                 s
@@ -235,15 +272,49 @@ pub fn ContextMenu(props: ContextMenuProps, cx: Scope<MenuEvent>) -> impl IntoEl
 #[derive(Debug, Clone, Copy, PartialEq, Props)]
 pub struct MenuDividerProps {}
 
+/// Properties for [`MenuGroup`], an M3 Expressive rounded card section inside a grouped [`Menu`].
+#[derive(Debug, Clone, PartialEq, Props)]
+pub struct MenuGroupProps {
+    /// Optional container corner role override. Defaults to `large` (16px).
+    pub shape: Prop<Option<ShapeToken>>,
+    /// [`MenuItem`] or [`Submenu`] children in this group.
+    pub children: Prop<Children>,
+}
+
+fn menu_surface_roles(color: MenuColor, container: Option<ColorRole>) -> (AdaptiveColor, AdaptiveColor) {
+    let palette = theme();
+    let bg = container
+        .unwrap_or(match color {
+            MenuColor::Standard => ColorRole::SurfaceContainer,
+            MenuColor::Vibrant => ColorRole::TertiaryContainer,
+        })
+        .resolve();
+    let fg = match color {
+        MenuColor::Standard => palette.adaptive(|c| c.on_surface),
+        MenuColor::Vibrant => palette.adaptive(|c| c.on_tertiary_container),
+    };
+    (bg, fg)
+}
+
 fn apply_menu_surface_style(
     style: StyleRefinement,
+    color: MenuColor,
+    grouped: bool,
     container: Option<ColorRole>,
     shape: Option<ShapeToken>,
 ) -> StyleRefinement {
+    if grouped {
+        return style
+            .min_w(px(140.0))
+            .max_w(px(280.0))
+            .gap(px(4.0))
+            .flex_col()
+            .bg(AdaptiveColor::TRANSPARENT)
+            .transition_all()
+            .ease_spring(MotionToken::FastSpatial.spring());
+    }
     let radius = design(|d| d.shapes.corner(shape.unwrap_or(ShapeToken::Large)));
-    let bg = container
-        .unwrap_or(ColorRole::SurfaceContainer)
-        .resolve();
+    let (bg, fg) = menu_surface_roles(color, container);
     let palette = theme();
     let shadow = if dark() {
         palette.dark.shadow
@@ -260,7 +331,7 @@ fn apply_menu_surface_style(
             .flex_col()
             .rounded(px(radius))
             .bg(bg)
-            .text_color(palette.adaptive(|c| c.on_surface))
+            .text_color(fg)
             .outline(px(1.0))
             .outline_offset(px(-1.0))
             .outline_color(palette.adaptive(|c| c.outline_variant).opacity(0.45))
@@ -274,8 +345,14 @@ fn apply_menu_surface_style(
 /// keyboard navigation, typeahead, and accessibility.
 #[component]
 pub fn Menu(props: MenuProps, cx: Scope<MenuEvent>) -> impl IntoElement {
+    provide_context(MenuContext {
+        color: props.color,
+        grouped: props.grouped,
+    });
     let container_color = props.container_color;
     let shape = props.shape;
+    let color = props.color;
+    let grouped = props.grouped;
     let offset = props.offset;
     let controlled = props.open;
     let internal_open = signal(props.default_open.get_untracked());
@@ -289,7 +366,9 @@ pub fn Menu(props: MenuProps, cx: Scope<MenuEvent>) -> impl IntoElement {
         .offset(move || px(offset.get().unwrap_or(4.0)))
         .margin(px(8.0))
         .close_on_press_outside(props.close_on_press_outside)
-        .popup_style(move |s| apply_menu_surface_style(s, container_color.get(), shape.get()))
+        .popup_style(move |s| {
+            apply_menu_surface_style(s, color.get(), grouped.get(), container_color.get(), shape.get())
+        })
         .popup_starting_style(|s| {
             if reduce_motion() {
                 s
@@ -358,6 +437,12 @@ fn icon_slot(slot: Prop<Option<Slot>>) -> impl IntoElement {
 /// An M3 Expressive item inside [`Menu`].
 #[component]
 pub fn MenuItem(props: MenuItemProps, cx: Scope<MenuItemEvent>) -> impl IntoElement {
+    let menu_ctx = use_context::<MenuContext>();
+    let is_vibrant = move || {
+        menu_ctx
+            .map(|c| c.color.get() == MenuColor::Vibrant)
+            .unwrap_or(false)
+    };
     let checked = props.checked;
     let destructive = props.destructive;
     let disabled = props.disabled;
@@ -368,20 +453,27 @@ pub fn MenuItem(props: MenuItemProps, cx: Scope<MenuItemEvent>) -> impl IntoElem
         if destructive.get() {
             palette.adaptive(|c| c.error)
         } else if is_checked() {
-            palette.adaptive(|c| c.on_secondary_container)
+            if is_vibrant() {
+                palette.adaptive(|c| c.on_tertiary)
+            } else {
+                palette.adaptive(|c| c.on_secondary_container)
+            }
+        } else if is_vibrant() {
+            palette.adaptive(|c| c.on_tertiary_container)
         } else {
             palette.adaptive(|c| c.on_surface)
         }
     };
 
-    let state_wash = move |opacity: f32| {
-        let palette = theme();
-        if destructive.get() {
-            palette.adaptive(|c| c.error).opacity(opacity)
-        } else if is_checked() {
-            palette.adaptive(|c| c.on_secondary_container).opacity(opacity)
+    let base_bg = move || {
+        if is_checked() {
+            if is_vibrant() {
+                theme().adaptive(|c| c.tertiary)
+            } else {
+                theme().adaptive(|c| c.secondary_container)
+            }
         } else {
-            palette.adaptive(|c| c.on_surface).opacity(opacity)
+            AdaptiveColor::TRANSPARENT
         }
     };
 
@@ -401,17 +493,11 @@ pub fn MenuItem(props: MenuItemProps, cx: Scope<MenuItemEvent>) -> impl IntoElem
         .flex_row()
         .items_center()
         .rounded(move || px(design(|d| d.shapes.corner(ShapeToken::Medium))))
-        .bg(move || {
-            if is_checked() {
-                theme().adaptive(|c| c.secondary_container)
-            } else {
-                AdaptiveColor::TRANSPARENT
-            }
-        })
+        .bg(base_bg)
         .text_color(foreground)
         .opacity(move || if disabled.get() { 0.38 } else { 1.0_f32 })
-        .hover(move |s| s.bg(move || state_wash(0.08)))
-        .active(move |s| s.bg(move || state_wash(0.12)))
+        .hover(move |s| s.bg(move || state_layer(base_bg(), foreground(), 0.08)))
+        .active(move |s| s.bg(move || state_layer(base_bg(), foreground(), 0.12)))
         .focus_visible(|s| {
             s.outline(px(2.0))
                 .outline_offset(px(-2.0))
@@ -464,4 +550,43 @@ pub fn MenuDivider(_props: MenuDividerProps) -> impl IntoElement {
         .h(px(1.0))
         .my(px(4.0))
         .bg(|| theme().adaptive(|c| c.outline_variant))
+}
+
+/// An M3 Expressive gap-separated rounded group card inside a grouped [`Menu`] or [`ContextMenu`].
+#[component]
+pub fn MenuGroup(props: MenuGroupProps) -> impl IntoElement {
+    let menu_ctx = use_context::<MenuContext>();
+    let is_grouped = move || menu_ctx.map(|c| c.grouped.get()).unwrap_or(false);
+    let menu_color = move || menu_ctx.map(|c| c.color.get()).unwrap_or_default();
+
+    view()
+        .role(AccessibilityRole::Group)
+        .flex_col()
+        .w_full()
+        .gap(px(2.0))
+        .style_with(move |s| {
+            if !is_grouped() {
+                return s;
+            }
+            let radius = design(|d| d.shapes.corner(props.shape.get().unwrap_or(ShapeToken::Large)));
+            let (bg, fg) = menu_surface_roles(menu_color(), None);
+            let palette = theme();
+            let shadow = if dark() {
+                palette.dark.shadow
+            } else {
+                palette.light.shadow
+            };
+            Elevation::Level2.apply_shadow(
+                s.px(px(4.0))
+                    .py(px(6.0))
+                    .rounded(px(radius))
+                    .bg(bg)
+                    .text_color(fg)
+                    .outline(px(1.0))
+                    .outline_offset(px(-1.0))
+                    .outline_color(palette.adaptive(|c| c.outline_variant).opacity(0.45)),
+                shadow,
+            )
+        })
+        .child(props.children)
 }

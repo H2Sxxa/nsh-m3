@@ -336,7 +336,12 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
             } else {
                 p.light.on_surface_variant
             };
-            Hsla::from(c)
+            let hsla = Hsla::from(c);
+            if props.disabled.get() {
+                hsla.opacity(0.38)
+            } else {
+                hsla
+            }
         })
         .caret_color(move || {
             let p = theme();
@@ -396,7 +401,7 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
             match props.variant.get() {
                 TextFieldVariant::Filled => {
                     let base = if disabled {
-                        theme().adaptive(|c| c.on_surface).opacity(0.06)
+                        theme().adaptive(|c| c.on_surface).opacity(0.04)
                     } else {
                         props
                             .container_color
@@ -472,7 +477,13 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                         .items_center()
                         .justify_center()
                         .flex_shrink_0()
-                        .text_color(move || theme().adaptive(|c| c.on_surface_variant))
+                        .text_color(move || {
+                            if props.disabled.get() {
+                                theme().adaptive(|c| c.on_surface).opacity(0.38)
+                            } else {
+                                theme().adaptive(|c| c.on_surface_variant)
+                            }
+                        })
                 }))
                 .child(
                     view()
@@ -513,16 +524,17 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
             return None;
         }
         let helper_color = move || {
-            if is_error() {
+            if props.disabled.get() {
+                theme().adaptive(|c| c.on_surface).opacity(0.38)
+            } else if is_error() {
                 theme().adaptive(|c| c.error)
             } else {
                 theme().adaptive(|c| c.on_surface_variant)
             }
         };
-        let count_text = max_len.map(|max| {
-            let len = props.value.get().chars().count();
-            SharedString::from(format!("{len} / {max}"))
-        });
+        let char_count = props.value.get().chars().count();
+        let over_limit = max_len.is_some_and(|max| char_count > max as usize);
+        let count_text = max_len.map(|max| SharedString::from(format!("{char_count} / {max}")));
         Some(
             view()
                 .flex_row()
@@ -543,7 +555,15 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                     v.child(
                         text(count)
                             .flex_shrink_0()
-                            .text_color(|| theme().adaptive(|c| c.on_surface_variant))
+                            .text_color(move || {
+                                if props.disabled.get() {
+                                    theme().adaptive(|c| c.on_surface).opacity(0.38)
+                                } else if is_error() || over_limit {
+                                    theme().adaptive(|c| c.error)
+                                } else {
+                                    theme().adaptive(|c| c.on_surface_variant)
+                                }
+                            })
                             .state_inline_style(|| {
                                 design(|d| {
                                     d.text_style(TypographyToken::BodySmall).style()

@@ -1,3 +1,4 @@
+use crate::interaction::state_layer;
 use crate::theme::{MotionToken, TypographyToken, design, theme};
 use nsh_core::{TransformKind, geometry::Axis, prelude::*};
 
@@ -58,27 +59,13 @@ pub fn RadioButton(props: RadioButtonProps, cx: Scope<RadioButtonEvent>) -> impl
     } else {
         0.0
     });
-    let hovered = signal(false);
-    let pressed = signal(false);
-    let halo_alpha = animated_value(0.0);
 
     effect(move || {
         let target = if props.checked.get() { 1.0 } else { 0.0 };
-        let ha = if props.disabled.get() {
-            0.0
-        } else if pressed.get() {
-            0.14
-        } else if hovered.get() {
-            0.08
-        } else {
-            0.0
-        };
         if reduce_motion() {
             dot_scale.set(target);
-            halo_alpha.set(ha);
         } else {
             dot_scale.spring(target, MotionToken::FastSpatial.spring());
-            halo_alpha.spring(ha, MotionToken::FastEffects.spring());
         }
     });
 
@@ -102,8 +89,27 @@ pub fn RadioButton(props: RadioButtonProps, cx: Scope<RadioButtonEvent>) -> impl
                 .inset_0()
                 .rounded_full()
                 .pointer_events(PointerEvents::None)
-                .bg(halo_ink)
-                .bind_opacity(&halo_alpha),
+                .bg(AdaptiveColor::TRANSPARENT)
+                .transition_colors()
+                .ease_spring(MotionToken::FastEffects.spring())
+                .group_hover(|s| {
+                    s.bg(move || {
+                        if props.disabled.get() {
+                            AdaptiveColor::TRANSPARENT
+                        } else {
+                            state_layer(AdaptiveColor::TRANSPARENT, halo_ink(), 0.08)
+                        }
+                    })
+                })
+                .group_active(|s| {
+                    s.bg(move || {
+                        if props.disabled.get() {
+                            AdaptiveColor::TRANSPARENT
+                        } else {
+                            state_layer(AdaptiveColor::TRANSPARENT, halo_ink(), 0.10)
+                        }
+                    })
+                }),
         )
         .child(
             view()
@@ -156,23 +162,19 @@ pub fn RadioButton(props: RadioButtonProps, cx: Scope<RadioButtonEvent>) -> impl
     });
 
     nsh_base::radio()
+        .group()
         .checked(props.checked)
         .disabled(props.disabled)
-        .accessibility_label(props.accessibility_label)
+        .accessibility_label(move || props.accessibility_label.get().or_else(|| props.label.get()))
         .flex_row()
         .items_center()
         .gap(px(4.0))
-        .min_h(px(40.0))
+        .min_h(px(48.0))
         .focus_visible(|s| {
-            s.rounded_full()
-                .outline(px(2.0))
+            s.rounded(px(8.0))
+                .outline(px(3.0))
                 .outline_offset(px(2.0))
-                .outline_color(|| theme().adaptive(|c| c.primary))
-        })
-        .on_mouse_enter(move |_: &MouseEvent| hovered.set(true))
-        .on_mouse_leave(move |_: &MouseEvent| {
-            hovered.set(false);
-            pressed.set(false);
+                .outline_color(|| theme().adaptive(|c| c.secondary))
         })
         .on_change(move |next: &bool| cx.emit(RadioButtonEvent::Change(*next)))
         .child(ring)

@@ -84,7 +84,11 @@ pub fn Checkbox(props: CheckboxProps, cx: Scope<CheckboxEvent>) -> impl IntoElem
 
     let box_border = move || {
         if props.disabled.get() {
-            theme().adaptive(|c| c.on_surface).opacity(0.38)
+            if active() {
+                AdaptiveColor::TRANSPARENT
+            } else {
+                theme().adaptive(|c| c.on_surface).opacity(0.38)
+            }
         } else if props.error.get() {
             theme().adaptive(|c| c.error)
         } else if active() {
@@ -123,7 +127,7 @@ pub fn Checkbox(props: CheckboxProps, cx: Scope<CheckboxEvent>) -> impl IntoElem
                         if props.disabled.get() {
                             AdaptiveColor::TRANSPARENT
                         } else {
-                            state_layer(AdaptiveColor::TRANSPARENT, halo_ink(), 0.12)
+                            state_layer(AdaptiveColor::TRANSPARENT, halo_ink(), 0.10)
                         }
                     })
                 }),
@@ -183,8 +187,6 @@ pub fn Checkbox(props: CheckboxProps, cx: Scope<CheckboxEvent>) -> impl IntoElem
                 .text_color(move || {
                     if props.disabled.get() {
                         theme().adaptive(|c| c.on_surface).opacity(0.38)
-                    } else if props.error.get() {
-                        theme().adaptive(|c| c.error)
                     } else {
                         theme().adaptive(|c| c.on_surface)
                     }
@@ -214,12 +216,12 @@ pub fn Checkbox(props: CheckboxProps, cx: Scope<CheckboxEvent>) -> impl IntoElem
         .flex_row()
         .items_center()
         .gap(px(4.0))
-        .min_h(px(40.0))
+        .min_h(px(48.0))
         .focus_visible(|s| {
-            s.rounded_full()
-                .outline(px(2.0))
+            s.rounded(px(8.0))
+                .outline(px(3.0))
                 .outline_offset(px(2.0))
-                .outline_color(|| theme().adaptive(|c| c.primary))
+                .outline_color(|| theme().adaptive(|c| c.secondary))
         })
         .on_press(move || {
             let next = props.indeterminate.get_untracked() || !props.checked.get_untracked();

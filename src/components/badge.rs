@@ -1,4 +1,4 @@
-use crate::theme::{ColorRole, MotionToken};
+use crate::theme::{ColorRole, MotionToken, TypographyToken, design};
 use nsh_core::{TransformKind, prelude::*};
 
 /// Properties for [`Badge`].
@@ -20,6 +20,8 @@ pub struct BadgeProps {
     /// Render inline as a standalone badge instead of anchoring to top-right of `children`.
     #[prop(default)]
     pub inline: Prop<bool>,
+    /// Accessible description for screen readers (e.g. `"4 unread notifications"`).
+    pub accessibility_label: Prop<Option<SharedString>>,
     /// Optional anchor element. When provided (and `inline` is false), the badge is positioned at its top-right corner.
     pub children: Prop<Children>,
 }
@@ -32,12 +34,19 @@ pub fn Badge(props: BadgeProps) -> impl IntoElement {
     } else {
         1.0
     });
+    let badge_alpha = animated_value(if props.hidden.get_untracked() {
+        0.0
+    } else {
+        1.0
+    });
     effect(move || {
         let target = if props.hidden.get() { 0.0 } else { 1.0 };
         if reduce_motion() {
             badge_scale.set(target);
+            badge_alpha.set(target);
         } else {
             badge_scale.spring(target, MotionToken::FastSpatial.spring());
+            badge_alpha.spring(target, MotionToken::FastEffects.spring());
         }
     });
 
@@ -55,9 +64,6 @@ pub fn Badge(props: BadgeProps) -> impl IntoElement {
     });
 
     let pill = dynamic(move || {
-        if props.hidden.get() {
-            return None;
-        }
         let text_val = badge_text.get();
         let bg = move || {
             props
@@ -91,10 +97,9 @@ pub fn Badge(props: BadgeProps) -> impl IntoElement {
                         text(label)
                             .number_of_lines(1)
                             .text_center()
-                            .text_size(px(11.0))
-                            .line_height(px(11.0))
-                            .font_weight(FontWeight::MEDIUM)
-                            .letter_spacing(px(0.0)),
+                            .state_inline_style(|| {
+                                design(|d| d.text_style(TypographyToken::LabelSmall).style())
+                            }),
                     ),
             )
         } else {
@@ -113,11 +118,14 @@ pub fn Badge(props: BadgeProps) -> impl IntoElement {
         .relative()
         .flex_row()
         .items_center()
+        .optional_label(props.accessibility_label)
         .child(props.children)
         .child(
             view()
                 .pointer_events(PointerEvents::None)
+                .accessibility_elements_hidden(move || props.hidden.get())
                 .bind_transform(TransformKind::Scale, &badge_scale)
+                .bind_opacity(&badge_alpha)
                 .style_with(move |s| {
                     if props.inline.get() {
                         s

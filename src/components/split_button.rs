@@ -39,11 +39,11 @@ pub enum SplitButtonEvent {
 fn metrics(size: ButtonSize) -> (f32, f32, f32, f32, f32, TypographyToken) {
     // (height, padding_x, trailing_w, icon_size, pressed_radius, typography)
     match size {
-        ButtonSize::ExtraSmall => (32.0, 12.0, 32.0, 18.0, 6.0, TypographyToken::LabelLarge),
+        ButtonSize::ExtraSmall => (32.0, 12.0, 32.0, 20.0, 8.0, TypographyToken::LabelLarge),
         ButtonSize::Small => (40.0, 16.0, 40.0, 20.0, 8.0, TypographyToken::LabelLarge),
         ButtonSize::Medium => (56.0, 24.0, 48.0, 24.0, 12.0, TypographyToken::TitleMedium),
-        ButtonSize::Large => (72.0, 32.0, 56.0, 28.0, 16.0, TypographyToken::HeadlineSmall),
-        ButtonSize::ExtraLarge => (96.0, 40.0, 68.0, 32.0, 16.0, TypographyToken::HeadlineMedium),
+        ButtonSize::Large => (96.0, 48.0, 72.0, 32.0, 16.0, TypographyToken::HeadlineSmall),
+        ButtonSize::ExtraLarge => (136.0, 64.0, 96.0, 40.0, 16.0, TypographyToken::HeadlineLarge),
         ButtonSize::Custom(h) => {
             let h = h.max(24.0);
             (

@@ -107,6 +107,11 @@ pub struct SliderProps {
     /// M3 Expressive track and handle size preset. Defaults to `"extraSmall"`.
     #[prop(default)]
     pub size: Prop<SliderSize>,
+    /// Start the active fill from the center of the track (M3E Centered Slider). Ignored for range sliders.
+    #[prop(default)]
+    pub centered: Prop<bool>,
+    /// Optional M3E inset icon rendered inside the track (best suited for `medium`, `large`, and `extraLarge` sizes).
+    pub icon: Prop<Option<Slot>>,
     /// Render the active segment as an M3 Expressive wavy playback scrubber.
     #[prop(default)]
     pub wavy: Prop<bool>,
@@ -369,6 +374,7 @@ fn draw_slider(
     axis: Axis,
     metrics: SizeMetrics,
     is_range: bool,
+    centered: bool,
     f_start: f32,
     f_end: f32,
     min: f64,
@@ -385,6 +391,7 @@ fn draw_slider(
     let gap = HANDLE_WIDTH * 0.5 + HANDLE_GAP;
     let outer = px(metrics.outer_radius);
     let inner = px(INNER_RADIUS);
+    let is_centered = centered && !is_range;
 
     match axis {
         Axis::Horizontal => {
@@ -448,6 +455,85 @@ fn draw_slider(
                     },
                     colors.track,
                 );
+            } else if is_centered {
+                let x_mid = width * 0.5;
+                // Left and right inactive halves around the handle gap
+                let left_end = (x_end - gap).max(0.0);
+                p = fill_rounded_box(
+                    p,
+                    0.0,
+                    ty,
+                    left_end,
+                    track_h,
+                    Corners {
+                        top_left: outer,
+                        bottom_left: outer,
+                        top_right: inner,
+                        bottom_right: inner,
+                    },
+                    colors.track,
+                );
+                let right_x0 = (x_end + gap).min(width);
+                p = fill_rounded_box(
+                    p,
+                    right_x0,
+                    ty,
+                    width - right_x0,
+                    track_h,
+                    Corners {
+                        top_left: inner,
+                        bottom_left: inner,
+                        top_right: outer,
+                        bottom_right: outer,
+                    },
+                    colors.track,
+                );
+                // Active segment extending from center toward handle
+                if x_end > x_mid {
+                    let act_x1 = (x_end - gap).max(x_mid);
+                    if act_x1 > x_mid + 0.5 {
+                        p = fill_rounded_box(
+                            p,
+                            x_mid,
+                            ty,
+                            act_x1 - x_mid,
+                            track_h,
+                            Corners::all(inner),
+                            colors.active,
+                        );
+                    }
+                } else if x_end < x_mid {
+                    let act_x0 = (x_end + gap).min(x_mid);
+                    if x_mid > act_x0 + 0.5 {
+                        p = fill_rounded_box(
+                            p,
+                            act_x0,
+                            ty,
+                            x_mid - act_x0,
+                            track_h,
+                            Corners::all(inner),
+                            colors.active,
+                        );
+                    }
+                }
+                // Stop dots at both ends when not covered by the handle
+                if !ticks {
+                    let inset = (track_h * 0.5).max(STOP_DOT_RADIUS * 2.0);
+                    if left_end > inset + STOP_DOT_RADIUS * 2.0 {
+                        p = p
+                            .fill_color(colors.active)
+                            .begin_path()
+                            .arc(inset, cy, STOP_DOT_RADIUS, 0.0, TAU)
+                            .fill();
+                    }
+                    if width - right_x0 > inset + STOP_DOT_RADIUS * 2.0 {
+                        p = p
+                            .fill_color(colors.active)
+                            .begin_path()
+                            .arc(width - inset, cy, STOP_DOT_RADIUS, 0.0, TAU)
+                            .fill();
+                    }
+                }
             } else {
                 // Single slider: active from 0 to x_end - gap
                 let act_end = (x_end - gap).max(0.0);
@@ -517,6 +603,10 @@ fn draw_slider(
                         }
                         let is_active = if is_range {
                             frac >= f_start && frac <= f_end
+                        } else if is_centered {
+                            let lo = f_end.min(0.5);
+                            let hi = f_end.max(0.5);
+                            frac >= lo && frac <= hi
                         } else {
                             frac <= f_end
                         };
@@ -590,6 +680,65 @@ fn draw_slider(
                     },
                     colors.track,
                 );
+            } else if is_centered {
+                let y_mid = height * 0.5;
+                let top_h = (y_end - gap).max(0.0);
+                p = fill_rounded_box(
+                    p,
+                    tx,
+                    0.0,
+                    track_w,
+                    top_h,
+                    Corners {
+                        top_left: outer,
+                        top_right: outer,
+                        bottom_left: inner,
+                        bottom_right: inner,
+                    },
+                    colors.track,
+                );
+                let bot_y0 = (y_end + gap).min(height);
+                p = fill_rounded_box(
+                    p,
+                    tx,
+                    bot_y0,
+                    track_w,
+                    height - bot_y0,
+                    Corners {
+                        top_left: inner,
+                        top_right: inner,
+                        bottom_left: outer,
+                        bottom_right: outer,
+                    },
+                    colors.track,
+                );
+                if y_end < y_mid {
+                    let act_y0 = (y_end + gap).min(y_mid);
+                    if y_mid > act_y0 + 0.5 {
+                        p = fill_rounded_box(
+                            p,
+                            tx,
+                            act_y0,
+                            track_w,
+                            y_mid - act_y0,
+                            Corners::all(inner),
+                            colors.active,
+                        );
+                    }
+                } else if y_end > y_mid {
+                    let act_y1 = (y_end - gap).max(y_mid);
+                    if act_y1 > y_mid + 0.5 {
+                        p = fill_rounded_box(
+                            p,
+                            tx,
+                            y_mid,
+                            track_w,
+                            act_y1 - y_mid,
+                            Corners::all(inner),
+                            colors.active,
+                        );
+                    }
+                }
             } else {
                 // Top inactive (0 .. y_end - gap)
                 let top_h = (y_end - gap).max(0.0);
@@ -778,6 +927,7 @@ pub fn Slider(props: SliderProps, cx: Scope<SliderEvent>) -> impl IntoElement {
                 axis,
                 metrics(),
                 current_value().is_range(),
+                props.centered.get(),
                 f_start,
                 f_end,
                 min.get(),
@@ -799,6 +949,7 @@ pub fn Slider(props: SliderProps, cx: Scope<SliderEvent>) -> impl IntoElement {
     .inset_0()
     .app_class("pointer-events-none");
 
+    let thumb_fractions = effective_fractions.clone();
     let base_slider = nsh_base::slider()
         .w_full()
         .h_full()
@@ -880,7 +1031,7 @@ pub fn Slider(props: SliderProps, cx: Scope<SliderEvent>) -> impl IntoElement {
                 format_value(num, step.get())
             };
             let delta = {
-                let effective_fractions = effective_fractions.clone();
+                let effective_fractions = thumb_fractions.clone();
                 move || {
                     let (vs, ve) = effective_fractions();
                     let (ts, te) = target_fractions();
@@ -977,6 +1128,64 @@ pub fn Slider(props: SliderProps, cx: Scope<SliderEvent>) -> impl IntoElement {
         });
     }
 
+    let inset_icon = {
+        let effective_fractions = effective_fractions.clone();
+        props.icon.place(move |slot| {
+            let icon_sz = move || match props.size.get() {
+                SliderSize::ExtraSmall | SliderSize::Small => 18.0,
+                SliderSize::Medium | SliderSize::Large => 24.0,
+                SliderSize::ExtraLarge => 32.0,
+            };
+            let pad = move || match props.size.get() {
+                SliderSize::ExtraSmall | SliderSize::Small => 6.0,
+                SliderSize::Medium => 10.0,
+                SliderSize::Large => 14.0,
+                SliderSize::ExtraLarge => 20.0,
+            };
+            let on_active = {
+                let effective_fractions = effective_fractions.clone();
+                move || {
+                    let (_, f_end) = effective_fractions();
+                    let sz = measured.get();
+                    let threshold = pad() + icon_sz() + HANDLE_WIDTH * 0.5 + HANDLE_GAP;
+                    if props.centered.get() || current_value().is_range() {
+                        false
+                    } else {
+                        match axis {
+                            Axis::Horizontal => f_end * sz.width.0 > threshold,
+                            Axis::Vertical => f_end * sz.height.0 > threshold,
+                        }
+                    }
+                }
+            };
+            let fg = move || {
+                if disabled.get() {
+                    theme().adaptive(|c| c.on_surface).opacity(0.38)
+                } else if on_active() {
+                    theme().adaptive(|c| c.on_primary)
+                } else {
+                    theme().adaptive(|c| c.on_secondary_container)
+                }
+            };
+            slot.absolute()
+                .pointer_events(PointerEvents::None)
+                .items_center()
+                .justify_center()
+                .size(move || px(icon_sz()))
+                .text_color(fg)
+                .style_with(move |s| match axis {
+                    Axis::Horizontal => s
+                        .left(px(pad()))
+                        .top(relative(0.5))
+                        .translate_y(relative(-0.5)),
+                    Axis::Vertical => s
+                        .bottom(px(pad()))
+                        .left(relative(0.5))
+                        .translate_x(relative(-0.5)),
+                })
+        })
+    };
+
     let in_drag_up = Rc::clone(&in_drag);
     let in_drag_leave = Rc::clone(&in_drag);
     view()
@@ -1005,5 +1214,6 @@ pub fn Slider(props: SliderProps, cx: Scope<SliderEvent>) -> impl IntoElement {
             }
         })
         .child(track_canvas)
+        .child(inset_icon)
         .child(base_slider)
 }

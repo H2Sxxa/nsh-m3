@@ -131,30 +131,36 @@ pub fn Dialog(props: DialogProps, cx: Scope<DialogEvent>) -> impl IntoElement {
                                 }))
                                 .child(dynamic(move || {
                                     let title = props.title.get()?;
+                                    let has_icon = props.icon.get().is_some();
                                     Some(
                                         text(title)
+                                            .style_when(move || has_icon, |s| s.text_center())
                                             .text_color(|| theme().adaptive(|c| c.on_surface))
                                             .state_inline_style(|| {
                                                 design(|d| {
-                                                    d.typography
-                                                        .resolve(TypographyToken::HeadlineSmall)
+                                                    d.text_style(TypographyToken::HeadlineSmall)
                                                         .style()
                                                 })
                                             }),
                                     )
                                 }))
                                 .child(
-                                    view()
-                                        .flex_col()
-                                        .text_color(|| theme().adaptive(|c| c.on_surface_variant))
-                                        .state_inline_style(|| {
-                                            design(|d| {
-                                                d.typography
-                                                    .resolve(TypographyToken::BodyMedium)
-                                                    .style()
-                                            })
-                                        })
-                                        .child(props.children),
+                                    scroll()
+                                        .max_h(px(420.0))
+                                        .child(
+                                            view()
+                                                .flex_col()
+                                                .text_color(|| {
+                                                    theme().adaptive(|c| c.on_surface_variant)
+                                                })
+                                                .state_inline_style(|| {
+                                                    design(|d| {
+                                                        d.text_style(TypographyToken::BodyMedium)
+                                                            .style()
+                                                    })
+                                                })
+                                                .child(props.children),
+                                        ),
                                 )
                                 .child(props.actions.place(|slot| {
                                     slot.flex_row()
@@ -198,6 +204,8 @@ pub fn Dialog(props: DialogProps, cx: Scope<DialogEvent>) -> impl IntoElement {
                                                 .items_center()
                                                 .justify_center()
                                                 .text_color(|| theme().adaptive(|c| c.on_surface))
+                                                .transition_colors()
+                                                .ease_spring(MotionToken::FastEffects.spring())
                                                 .hover(|s| {
                                                     s.bg(|| {
                                                         state_layer(
@@ -206,6 +214,22 @@ pub fn Dialog(props: DialogProps, cx: Scope<DialogEvent>) -> impl IntoElement {
                                                             0.08,
                                                         )
                                                     })
+                                                })
+                                                .active(|s| {
+                                                    s.bg(|| {
+                                                        state_layer(
+                                                            AdaptiveColor::TRANSPARENT,
+                                                            theme().adaptive(|c| c.on_surface),
+                                                            0.10,
+                                                        )
+                                                    })
+                                                })
+                                                .focus_visible(|s| {
+                                                    s.outline(px(3.0))
+                                                        .outline_offset(px(2.0))
+                                                        .outline_color(|| {
+                                                            theme().adaptive(|c| c.secondary)
+                                                        })
                                                 })
                                                 .on_press(dismiss)
                                                 .child(icon::draw(icon::outlined::CLOSE).size(px(24.0))),

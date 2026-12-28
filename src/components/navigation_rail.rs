@@ -602,6 +602,7 @@ pub fn NavigationRailItem(
         .selected(props.selected)
         .accessibility_label(move || Some(props.label.get()))
         .w_full()
+        .opacity(move || if props.disabled.get() { 0.38 } else { 1.0_f32 })
         .bg(AdaptiveColor::TRANSPARENT)
         .transition_colors()
         .ease_spring(MotionToken::FastEffects.spring())
@@ -638,7 +639,7 @@ pub fn NavigationRailItem(
         .active(|s| {
             s.bg(move || {
                 if expanded() && !props.disabled.get() {
-                    state_layer(AdaptiveColor::TRANSPARENT, fg(), 0.12)
+                    state_layer(AdaptiveColor::TRANSPARENT, fg(), 0.10)
                 } else {
                     AdaptiveColor::TRANSPARENT
                 }
@@ -659,7 +660,7 @@ pub fn NavigationRailItem(
                 .rounded_full()
                 .style_with(move |s| {
                     if expanded() {
-                        s.size(px(22.0))
+                        s.size(px(24.0))
                     } else {
                         s.w(px(56.0)).h(px(32.0))
                     }
@@ -701,7 +702,7 @@ pub fn NavigationRailItem(
                         .group_active(|s| {
                             s.bg(move || {
                                 if !expanded() && !props.disabled.get() {
-                                    state_layer(AdaptiveColor::TRANSPARENT, fg(), 0.12)
+                                    state_layer(AdaptiveColor::TRANSPARENT, fg(), 0.10)
                                 } else {
                                     AdaptiveColor::TRANSPARENT
                                 }
@@ -711,10 +712,10 @@ pub fn NavigationRailItem(
                 .child(
                     view()
                         .relative()
-                        .size(px(22.0))
+                        .size(px(24.0))
                         .items_center()
                         .justify_center()
-                        .child(props.icon.place(|slot| slot.size(px(22.0))))
+                        .child(props.icon.place(|slot| slot.size(px(24.0))))
                         .child(make_icon_badge()),
                 ),
         )

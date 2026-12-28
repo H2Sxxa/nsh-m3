@@ -64,9 +64,9 @@ pub fn Switch(props: SwitchProps, cx: Scope<SwitchEvent>) -> impl IntoElement {
         if props.disabled.get() {
             0.0_f32
         } else if pressed.get() {
-            0.16_f32
-        } else if hovered.get() {
             0.10_f32
+        } else if hovered.get() {
+            0.08_f32
         } else {
             0.0_f32
         }
@@ -173,7 +173,7 @@ pub fn Switch(props: SwitchProps, cx: Scope<SwitchEvent>) -> impl IntoElement {
                 if c {
                     theme().adaptive(|s| s.on_surface).opacity(0.38)
                 } else {
-                    theme().adaptive(|s| s.surface_container_highest)
+                    theme().adaptive(|s| s.surface_container_highest).opacity(0.38)
                 }
             } else if c {
                 theme().adaptive(|s| s.on_primary_container)
@@ -231,12 +231,17 @@ pub fn Switch(props: SwitchProps, cx: Scope<SwitchEvent>) -> impl IntoElement {
                     view()
                         .size(px(28.0))
                         .rounded_full()
-                        .items_center()
-                        .justify_center()
                         .bg(thumb_bg)
                         .transition_colors()
                         .ease_spring(MotionToken::FastEffects.spring())
-                        .bind_transform(TransformKind::Scale, &thumb_scale)
+                        .bind_transform(TransformKind::Scale, &thumb_scale),
+                )
+                .child(
+                    view()
+                        .absolute()
+                        .inset_0()
+                        .items_center()
+                        .justify_center()
                         .child(thumb_icon),
                 ),
         );
@@ -312,12 +317,12 @@ pub fn Switch(props: SwitchProps, cx: Scope<SwitchEvent>) -> impl IntoElement {
         .flex_row()
         .items_center()
         .gap(px(12.0))
-        .min_h(px(40.0))
+        .min_h(px(48.0))
         .focus_visible(|s| {
-            s.rounded_full()
-                .outline(px(2.0))
+            s.rounded(px(8.0))
+                .outline(px(3.0))
                 .outline_offset(px(2.0))
-                .outline_color(|| theme().adaptive(|c| c.primary))
+                .outline_color(|| theme().adaptive(|c| c.secondary))
         })
         .on_mouse_enter(move |_: &MouseEvent| hovered.set(true))
         .on_mouse_leave(move |_: &MouseEvent| hovered.set(false))

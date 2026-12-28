@@ -2,6 +2,16 @@
 
 use nsh_core::prelude::{PropEnum, Spring};
 
+/// Material 3 Expressive motion scheme: Expressive (bouncier spatial springs) or Standard (critically damped).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PropEnum)]
+pub enum MotionScheme {
+    /// M3 Expressive default with lively spatial overshoot.
+    #[default]
+    Expressive,
+    /// M3 Standard scheme with calmer, higher-damping spatial springs.
+    Standard,
+}
+
 /// Spatial springs can overshoot. Effects springs settle without bouncing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PropEnum)]
 pub enum MotionToken {
@@ -20,23 +30,30 @@ pub enum MotionToken {
 }
 
 impl MotionToken {
-    /// Physical spring parameters `(stiffness, damping, mass)` for this token.
+    /// Physical spring parameters `(stiffness, damping, mass)` for this token under the Expressive scheme.
     pub fn physics(self) -> (f32, f32, f32) {
-        let (stiffness, ratio) = self.stiffness_and_ratio();
+        self.physics_for(MotionScheme::Expressive)
+    }
+
+    /// Physical spring parameters `(stiffness, damping, mass)` for this token under `scheme`.
+    pub fn physics_for(self, scheme: MotionScheme) -> (f32, f32, f32) {
+        let (stiffness, ratio) = self.stiffness_and_ratio(scheme);
         let damping = 2.0 * ratio * stiffness.sqrt();
         (stiffness, damping, 1.0)
     }
 
-    fn stiffness_and_ratio(self) -> (f32, f32) {
-        // AndroidX Compose Material 3, ExpressiveMotionTokens.kt v41.1.19.
-        // Compose specifies a damping ratio; NSH uses the physical coefficient c = 2 * zeta * sqrt(k * m).
-        match self {
-            Self::FastSpatial => (800.0, 0.6),
-            Self::DefaultSpatial => (380.0, 0.8),
-            Self::SlowSpatial => (200.0, 0.8),
-            Self::FastEffects => (3800.0, 1.0),
-            Self::DefaultEffects => (1600.0, 1.0),
-            Self::SlowEffects => (800.0, 1.0),
+    fn stiffness_and_ratio(self, scheme: MotionScheme) -> (f32, f32) {
+        // AndroidX Compose Material 3, ExpressiveMotionTokens.kt & StandardMotionTokens.kt.
+        match (scheme, self) {
+            (MotionScheme::Expressive, Self::FastSpatial) => (800.0, 0.6),
+            (MotionScheme::Expressive, Self::DefaultSpatial) => (380.0, 0.8),
+            (MotionScheme::Expressive, Self::SlowSpatial) => (200.0, 0.8),
+            (MotionScheme::Standard, Self::FastSpatial) => (1400.0, 0.9),
+            (MotionScheme::Standard, Self::DefaultSpatial) => (700.0, 0.9),
+            (MotionScheme::Standard, Self::SlowSpatial) => (300.0, 0.9),
+            (_, Self::FastEffects) => (3800.0, 1.0),
+            (_, Self::DefaultEffects) => (1600.0, 1.0),
+            (_, Self::SlowEffects) => (800.0, 1.0),
         }
     }
 
@@ -52,9 +69,14 @@ impl MotionToken {
         }
     }
 
-    /// The native spring for this token, with unit mass.
+    /// The native spring for this token under the Expressive scheme, with unit mass.
     pub fn spring(self) -> Spring {
-        let (stiffness, ratio) = self.stiffness_and_ratio();
+        self.spring_for(MotionScheme::Expressive)
+    }
+
+    /// The native spring for this token under `scheme`, with unit mass.
+    pub fn spring_for(self, scheme: MotionScheme) -> Spring {
+        let (stiffness, ratio) = self.stiffness_and_ratio(scheme);
         Spring::from_stiffness(stiffness).damping_ratio(ratio)
     }
 }

@@ -102,6 +102,9 @@ pub struct SnackbarProps {
     /// Show a trailing close icon button.
     #[prop(default)]
     pub closeable: Prop<bool>,
+    /// Stack the action row below the message (M3 two-line / longer-action layout).
+    #[prop(default)]
+    pub stacked: Prop<bool>,
     /// Optional auto-dismiss delay in milliseconds (e.g. `4000`). Omit to stay open until dismissed.
     pub duration_ms: Prop<Option<u32>>,
 }
@@ -120,6 +123,7 @@ fn snackbar_surface(
     tone: impl Fn() -> SnackbarTone + Copy + 'static,
     action_label: impl Fn() -> Option<SharedString> + Copy + 'static,
     closeable: impl Fn() -> bool + Copy + 'static,
+    stacked: impl Fn() -> bool + Copy + 'static,
     on_action: impl Fn() + Copy + 'static,
     on_dismiss: impl Fn() + Copy + 'static,
 ) -> View {
@@ -131,13 +135,23 @@ fn snackbar_surface(
             nsh_base::button()
                 .accessibility_label(move || Some(a11y_label.clone()))
                 .px(px(12.0))
-                .h(px(36.0))
+                .h(px(40.0))
                 .rounded(px(design(|d| d.shapes.corner(ShapeToken::Full))))
                 .items_center()
                 .justify_center()
                 .text_color(ink)
+                .transition_colors()
+                .ease_spring(MotionToken::FastEffects.spring())
                 .hover(move |s| {
                     s.bg(move || state_layer(AdaptiveColor::TRANSPARENT, ink(), 0.08))
+                })
+                .active(move |s| {
+                    s.bg(move || state_layer(AdaptiveColor::TRANSPARENT, ink(), 0.10))
+                })
+                .focus_visible(|s| {
+                    s.outline(px(3.0))
+                        .outline_offset(px(2.0))
+                        .outline_color(|| theme().adaptive(|c| c.secondary))
                 })
                 .on_press(on_action)
                 .child(text(label.clone()).state_inline_style(|| {
@@ -154,43 +168,66 @@ fn snackbar_surface(
         Some(
             nsh_base::button()
                 .accessibility_label("Dismiss")
-                .size(px(36.0))
+                .size(px(40.0))
                 .rounded_full()
                 .items_center()
                 .justify_center()
                 .text_color(ink)
+                .transition_colors()
+                .ease_spring(MotionToken::FastEffects.spring())
                 .hover(move |s| {
                     s.bg(move || state_layer(AdaptiveColor::TRANSPARENT, ink(), 0.08))
                 })
+                .active(move |s| {
+                    s.bg(move || state_layer(AdaptiveColor::TRANSPARENT, ink(), 0.10))
+                })
+                .focus_visible(|s| {
+                    s.outline(px(3.0))
+                        .outline_offset(px(2.0))
+                        .outline_color(|| theme().adaptive(|c| c.secondary))
+                })
                 .on_press(on_dismiss)
-                .child(icon::draw(icon::outlined::CLOSE).size(px(20.0))),
+                .child(icon::draw(icon::outlined::CLOSE).size(px(24.0))),
         )
     });
 
+    let has_trailing = move || action_label().is_some() || closeable();
+
     view()
+        .role(AccessibilityRole::Alert)
         .min_w(px(288.0))
         .max_w(px(560.0))
-        .min_h(px(48.0))
+        .min_h(move || px(if stacked() { 68.0 } else { 48.0 }))
         .pl(px(16.0))
-        .pr(px(8.0))
-        .py(px(6.0))
-        .flex_row()
-        .items_center()
-        .gap(px(8.0))
+        .pr(move || px(if has_trailing() { 8.0 } else { 16.0 }))
+        .py(move || px(if stacked() { 10.0 } else { 4.0 }))
+        .style_with(move |s| {
+            if stacked() {
+                s.flex_col().gap(px(4.0))
+            } else {
+                s.flex_row().items_center().gap(px(8.0))
+            }
+        })
         .rounded(px(design(|d| d.shapes.corner(ShapeToken::ExtraSmall))))
         .bg(move || tone().bg())
         .text_color(move || tone().fg())
         .state_inline_style(|| Elevation::Level3.surface_style())
         .child(
             text(message)
-                .flex_1()
-                .min_w(px(0.0))
+                .style_when(move || !stacked(), |s| s.flex_1().min_w(px(0.0)))
                 .state_inline_style(|| {
                     design(|d| d.text_style(TypographyToken::BodyMedium).style())
                 }),
         )
-        .child(action_btn)
-        .child(close_btn)
+        .child(
+            view()
+                .flex_row()
+                .items_center()
+                .gap(px(4.0))
+                .style_when(stacked, |s| s.self_end())
+                .child(action_btn)
+                .child(close_btn),
+        )
 }
 
 fn attach_swipe_dismiss(
@@ -311,6 +348,7 @@ pub fn Snackbar(props: SnackbarProps, cx: Scope<SnackbarEvent>) -> impl IntoElem
                 move || props.tone.get(),
                 move || props.action_label.get(),
                 move || props.closeable.get(),
+                move || props.stacked.get(),
                 move || cx.emit(SnackbarEvent::Action),
                 move || cx.emit(SnackbarEvent::Dismiss),
             )
@@ -351,6 +389,8 @@ pub struct SnackbarOptions {
     pub action_label: Option<SharedString>,
     /// Show a trailing close icon button (`false` by default).
     pub closeable: Option<bool>,
+    /// Stack the action row below the message (`false` by default).
+    pub stacked: Option<bool>,
     /// Auto-dismiss delay in milliseconds (`4000` by default; pass `0` to stay open until dismissed).
     pub duration_ms: Option<u32>,
 }
@@ -385,6 +425,7 @@ struct HostedSnackbar {
     tone: SnackbarTone,
     action_label: Option<SharedString>,
     closeable: bool,
+    stacked: bool,
     duration_ms: u32,
     dismissing: bool,
 }
@@ -414,6 +455,7 @@ impl SnackbarHostApi {
             tone: options.tone.unwrap_or_default(),
             action_label: options.action_label,
             closeable: options.closeable.unwrap_or(false),
+            stacked: options.stacked.unwrap_or(false),
             duration_ms: options.duration_ms.unwrap_or(4000),
             dismissing: false,
         };
@@ -592,6 +634,7 @@ pub fn SnackbarHost(props: SnackbarHostProps, cx: Scope<SnackbarHostEvent>) -> i
                         move || item_sig.with(|i| i.tone),
                         move || item_sig.with(|i| i.action_label.clone()),
                         move || item_sig.with(|i| i.closeable),
+                        move || item_sig.with(|i| i.stacked),
                         on_action,
                         on_dismiss,
                     )

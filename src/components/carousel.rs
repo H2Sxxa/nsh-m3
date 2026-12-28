@@ -3,6 +3,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::interaction::state_layer;
 use crate::theme::{ColorRole, MotionToken, ShapeToken, TypographyToken, design, theme};
 use nsh_core::{prelude::*, time::Instant};
 
@@ -16,6 +17,8 @@ pub enum CarouselVariant {
     Uncontained,
     /// Large hero card flanked by a compact peek card filling the viewport.
     Hero,
+    /// Centered hero card flanked by compact peek cards on both sides.
+    CenterAlignedHero,
     /// Full-width card carousel.
     FullScreen,
 }
@@ -72,8 +75,13 @@ fn keyline_sizes(variant: CarouselVariant, viewport_w: f32, gap: f32) -> (f32, f
             (large, medium, small)
         }
         CarouselVariant::Hero => {
-            let small = 64.0_f32;
+            let small = 56.0_f32;
             let large = (w - small - gap).max(180.0);
+            (large, small, small)
+        }
+        CarouselVariant::CenterAlignedHero => {
+            let small = 56.0_f32;
+            let large = (w - 2.0 * (small + gap)).max(180.0);
             (large, small, small)
         }
         CarouselVariant::Uncontained => (220.0, 220.0, 220.0),
@@ -93,7 +101,7 @@ fn item_width_at(variant: CarouselVariant, dist: f32, viewport_w: f32, gap: f32)
                 small
             }
         }
-        CarouselVariant::Hero => {
+        CarouselVariant::Hero | CarouselVariant::CenterAlignedHero => {
             if dist <= 1.0 {
                 lerp(large, small, dist)
             } else {
@@ -277,26 +285,14 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
     }
 
     {
-        let spring_state = Rc::clone(&spring_state);
-        let spring_gen = Arc::clone(&spring_gen);
+        let animate_to = Rc::clone(&animate_to);
         let item_count = Rc::clone(&item_count);
         effect(move || {
             if let Some(idx) = props.active_index.get() {
                 let max_idx = item_count.get().saturating_sub(1) as f32;
                 let clamped = (idx as f32).clamp(0.0, max_idx);
                 if (position.get_untracked() - clamped).abs() > 0.01 {
-                    let mut st = spring_state.borrow_mut();
-                    st.pos = position.get_untracked();
-                    st.target = clamped;
-                    st.last_tick = Instant::now();
-                    let next_gen = spring_gen.fetch_add(1, Ordering::Relaxed) + 1;
-                    drop(st);
-                    step_snap_spring(
-                        Rc::clone(&spring_state),
-                        position,
-                        Arc::clone(&spring_gen),
-                        next_gen,
-                    );
+                    animate_to(clamped);
                 }
             }
         });
@@ -371,11 +367,25 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
     let finish_release = finish_drag.clone();
     let finish_term = finish_drag;
 
+    let key_animate = Rc::clone(&animate_to);
+    let key_count = Rc::clone(&item_count);
     view()
         .relative()
+        .focusable(true)
         .w_full()
         .h(move || px(props.item_height.get().max(80.0)))
         .overflow_hidden()
+        .on_key_down(move |e: &KeyEvent| {
+            let max_idx = key_count.get().saturating_sub(1) as f32;
+            let cur = position.get_untracked().round();
+            match e.key.as_str() {
+                "ArrowLeft" => key_animate((cur - 1.0).clamp(0.0, max_idx)),
+                "ArrowRight" => key_animate((cur + 1.0).clamp(0.0, max_idx)),
+                "Home" => key_animate(0.0),
+                "End" => key_animate(max_idx),
+                _ => {}
+            }
+        })
         .on_layout(move |b: &Bounds<Points>| {
             if b.size.width.0 > 1.0 && (viewport_w.get_untracked() - b.size.width.0).abs() > 0.5 {
                 viewport_w.set(b.size.width.0);
@@ -454,6 +464,11 @@ pub fn CarouselItem(props: CarouselItemProps) -> impl IntoElement {
             idx
         })
         .unwrap_or(0);
+    if let Some(count) = ctx.as_ref().map(|c| Rc::clone(&c.item_count)) {
+        cleanup(move || {
+            count.set(count.get().saturating_sub(1));
+        });
+    }
 
     let ctx_geom = ctx.clone();
     let geom = move || -> (f32, f32, f32) {
@@ -533,6 +548,15 @@ pub fn CarouselItem(props: CarouselItemProps) -> impl IntoElement {
     let geom_w = geom.clone();
     let geom_inner = geom;
 
+    let item_bg = move || {
+        props
+            .container_color
+            .get()
+            .unwrap_or(ColorRole::SurfaceContainerHigh)
+            .resolve()
+    };
+    let item_fg = || theme().adaptive(|c| c.on_surface);
+
     // Outer rounded mask window (`vis_w`) clips the fixed-width inner stage (`inner_w`) without squishing content.
     nsh_base::button()
         .accessibility_label(move || {
@@ -548,16 +572,17 @@ pub fn CarouselItem(props: CarouselItemProps) -> impl IntoElement {
         .h(height_px)
         .rounded(px(design(|d| d.shapes.corner(ShapeToken::ExtraLarge))))
         .overflow_hidden()
-        .bg(move || {
-            props
-                .container_color
-                .get()
-                .unwrap_or(ColorRole::SurfaceContainerHigh)
-                .resolve()
-        })
-        .text_color(|| theme().adaptive(|c| c.on_surface))
+        .bg(item_bg)
+        .text_color(item_fg)
         .transition_colors()
         .ease_spring(MotionToken::DefaultEffects.spring())
+        .hover(move |s| s.bg(move || state_layer(item_bg(), item_fg(), 0.08)))
+        .active(move |s| s.bg(move || state_layer(item_bg(), item_fg(), 0.10)))
+        .focus_visible(|s| {
+            s.outline(px(3.0))
+                .outline_offset(px(-3.0))
+                .outline_color(|| theme().adaptive(|c| c.secondary))
+        })
         .on_press(on_select)
         .child(
             view()

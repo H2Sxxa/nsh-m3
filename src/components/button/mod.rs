@@ -39,6 +39,8 @@ pub struct ButtonProps {
     pub size: Prop<Option<ButtonSize>>,
     /// Round or square resting shape.
     pub shape: Prop<Option<ButtonShape>>,
+    /// Optional toggle selection state. When `Some`, activates M3E toggle button styling and shape morph.
+    pub selected: Prop<Option<bool>>,
     /// Fixed radius unless a pressed radius is supplied.
     pub radius: Prop<Option<f32>>,
     /// Override the corner radius while pressed.
@@ -145,38 +147,129 @@ impl Appearance {
     }
 }
 
-fn surface(
+fn toggle_shape(
+    base_shape: Option<ButtonShape>,
+    selected: Option<bool>,
+) -> Option<ButtonShape> {
+    match selected {
+        Some(true) => Some(match base_shape.unwrap_or(ButtonShape::Round) {
+            ButtonShape::Round => ButtonShape::Square,
+            ButtonShape::Square => ButtonShape::Round,
+        }),
+        _ => base_shape,
+    }
+}
+
+fn surface_colors(
     kind: Kind,
-    appearance: Memo<Appearance>,
-    disabled: Prop<bool>,
-    loading: Prop<bool>,
-    cx: Scope<ButtonEvent>,
-) -> nsh_base::ButtonElement {
+    variant: ButtonVariant,
+    selected: Option<bool>,
+) -> (AdaptiveColor, AdaptiveColor) {
     use ButtonVariant::*;
-    let container = move || match appearance.get().variant {
+    if let Some(is_selected) = selected {
+        return match (kind, variant, is_selected) {
+            (_, Filled, true) => (
+                theme().adaptive(|c| c.primary),
+                theme().adaptive(|c| c.on_primary),
+            ),
+            (Kind::Icon, Filled, false) => (
+                theme().adaptive(|c| c.surface_container_highest),
+                theme().adaptive(|c| c.primary),
+            ),
+            (Kind::Button, Filled, false) => (
+                theme().adaptive(|c| c.surface_container),
+                theme().adaptive(|c| c.on_surface_variant),
+            ),
+            (Kind::Icon, Tonal, true) => (
+                theme().adaptive(|c| c.secondary_container),
+                theme().adaptive(|c| c.on_secondary_container),
+            ),
+            (Kind::Icon, Tonal, false) => (
+                theme().adaptive(|c| c.surface_container_highest),
+                theme().adaptive(|c| c.on_surface_variant),
+            ),
+            (Kind::Button, Tonal, true) => (
+                theme().adaptive(|c| c.secondary),
+                theme().adaptive(|c| c.on_secondary),
+            ),
+            (Kind::Button, Tonal, false) => (
+                theme().adaptive(|c| c.secondary_container),
+                theme().adaptive(|c| c.on_secondary_container),
+            ),
+            (Kind::Button, Elevated, true) => (
+                theme().adaptive(|c| c.primary),
+                theme().adaptive(|c| c.on_primary),
+            ),
+            (Kind::Button, Elevated, false) => (
+                theme().adaptive(|c| c.surface_container_low),
+                theme().adaptive(|c| c.primary),
+            ),
+            (_, Outlined, true) => (
+                theme().adaptive(|c| c.inverse_surface),
+                theme().adaptive(|c| c.inverse_on_surface),
+            ),
+            (_, Outlined, false) => (
+                AdaptiveColor::TRANSPARENT,
+                theme().adaptive(|c| c.on_surface_variant),
+            ),
+            (Kind::Button, Text, true) => (
+                theme().adaptive(|c| c.secondary_container),
+                theme().adaptive(|c| c.on_secondary_container),
+            ),
+            (Kind::Button, Text, false) => (
+                AdaptiveColor::TRANSPARENT,
+                theme().adaptive(|c| c.primary),
+            ),
+            (Kind::Icon, Text | Elevated, true) => (
+                AdaptiveColor::TRANSPARENT,
+                theme().adaptive(|c| c.primary),
+            ),
+            (Kind::Icon, Text | Elevated, false) => (
+                AdaptiveColor::TRANSPARENT,
+                theme().adaptive(|c| c.on_surface_variant),
+            ),
+        };
+    }
+
+    let container = match variant {
         Filled => theme().adaptive(|c| c.primary),
         Elevated => theme().adaptive(|c| c.surface_container_low),
         Tonal => theme().adaptive(|c| c.secondary_container),
         Outlined | Text => AdaptiveColor::TRANSPARENT,
     };
-    let content = move || match appearance.get().variant {
+    let content = match variant {
         Filled => theme().adaptive(|c| c.on_primary),
         Tonal => theme().adaptive(|c| c.on_secondary_container),
         Text if kind == Kind::Icon => theme().adaptive(|c| c.on_surface_variant),
         Elevated | Outlined | Text => theme().adaptive(|c| c.primary),
     };
+    (container, content)
+}
+
+fn surface(
+    kind: Kind,
+    appearance: Memo<Appearance>,
+    selected: Prop<Option<bool>>,
+    disabled: Prop<bool>,
+    loading: Prop<bool>,
+    cx: Scope<ButtonEvent>,
+) -> nsh_base::ButtonElement {
+    use ButtonVariant::*;
+    let container = move || surface_colors(kind, appearance.get().variant, selected.get()).0;
+    let content = move || surface_colors(kind, appearance.get().variant, selected.get()).1;
     let radius = move || px(appearance.get().metrics.radius);
     let height = move || px(appearance.get().metrics.height);
 
     let ripple = Ripple::new(move || appearance.get().ripple && !disabled.get() && !loading.get());
     let button = nsh_base::button()
         .disabled(move || disabled.get() || loading.get())
+        .selected(move || selected.get().unwrap_or(false))
         .busy(loading)
         .on_press(move || cx.emit(ButtonEvent::Press))
         .app_class("disabled:opacity-40 transition-[colors,border-radius,opacity,shadow]")
         .style_with(move |style| {
             let appearance = appearance.get();
-            if appearance.variant == Outlined {
+            if appearance.variant == Outlined && selected.get() != Some(true) {
                 style
                     .outline(px(appearance.metrics.outline))
                     .outline_offset(px(-appearance.metrics.outline))
@@ -269,7 +362,7 @@ pub fn Button(props: ButtonProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
             ButtonDefaults {
                 variant: props.variant.get(),
                 size: props.size.get(),
-                shape: props.shape.get(),
+                shape: toggle_shape(props.shape.get(), props.selected.get()),
                 radius: props.radius.get(),
                 pressed_radius: props.pressed_radius.get(),
                 ripple: props.ripple.get(),
@@ -304,7 +397,14 @@ pub fn Button(props: ButtonProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
                 .place(move |slot| icon_box(slot, appearance)),
         );
 
-    surface(Kind::Button, appearance, props.disabled, props.loading, cx)
+    surface(
+        Kind::Button,
+        appearance,
+        props.selected,
+        props.disabled,
+        props.loading,
+        cx,
+    )
         .accessibility_label(move || {
             let label = props.label.get();
             (!label.is_empty()).then_some(label)
@@ -317,21 +417,12 @@ pub fn Button(props: ButtonProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
 #[component]
 pub fn IconButton(props: IconButtonProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
     let appearance = computed(move || {
-        let base_shape = props.shape.get();
-        // M3E toggle icon buttons morph between round and square when selected.
-        let effective_shape = match props.selected.get() {
-            Some(true) => Some(match base_shape.unwrap_or(ButtonShape::Round) {
-                ButtonShape::Round => ButtonShape::Square,
-                ButtonShape::Square => ButtonShape::Round,
-            }),
-            _ => base_shape,
-        };
         Appearance::resolve(
             Kind::Icon,
             ButtonDefaults {
                 variant: props.variant.get(),
                 size: props.size.get(),
-                shape: effective_shape,
+                shape: toggle_shape(props.shape.get(), props.selected.get()),
                 radius: props.radius.get(),
                 pressed_radius: props.pressed_radius.get(),
                 ripple: props.ripple.get(),
@@ -347,57 +438,17 @@ pub fn IconButton(props: IconButtonProps, cx: Scope<ButtonEvent>) -> impl IntoEl
         };
         px((h * factor).round())
     };
-    let toggle_colors = move || -> Option<(AdaptiveColor, AdaptiveColor)> {
-        let selected = props.selected.get()?;
-        let variant = appearance.get().variant;
-        let pair = match (variant, selected) {
-            (ButtonVariant::Filled, true) => (
-                theme().adaptive(|c| c.primary),
-                theme().adaptive(|c| c.on_primary),
-            ),
-            (ButtonVariant::Filled, false) => (
-                theme().adaptive(|c| c.surface_container_highest),
-                theme().adaptive(|c| c.primary),
-            ),
-            (ButtonVariant::Tonal, true) => (
-                theme().adaptive(|c| c.secondary_container),
-                theme().adaptive(|c| c.on_secondary_container),
-            ),
-            (ButtonVariant::Tonal, false) => (
-                theme().adaptive(|c| c.surface_container_highest),
-                theme().adaptive(|c| c.on_surface_variant),
-            ),
-            (ButtonVariant::Outlined, true) => (
-                theme().adaptive(|c| c.inverse_surface),
-                theme().adaptive(|c| c.inverse_on_surface),
-            ),
-            (ButtonVariant::Outlined, false) => (
-                AdaptiveColor::TRANSPARENT,
-                theme().adaptive(|c| c.on_surface_variant),
-            ),
-            (ButtonVariant::Text | ButtonVariant::Elevated, true) => (
-                AdaptiveColor::TRANSPARENT,
-                theme().adaptive(|c| c.primary),
-            ),
-            (ButtonVariant::Text | ButtonVariant::Elevated, false) => (
-                AdaptiveColor::TRANSPARENT,
-                theme().adaptive(|c| c.on_surface_variant),
-            ),
-        };
-        Some(pair)
-    };
 
-    surface(Kind::Icon, appearance, props.disabled, props.loading, cx)
+    surface(
+        Kind::Icon,
+        appearance,
+        props.selected,
+        props.disabled,
+        props.loading,
+        cx,
+    )
         .accessibility_label(move || props.accessibility_label.get())
-        .selected(move || props.selected.get().unwrap_or(false))
         .w(width_px)
-        .style_with(move |s| {
-            if let Some((bg, fg)) = toggle_colors() {
-                s.bg(bg).text_color(fg)
-            } else {
-                s
-            }
-        })
         .child(
             icon_box(view(), appearance)
                 .opacity(move || if props.loading.get() { 0.0 } else { 1.0_f32 })

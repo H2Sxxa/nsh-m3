@@ -146,7 +146,15 @@ pub fn ListItem(props: ListItemProps, cx: Scope<ButtonEvent>) -> impl IntoElemen
         .flex_row()
         .items_center()
         .w_full()
-        .min_h(px(56.0))
+        .min_h(move || {
+            let has_overline = props.overline.get().is_some();
+            let has_supporting = props.supporting_text.get().is_some();
+            px(match (has_overline, has_supporting) {
+                (true, true) => 88.0,
+                (true, false) | (false, true) => 72.0,
+                (false, false) => 56.0,
+            })
+        })
         .px(px(16.0))
         .py(px(10.0))
         .bg(bg)
@@ -177,6 +185,14 @@ pub fn ListItem(props: ListItemProps, cx: Scope<ButtonEvent>) -> impl IntoElemen
                     bg()
                 }
             })
+        })
+        .active(move |s| {
+            if segmented() && props.interactive.get() {
+                let pressed_r = design(|d| d.shapes.corner(ShapeToken::Medium));
+                s.rounded_t(px(pressed_r)).rounded_b(px(pressed_r))
+            } else {
+                s
+            }
         })
         .focus_visible(|s| {
             s.outline(px(2.0))

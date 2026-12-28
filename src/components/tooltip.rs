@@ -45,7 +45,7 @@ pub fn Tooltip(props: TooltipProps) -> impl IntoElement {
                 })
                 .close_delay(300.0)
                 .placement(props.placement)
-                .offset(px(6.0))
+                .offset(px(8.0))
                 .margin(px(8.0))
                 .popup_starting_style(|s| {
                     if reduce_motion() {
@@ -71,9 +71,10 @@ pub fn Tooltip(props: TooltipProps) -> impl IntoElement {
                     Elevation::Level2.apply_shadow(
                         s.max_w(px(312.0))
                             .flex_col()
-                            .gap(px(6.0))
+                            .gap(px(4.0))
                             .px(px(16.0))
-                            .py(px(12.0))
+                            .pt(px(12.0))
+                            .pb(px(if props.actions.get().is_some() { 8.0 } else { 12.0 }))
                             .rounded(px(design(|d| d.shapes.corner(ShapeToken::Medium))))
                             .bg(palette.adaptive(|c| c.surface_container))
                             .text_color(palette.adaptive(|c| c.on_surface_variant))
@@ -86,7 +87,7 @@ pub fn Tooltip(props: TooltipProps) -> impl IntoElement {
                 .child(
                     view()
                         .flex_col()
-                        .gap(px(6.0))
+                        .gap(px(4.0))
                         .child(dynamic(move || {
                             let title = props.title.get()?;
                             Some(
@@ -94,9 +95,7 @@ pub fn Tooltip(props: TooltipProps) -> impl IntoElement {
                                     .text_color(|| theme().adaptive(|c| c.on_surface_variant))
                                     .state_inline_style(|| {
                                         design(|d| {
-                                            d.typography
-                                                .resolve(TypographyToken::TitleSmall)
-                                                .style()
+                                            d.text_style(TypographyToken::TitleSmall).style()
                                         })
                                     }),
                             )
@@ -108,7 +107,7 @@ pub fn Tooltip(props: TooltipProps) -> impl IntoElement {
                         }))
                         .child(
                             props.actions.place(|slot| {
-                                slot.flex_row().items_center().gap(px(8.0)).pt(px(4.0))
+                                slot.flex_row().items_center().gap(px(8.0)).pt(px(8.0))
                             }),
                         ),
                 )
@@ -118,7 +117,7 @@ pub fn Tooltip(props: TooltipProps) -> impl IntoElement {
                 .placement(props.placement)
                 .delay(props.delay)
                 .disabled(props.disabled)
-                .offset(px(6.0))
+                .offset(px(4.0))
                 .starting_style(|s| {
                     if reduce_motion() {
                         s
@@ -136,7 +135,8 @@ pub fn Tooltip(props: TooltipProps) -> impl IntoElement {
                 .transition_all()
                 .ease_spring(MotionToken::FastSpatial.spring())
                 .style_with(move |s| {
-                    s.max_w(px(240.0))
+                    s.max_w(px(200.0))
+                        .min_h(px(24.0))
                         .px(px(8.0))
                         .py(px(4.0))
                         .rounded(px(design(|d| d.shapes.corner(ShapeToken::ExtraSmall))))

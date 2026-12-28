@@ -38,6 +38,8 @@ pub struct ToolbarProps {
     pub collapsed: Prop<bool>,
     /// Accessible label for the toolbar.
     pub accessibility_label: Prop<Option<SharedString>>,
+    /// Optional M3 Expressive FAB paired beside a `floating` toolbar.
+    pub fab: Prop<Option<Slot>>,
     /// Action controls (typically [`IconButton`]s and [`Button`]s).
     pub children: Prop<Children>,
 }
@@ -70,19 +72,17 @@ pub fn Toolbar(props: ToolbarProps) -> impl IntoElement {
         ToolbarColor::Vibrant => theme().adaptive(|c| c.on_primary_container),
     };
 
-    nsh_base::toolbar()
+    let has_fab = move || {
+        props.variant.get() == ToolbarVariant::Floating && props.fab.get().is_some()
+    };
+
+    let bar = nsh_base::toolbar()
         .axis(props.axis)
         .accessibility_label(props.accessibility_label)
         .bg(bg)
         .text_color(fg)
         .transition_colors()
         .ease_spring(MotionToken::DefaultEffects.spring())
-        .bind_translate_y(&slide_y)
-        .bind_transform(TransformKind::Scale, &scale)
-        .bind_opacity(&reveal)
-        .style_when(move || props.collapsed.get(), |s| {
-            s.pointer_events(PointerEvents::None)
-        })
         .style_with(move |s| match props.variant.get() {
             ToolbarVariant::Floating => {
                 let s = s.rounded_full().p(px(8.0)).gap(px(4.0)).items_center();
@@ -99,13 +99,40 @@ pub fn Toolbar(props: ToolbarProps) -> impl IntoElement {
                 .flex_row()
                 .items_center()
                 .justify_between()
-                .gap(px(8.0))
-                .border_t_1()
-                .border_color(theme().adaptive(|c| c.outline_variant)),
+                .gap(px(8.0)),
         })
         .state_inline_style(move || match props.variant.get() {
             ToolbarVariant::Floating => Elevation::Level3.surface_style(),
             ToolbarVariant::Docked => Elevation::Level0.surface_style(),
         })
-        .child(props.children)
+        .child(props.children);
+
+    view()
+        .items_center()
+        .style_with(move |s| {
+            let s = match props.variant.get() {
+                ToolbarVariant::Docked => s.w_full(),
+                ToolbarVariant::Floating => s,
+            };
+            if has_fab() {
+                let s = s.gap(px(8.0));
+                match props.axis.get() {
+                    Axis::Horizontal => s.flex_row(),
+                    Axis::Vertical => s.flex_col(),
+                }
+            } else {
+                s
+            }
+        })
+        .bind_translate_y(&slide_y)
+        .bind_transform(TransformKind::Scale, &scale)
+        .bind_opacity(&reveal)
+        .style_when(move || props.collapsed.get(), |s| {
+            s.pointer_events(PointerEvents::None)
+        })
+        .child(bar)
+        .child(props.fab.place(move |slot| {
+            slot.flex_shrink_0()
+                .style_when(move || props.variant.get() != ToolbarVariant::Floating, |s| s.hidden())
+        }))
 }

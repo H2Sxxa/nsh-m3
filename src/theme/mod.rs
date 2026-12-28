@@ -23,7 +23,7 @@ pub use defaults::{
     SidebarDefaults, design,
 };
 pub use elevation::Elevation;
-pub use motion::MotionToken;
+pub use motion::{MotionScheme, MotionToken};
 pub use palette::{DEFAULT_SEED, SchemeVariant, Theme};
 pub use provider::{
     ThemeProvider, ThemeProviderApi, ThemeProviderElement, ThemeProviderProps, theme,

@@ -9,7 +9,9 @@ mod interaction;
 pub mod shape;
 pub mod theme;
 
-pub use components::app_bar::{AppBar, AppBarProps, AppBarVariant, app_bar};
+pub use components::app_bar::{
+    AppBar, AppBarProps, AppBarVariant, SearchAppBar, SearchAppBarProps, app_bar, search_app_bar,
+};
 pub use components::avatar::{
     Avatar, AvatarEvent, AvatarProps, AvatarSize, AvatarTone, avatar,
 };
@@ -46,9 +48,9 @@ pub use components::loading_indicator::{
     loading_indicator,
 };
 pub use components::menu::{
-    ContextMenu, ContextMenuProps, Menu, MenuDivider, MenuDividerProps, MenuEvent, MenuItem,
-    MenuItemEvent, MenuItemProps, MenuProps, Submenu, SubmenuEvent, SubmenuProps, context_menu,
-    menu, menu_divider, menu_item, submenu,
+    ContextMenu, ContextMenuProps, Menu, MenuColor, MenuDivider, MenuDividerProps, MenuEvent,
+    MenuGroup, MenuGroupProps, MenuItem, MenuItemEvent, MenuItemProps, MenuProps, Submenu,
+    SubmenuEvent, SubmenuProps, context_menu, menu, menu_divider, menu_group, menu_item, submenu,
 };
 pub use components::navigation_bar::{
     NavigationBar, NavigationBarItem, NavigationBarItemProps, NavigationBarLayout,
@@ -75,7 +77,8 @@ pub use components::radio::{
     radio_group,
 };
 pub use components::search::{
-    SearchBar, SearchBarProps, SearchEvent, SearchView, SearchViewProps, search_bar, search_view,
+    SearchBar, SearchBarProps, SearchEvent, SearchView, SearchViewProps, SearchViewVariant,
+    search_bar, search_view,
 };
 pub use components::select::{
     Select, SelectEvent, SelectItemContext, SelectOption, SelectProps, select,
@@ -119,6 +122,7 @@ use nsh_core::prelude::{Registry, native_module};
 fn native(registry: &mut Registry) {
     registry
         .register::<AppBar>()
+        .register::<SearchAppBar>()
         .register::<Avatar>()
         .register::<Badge>()
         .register::<BottomSheet>()
@@ -131,6 +135,7 @@ fn native(registry: &mut Registry) {
         .register::<CircularProgressIndicator>()
         .register::<Shape>()
         .register::<Menu>()
+        .register::<MenuGroup>()
         .register::<MenuItem>()
         .register::<MenuDivider>()
         .register::<Submenu>()

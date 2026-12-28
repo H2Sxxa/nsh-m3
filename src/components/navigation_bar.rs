@@ -49,14 +49,9 @@ pub fn NavigationBar(props: NavigationBarProps) -> impl IntoElement {
                 .items_center()
                 .justify_around()
                 .w_full()
-                .min_h(move || {
-                    px(match props.layout.get() {
-                        NavigationBarLayout::Vertical => 80.0,
-                        NavigationBarLayout::Horizontal => 64.0,
-                    })
-                })
+                .min_h(px(64.0))
                 .px(px(8.0))
-                .py(px(8.0))
+                .py(px(4.0))
                 .gap(px(4.0))
                 .child(props.children),
         )
@@ -221,7 +216,7 @@ pub fn NavigationBarItem(
         .flex_1()
         .items_center()
         .justify_center()
-        .py(px(6.0))
+        .py(px(4.0))
         .px(px(4.0))
         .bg(AdaptiveColor::TRANSPARENT)
         .focus_visible(|s| {
@@ -284,7 +279,7 @@ pub fn NavigationBarItem(
                         .child(
                             view()
                                 .relative()
-                                .w(px(64.0))
+                                .w(px(56.0))
                                 .h(px(32.0))
                                 .rounded_full()
                                 .items_center()

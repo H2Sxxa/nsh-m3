@@ -6,14 +6,14 @@ use nsh_core::{TransformKind, prelude::*};
 /// Material 3 chip variants.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PropEnum)]
 pub enum ChipVariant {
-    /// Smart or automated action chip.
+    /// Smart or automated action chip (deprecated in M3 Expressive; prefer an `extraSmall` [`Button`](crate::Button)).
     #[default]
     Assist,
-    /// Selectable filter chip with automatic checkmark when selected.
+    /// M3 Expressive selectable filter chip with pill shape morph and automatic checkmark when selected.
     Filter,
-    /// User-entered piece of information, optionally dismissible.
+    /// M3 Expressive user-entered entity chip supporting Default and Avatar configurations and optional dismissal.
     Input,
-    /// Dynamic suggestion chip.
+    /// Dynamic suggestion chip (deprecated in M3 Expressive; prefer an `extraSmall` [`Button`](crate::Button)).
     Suggestion,
 }
 
@@ -25,7 +25,7 @@ pub struct ChipProps {
     pub variant: Prop<ChipVariant>,
     /// Chip label text.
     pub label: Prop<SharedString>,
-    /// Selected state (used by `Filter` and `Input` chips).
+    /// Selected state (morphs `Filter` and `Input` chips into a full-pill shape per M3 Expressive).
     #[prop(default)]
     pub selected: Prop<bool>,
     /// Use elevated surface styling instead of outlined.
@@ -37,7 +37,9 @@ pub struct ChipProps {
     /// Disable interaction.
     #[prop(default)]
     pub disabled: Prop<bool>,
-    /// Optional leading icon slot.
+    /// Optional 24dp circular avatar slot for M3E Input Chips (activates pill shape and tight leading padding).
+    pub avatar: Prop<Option<Slot>>,
+    /// Optional leading icon slot (ignored when `avatar` is set or when a `Filter` chip is selected).
     pub leading_icon: Prop<Option<Slot>>,
     /// Optional trailing icon slot (ignored when `closeable` is true).
     pub trailing_icon: Prop<Option<Slot>>,
@@ -89,7 +91,12 @@ pub fn Chip(props: ChipProps, cx: Scope<ChipEvent>) -> impl IntoElement {
         } else if props.selected.get() {
             theme().adaptive(|c| c.on_secondary_container)
         } else {
-            theme().adaptive(|c| c.on_surface)
+            match props.variant.get() {
+                ChipVariant::Filter | ChipVariant::Input => {
+                    theme().adaptive(|c| c.on_surface_variant)
+                }
+                ChipVariant::Assist | ChipVariant::Suggestion => theme().adaptive(|c| c.on_surface),
+            }
         }
     };
 
@@ -121,7 +128,9 @@ pub fn Chip(props: ChipProps, cx: Scope<ChipEvent>) -> impl IntoElement {
     });
 
     let leading = dynamic(move || {
-        let show_check = props.variant.get() == ChipVariant::Filter && props.selected.get();
+        let show_check = props.avatar.get().is_none()
+            && props.variant.get() == ChipVariant::Filter
+            && props.selected.get();
         if show_check {
             Some(
                 view()
@@ -159,7 +168,39 @@ pub fn Chip(props: ChipProps, cx: Scope<ChipEvent>) -> impl IntoElement {
         )
     });
 
-    let radius = || px(design(|d| d.shapes.corner(ShapeToken::Small)));
+    let is_pill = move || props.selected.get() || props.avatar.get().is_some();
+    let radius = move || {
+        if is_pill() {
+            px(16.0)
+        } else {
+            px(design(|d| d.shapes.corner(ShapeToken::Small)))
+        }
+    };
+    let pressed_radius = move || {
+        if is_pill() {
+            px(10.0)
+        } else {
+            px(6.0)
+        }
+    };
+    let pad_left = move || {
+        if props.avatar.get().is_some() {
+            px(4.0)
+        } else if props.leading_icon.get().is_some()
+            || (props.variant.get() == ChipVariant::Filter && props.selected.get())
+        {
+            px(8.0)
+        } else {
+            px(12.0)
+        }
+    };
+    let pad_right = move || {
+        if props.closeable.get() || props.trailing_icon.get().is_some() {
+            px(8.0)
+        } else {
+            px(12.0)
+        }
+    };
 
     let button = nsh_base::button()
         .disabled(props.disabled)
@@ -168,7 +209,8 @@ pub fn Chip(props: ChipProps, cx: Scope<ChipEvent>) -> impl IntoElement {
         .flex_row()
         .items_center()
         .h(px(32.0))
-        .px(px(12.0))
+        .pl(pad_left)
+        .pr(pad_right)
         .gap(px(8.0))
         .rounded(radius)
         .border_1()
@@ -185,8 +227,13 @@ pub fn Chip(props: ChipProps, cx: Scope<ChipEvent>) -> impl IntoElement {
         .app_class("transition-[colors,border-radius,shadow]")
         .ease_spring(MotionToken::FastSpatial.spring())
         .hover(|s| s.bg(move || state_layer(bg(), ink(), 0.08)))
-        .focus_visible(|s| s.bg(move || state_layer(bg(), ink(), 0.10)))
-        .active(|s| s.rounded(px(12.0)))
+        .focus_visible(|s| {
+            s.bg(move || state_layer(bg(), ink(), 0.10))
+                .outline(px(2.0))
+                .outline_offset(px(2.0))
+                .outline_color(|| theme().adaptive(|c| c.primary))
+        })
+        .active(move |s| s.rounded(pressed_radius))
         .on_press(move || cx.emit(ChipEvent::Press))
         .child(ripple.layer(ink))
         .child(
@@ -195,6 +242,14 @@ pub fn Chip(props: ChipProps, cx: Scope<ChipEvent>) -> impl IntoElement {
                 .flex_row()
                 .items_center()
                 .gap(px(8.0))
+                .child(props.avatar.place(|slot| {
+                    slot.size(px(24.0))
+                        .rounded_full()
+                        .overflow_hidden()
+                        .flex_shrink_0()
+                        .items_center()
+                        .justify_center()
+                }))
                 .child(leading)
                 .child(props.leading_icon.place(move |slot| {
                     slot.size(px(18.0))
@@ -203,7 +258,9 @@ pub fn Chip(props: ChipProps, cx: Scope<ChipEvent>) -> impl IntoElement {
                         .text_color(ink)
                         .style_when(
                             move || {
-                                props.variant.get() == ChipVariant::Filter && props.selected.get()
+                                props.avatar.get().is_some()
+                                    || (props.variant.get() == ChipVariant::Filter
+                                        && props.selected.get())
                             },
                             |s| s.hidden(),
                         )

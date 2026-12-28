@@ -50,7 +50,7 @@ pub fn SearchBar(props: SearchBarProps, cx: Scope<SearchEvent>) -> impl IntoElem
     let is_compact = move || height() <= 42.0;
 
     let clear_btn = dynamic(move || {
-        if !props.clearable.get() || props.value.get().is_empty() {
+        if props.disabled.get() || !props.clearable.get() || props.value.get().is_empty() {
             return None;
         }
         let h = height();
@@ -73,6 +73,11 @@ pub fn SearchBar(props: SearchBarProps, cx: Scope<SearchEvent>) -> impl IntoElem
                     s.rounded(px(pressed_r))
                         .bg(move || state_layer(AdaptiveColor::TRANSPARENT, fg(), 0.10))
                 })
+                .focus_visible(|s| {
+                    s.outline(px(2.0))
+                        .outline_offset(px(2.0))
+                        .outline_color(|| theme().adaptive(|c| c.secondary))
+                })
                 .on_press(move || {
                     cx.emit(SearchEvent::Change(String::new()));
                     cx.emit(SearchEvent::Clear);
@@ -81,18 +86,29 @@ pub fn SearchBar(props: SearchBarProps, cx: Scope<SearchEvent>) -> impl IntoElem
         )
     });
 
+    let container_bg = || theme().adaptive(|c| c.surface_container_high);
     view()
         .flex_row()
         .items_center()
         .w_full()
         .h(move || px(height()))
         .px(move || px(if is_compact() { 12.0 } else { 16.0 }))
-        .gap(move || px(if is_compact() { 8.0 } else { 12.0 }))
+        .gap(move || px(if is_compact() { 8.0 } else { 16.0 }))
         .rounded_full()
-        .bg(|| theme().adaptive(|c| c.surface_container_high))
+        .bg(container_bg)
         .text_color(|| theme().adaptive(|c| c.on_surface))
+        .opacity(move || if props.disabled.get() { 0.38 } else { 1.0_f32 })
         .transition_colors()
         .ease_spring(MotionToken::FastEffects.spring())
+        .hover(|s| {
+            s.bg(move || {
+                if props.disabled.get() {
+                    container_bg()
+                } else {
+                    state_layer(container_bg(), theme().adaptive(|c| c.on_surface), 0.08)
+                }
+            })
+        })
         .child(dynamic(move || {
             if props.leading.get().is_some() {
                 None
@@ -163,9 +179,22 @@ pub fn SearchBar(props: SearchBarProps, cx: Scope<SearchEvent>) -> impl IntoElem
         }))
 }
 
+/// Presentation style of a Material 3 [`SearchView`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PropEnum)]
+pub enum SearchViewVariant {
+    /// Floating / docked rounded search card (recommended for tablet & desktop).
+    #[default]
+    Docked,
+    /// Edge-to-edge full-screen search view (recommended for compact mobile viewports).
+    FullScreen,
+}
+
 /// Properties for [`SearchView`].
 #[derive(Debug, Clone, PartialEq, Props)]
 pub struct SearchViewProps {
+    /// Presentation style (`docked` or `fullScreen`).
+    #[prop(default)]
+    pub variant: Prop<SearchViewVariant>,
     /// Whether the modal search view is open.
     #[prop(default)]
     pub open: Prop<bool>,
@@ -175,6 +204,8 @@ pub struct SearchViewProps {
     /// Placeholder text.
     #[prop(default = SharedString::from("Search"))]
     pub placeholder: Prop<SharedString>,
+    /// Optional trailing slot in the search header (e.g. voice search icon).
+    pub trailing: Prop<Option<Slot>>,
     /// Accessible label for the search view.
     pub accessibility_label: Prop<Option<SharedString>>,
     /// Search suggestions or results displayed below the search header.
@@ -221,27 +252,53 @@ pub fn SearchView(props: SearchViewProps, cx: Scope<SearchEvent>) -> impl IntoEl
             };
 
             let fg = || theme().adaptive(|c| c.on_surface);
+            let is_full = move || props.variant.get() == SearchViewVariant::FullScreen;
 
             let panel = overlay()
                 .inset_0()
                 .items_center()
                 .justify_start()
-                .pt_safe_area_plus(px(24.0))
-                .pb_safe_area_plus(px(24.0))
-                .pl_safe_area_plus(px(24.0))
-                .pr_safe_area_plus(px(24.0))
+                .style_with(move |s| {
+                    if is_full() {
+                        s
+                    } else {
+                        s.pt_safe_area_plus(px(24.0))
+                            .pb_safe_area_plus(px(24.0))
+                            .pl_safe_area_plus(px(24.0))
+                            .pr_safe_area_plus(px(24.0))
+                    }
+                })
                 .pointer_events(PointerEvents::BoxNone)
                 .child(
                     view()
                         .w_full()
-                        .max_w(px(640.0))
-                        .max_h(px(520.0))
                         .flex_col()
-                        .rounded(px(design(|d| d.shapes.corner(ShapeToken::ExtraLarge))))
                         .overflow_hidden()
                         .bg(|| theme().adaptive(|c| c.surface_container_high))
                         .text_color(fg)
-                        .state_inline_style(|| Elevation::Level3.surface_style())
+                        .style_with(move |s| {
+                            if is_full() {
+                                s.h_full()
+                                    .pt_safe_area()
+                                    .pl_safe_area()
+                                    .pr_safe_area()
+                                    .pb_safe_area()
+                                    .rounded(px(0.0))
+                            } else {
+                                s.max_w(px(640.0))
+                                    .max_h(px(520.0))
+                                    .rounded(px(design(|d| {
+                                        d.shapes.corner(ShapeToken::ExtraLarge)
+                                    })))
+                            }
+                        })
+                        .state_inline_style(move || {
+                            if is_full() {
+                                Elevation::Level0.surface_style()
+                            } else {
+                                Elevation::Level3.surface_style()
+                            }
+                        })
                         .bind_opacity(&fade)
                         .bind_translate_y(&panel_y)
                         .bind_transform(TransformKind::Scale, &panel_scale)
@@ -250,7 +307,7 @@ pub fn SearchView(props: SearchViewProps, cx: Scope<SearchEvent>) -> impl IntoEl
                             view()
                                 .flex_row()
                                 .items_center()
-                                .h(px(64.0))
+                                .h(move || px(if is_full() { 72.0 } else { 56.0 }))
                                 .px(px(12.0))
                                 .gap(px(8.0))
                                 .border_b_1()
@@ -275,9 +332,14 @@ pub fn SearchView(props: SearchViewProps, cx: Scope<SearchEvent>) -> impl IntoEl
                                                 state_layer(AdaptiveColor::TRANSPARENT, fg(), 0.10)
                                             })
                                         })
+                                        .focus_visible(|s| {
+                                            s.outline(px(3.0))
+                                                .outline_offset(px(2.0))
+                                                .outline_color(|| theme().adaptive(|c| c.secondary))
+                                        })
                                         .on_press(dismiss)
                                         .child(
-                                            icon::draw(icon::outlined::ARROW_BACK).size(px(22.0)),
+                                            icon::draw(icon::outlined::ARROW_BACK).size(px(24.0)),
                                         ),
                                 )
                                 .child(
@@ -296,12 +358,18 @@ pub fn SearchView(props: SearchViewProps, cx: Scope<SearchEvent>) -> impl IntoEl
                                                 p.light.on_surface_variant
                                             })
                                         })
+                                        .caret_color(|| {
+                                            let p = theme();
+                                            Hsla::from(if dark() {
+                                                p.dark.primary
+                                            } else {
+                                                p.light.primary
+                                            })
+                                        })
                                         .text_color(fg)
                                         .state_inline_style(|| {
                                             design(|d| {
-                                                d.typography
-                                                    .resolve(TypographyToken::BodyLarge)
-                                                    .style()
+                                                d.text_style(TypographyToken::BodyLarge).style()
                                             })
                                         })
                                         .on_change(move |text: &str| {
@@ -345,14 +413,27 @@ pub fn SearchView(props: SearchViewProps, cx: Scope<SearchEvent>) -> impl IntoEl
                                                     )
                                                 })
                                             })
+                                            .focus_visible(|s| {
+                                                s.outline(px(3.0))
+                                                    .outline_offset(px(2.0))
+                                                    .outline_color(|| {
+                                                        theme().adaptive(|c| c.secondary)
+                                                    })
+                                            })
                                             .on_press(move || {
                                                 cx.emit(SearchEvent::Change(String::new()));
                                                 cx.emit(SearchEvent::Clear);
                                             })
                                             .child(
-                                                icon::draw(icon::outlined::CLOSE).size(px(20.0)),
+                                                icon::draw(icon::outlined::CLOSE).size(px(24.0)),
                                             ),
                                     )
+                                }))
+                                .child(props.trailing.place(|slot| {
+                                    slot.flex_shrink_0()
+                                        .items_center()
+                                        .justify_center()
+                                        .text_color(|| theme().adaptive(|c| c.on_surface_variant))
                                 })),
                         )
                         .child(

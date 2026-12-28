@@ -10,15 +10,16 @@ use std::time::Duration;
 #[derive(Clone)]
 struct FabMenuContext {
     open: Prop<bool>,
+    variant: Prop<FabVariant>,
     count: Rc<Cell<usize>>,
 }
 
 /// Size of a Material 3 Floating Action Button.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PropEnum)]
 pub enum FabSize {
-    /// 40dp compact FAB.
+    /// 40dp compact FAB (deprecated in M3 Expressive; prefer `Standard` 56dp).
     Small,
-    /// 56dp standard FAB.
+    /// 56dp standard FAB (M3E Small Extended FAB).
     #[default]
     Standard,
     /// 80dp M3 Expressive medium FAB.
@@ -58,6 +59,23 @@ fn fab_colors(variant: FabVariant) -> (AdaptiveColor, AdaptiveColor) {
         FabVariant::Surface => (
             theme().adaptive(|c| c.surface_container_high),
             theme().adaptive(|c| c.primary),
+        ),
+    }
+}
+
+fn fab_close_colors(variant: FabVariant) -> (AdaptiveColor, AdaptiveColor) {
+    match variant {
+        FabVariant::Primary | FabVariant::Surface => (
+            theme().adaptive(|c| c.primary),
+            theme().adaptive(|c| c.on_primary),
+        ),
+        FabVariant::Secondary => (
+            theme().adaptive(|c| c.secondary),
+            theme().adaptive(|c| c.on_secondary),
+        ),
+        FabVariant::Tertiary => (
+            theme().adaptive(|c| c.tertiary),
+            theme().adaptive(|c| c.on_tertiary),
         ),
     }
 }
@@ -177,13 +195,27 @@ pub fn ExtendedFab(props: ExtendedFabProps, cx: Scope<ButtonEvent>) -> impl Into
         }
         Some(text(props.label).state_inline_style(move || {
             let token = match props.size.get() {
-                FabSize::Small | FabSize::Standard => TypographyToken::LabelLarge,
-                FabSize::Medium => TypographyToken::TitleMedium,
+                FabSize::Small => TypographyToken::LabelLarge,
+                FabSize::Standard => TypographyToken::TitleMedium,
+                FabSize::Medium => TypographyToken::TitleLarge,
                 FabSize::Large => TypographyToken::HeadlineSmall,
             };
             design(|d| d.text_style(token).style())
         }))
     });
+
+    let extended_px = move || match props.size.get() {
+        FabSize::Small => 14.0,
+        FabSize::Standard => 16.0,
+        FabSize::Medium => 26.0,
+        FabSize::Large => 28.0,
+    };
+    let extended_gap = move || match props.size.get() {
+        FabSize::Small => 8.0,
+        FabSize::Standard => 8.0,
+        FabSize::Medium => 12.0,
+        FabSize::Large => 16.0,
+    };
 
     let button = nsh_base::button()
         .disabled(props.disabled)
@@ -193,8 +225,8 @@ pub fn ExtendedFab(props: ExtendedFabProps, cx: Scope<ButtonEvent>) -> impl Into
         .justify_center()
         .h(move || px(fab_metrics(props.size.get()).0))
         .min_w(move || px(fab_metrics(props.size.get()).0))
-        .px(move || px(if props.expanded.get() { 18.0 } else { 0.0 }))
-        .gap(move || px(if props.expanded.get() { 12.0 } else { 0.0 }))
+        .px(move || px(if props.expanded.get() { extended_px() } else { 0.0 }))
+        .gap(move || px(if props.expanded.get() { extended_gap() } else { 0.0 }))
         .rounded(move || px(fab_metrics(props.size.get()).1))
         .bg(bg)
         .text_color(fg)
@@ -221,7 +253,7 @@ pub fn ExtendedFab(props: ExtendedFabProps, cx: Scope<ButtonEvent>) -> impl Into
                 .flex_row()
                 .items_center()
                 .justify_center()
-                .gap(move || px(if props.expanded.get() { 12.0 } else { 0.0 }))
+                .gap(move || px(if props.expanded.get() { extended_gap() } else { 0.0 }))
                 .child(props.icon.place(move |slot| {
                     slot.size(move || px(fab_metrics(props.size.get()).2))
                         .items_center()
@@ -266,15 +298,20 @@ pub fn FabMenu(props: FabMenuProps, cx: Scope<FabMenuEvent>) -> impl IntoElement
     let item_count = Rc::new(Cell::new(0usize));
     provide_context(FabMenuContext {
         open: props.open,
+        variant: props.variant,
         count: item_count,
     });
-    let rot = animated_value(if props.open.get_untracked() {
+    let rot = animated_value(if props.open.get_untracked() && props.icon.get_untracked().is_none() {
         45.0
     } else {
         0.0
     });
     effect(move || {
-        let angle = if props.open.get() { 45.0 } else { 0.0 };
+        let angle = if props.open.get() && props.icon.get().is_none() {
+            45.0
+        } else {
+            0.0
+        };
         if reduce_motion() {
             rot.set(angle);
         } else {
@@ -285,18 +322,30 @@ pub fn FabMenu(props: FabMenuProps, cx: Scope<FabMenuEvent>) -> impl IntoElement
     let ripple = Ripple::new(|| true);
     let bg = move || {
         if props.open.get() {
-            theme().adaptive(|c| c.primary)
+            fab_close_colors(props.variant.get()).0
         } else {
             fab_colors(props.variant.get()).0
         }
     };
     let fg = move || {
         if props.open.get() {
-            theme().adaptive(|c| c.on_primary)
+            fab_close_colors(props.variant.get()).1
         } else {
             fab_colors(props.variant.get()).1
         }
     };
+
+    let trigger_icon = dynamic(move || {
+        if props.icon.get().is_some() {
+            if props.open.get() {
+                Some(icon::draw(icon::outlined::CLOSE).size(px(24.0)).into_element())
+            } else {
+                None
+            }
+        } else {
+            Some(icon::draw(icon::outlined::ADD).size(px(24.0)).into_element())
+        }
+    });
 
     let trigger = nsh_base::button()
         .accessibility_label(move || Some(props.accessibility_label.get()))
@@ -319,7 +368,13 @@ pub fn FabMenu(props: FabMenuProps, cx: Scope<FabMenuEvent>) -> impl IntoElement
                 .items_center()
                 .justify_center()
                 .bind_rotate(&rot)
-                .child(icon::draw(icon::outlined::ADD).size(px(24.0))),
+                .child(trigger_icon)
+                .child(props.icon.place(move |slot| {
+                    slot.size(px(24.0))
+                        .items_center()
+                        .justify_center()
+                        .style_when(move || props.open.get(), |s| s.hidden())
+                })),
         );
 
     let items_mounted = signal(props.open.get_untracked());
@@ -398,8 +453,15 @@ pub fn FabMenuItem(props: FabMenuItemProps, cx: Scope<ButtonEvent>) -> impl Into
         .unwrap_or(0);
 
     let ripple = Ripple::new(move || !props.disabled.get());
-    let bg = || theme().adaptive(|c| c.primary_container);
-    let fg = || theme().adaptive(|c| c.on_primary_container);
+    let menu_variant = ctx.as_ref().map(|c| c.variant);
+    let bg = move || {
+        let v = menu_variant.map(|v| v.get()).unwrap_or_default();
+        fab_colors(v).0
+    };
+    let fg = move || {
+        let v = menu_variant.map(|v| v.get()).unwrap_or_default();
+        fab_colors(v).1
+    };
 
     let stagger_prog = animated_value(if reduce_motion() { 1.0 } else { 0.0 });
     effect(move || {

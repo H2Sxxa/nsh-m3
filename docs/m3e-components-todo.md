@@ -21,23 +21,23 @@ Implementation checklist tracking `nsh-m3`'s coverage of the Material 3 & Materi
 
 ## 1. Actions
 
-- [x] **Button** *(M3E Upgraded)* — 5 variants, 5 sizes (XS–XL), Round/Square press corner morphing (`src/components/button/`)
+- [x] **Button** *(M3E Upgraded)* — 5 variants, 5 sizes (XS–XL), Round/Square press corner morphing, and toggle `selected` state (`src/components/button/`)
 - [x] **IconButton** *(M3E Upgraded)* — 4 variants, 5 sizes, press morphing, toggle `selected` state, and Narrow/Default/Wide widths (`src/components/button/`)
 - [x] **ButtonGroup** *(M3E New)* — Standard (neighbor-squeeze spring linkage) and Connected (replacing SegmentedButton) (`src/components/button_group.rs`)
-- [x] **SplitButton** *(M3E New)* — Primary action + trailing menu toggle across 5 sizes with corner morphing and 180° chevron rotation (`src/components/split_button.rs`)
-- [x] **FAB (Floating Action Button)** *(M3E Upgraded)* — Small / Standard / Medium / Large (`src/components/fab.rs`)
-- [x] **Extended FAB** *(M3E Upgraded)* — Small / Standard / Medium / Large with spring scroll-collapse (`src/components/fab.rs`)
-- [x] **FAB Menu** *(M3E New)* — Staggered spring-animated secondary action menu (replacing Speed Dial) (`src/components/fab.rs`)
+- [x] **SplitButton** *(M3E New)* — Primary action + trailing menu toggle across 5 M3E sizes (32–136dp) with corner morphing and 180° chevron rotation (`src/components/split_button.rs`)
+- [x] **FAB (Floating Action Button)** *(M3E Upgraded)* — Standard (56dp) / Medium (80dp) / Large (96dp) (plus legacy Small) (`src/components/fab.rs`)
+- [x] **Extended FAB** *(M3E Upgraded)* — Small/Standard (56dp `TitleMedium`) / Medium (80dp `TitleLarge`) / Large (96dp `HeadlineSmall`) with spring scroll-collapse (`src/components/fab.rs`)
+- [x] **FAB Menu** *(M3E New)* — Staggered spring-animated secondary action menu with custom trigger icon and variant-synced item colors (`src/components/fab.rs`)
 
 ---
 
 ## 2. Navigation
 
-- [x] **AppBar (Top App Bar)** *(M3E Upgraded)* — Small / CenterAligned / Medium / Large variants, subtitle, and spring collapse (`src/components/app_bar.rs`)
+- [x] **AppBar & SearchAppBar** *(M3E Upgraded)* — Small / CenterAligned / Medium Flexible / Large Flexible variants (with centered alignment, subtitle, and spring collapse) plus `SearchAppBar` (`src/components/app_bar.rs`)
 - [x] **Navigation Drawer** *(Deprecated in M3E)* — Modal drawer (`src/components/drawer.rs`); use expanded/modal `NavigationRail` instead
 - [x] **Sidebar / Navigation Rail** *(M3E Upgraded)* — `Sidebar` and Standard/Modal `NavigationRail` (96dp collapsed ↔ expanded, `hideOnCollapse`, `NavigationRailSection`, badges, vertical arrangement, sliding active pill) (`src/components/sidebar.rs`, `src/components/navigation_rail.rs`)
-- [x] **Toolbar** *(M3E New)* — Floating (horizontal/vertical) and Docked toolbars in Standard & Vibrant colorways (`src/components/toolbar.rs`)
-- [x] **Navigation Bar** *(M3E Upgraded)* — Bottom navigation bar with vertical/horizontal item layouts and spring indicator (`src/components/navigation_bar.rs`)
+- [x] **Toolbar** *(M3E New)* — Floating (horizontal/vertical with optional attached `fab`) and Docked toolbars in Standard & Vibrant colorways (`src/components/toolbar.rs`)
+- [x] **Navigation Bar** *(M3E Upgraded)* — 64dp bottom navigation bar with vertical (56dp pill) / horizontal item layouts and spring indicator (`src/components/navigation_bar.rs`)
 - [x] **Tabs** *(M3 Core)* — Primary & Secondary tabs with spring-sliding indicator (`src/components/tabs.rs`)
 - [x] **Search** *(M3 Core)* — `SearchBar` and spring-animated `SearchView` (`src/components/search.rs`)
 
@@ -56,7 +56,7 @@ Implementation checklist tracking `nsh-m3`'s coverage of the Material 3 & Materi
 ## 4. Containment
 
 - [x] **Card** *(M3 Core)* — Filled / Elevated / Outlined (`src/components/card.rs`)
-- [x] **List (Expressive)** *(M3E Upgraded)* — Standard and M3E Segmented rounded-card list items (`src/components/list.rs`)
+- [x] **List (Expressive)** *(M3E Upgraded)* — Standard and M3E Segmented rounded-card list items with 1/2/3-line heights and press/selection shape morph (`src/components/list.rs`)
 - [x] **Dialog** *(M3 Core)* — Basic and Full-screen dialogs (`src/components/dialog.rs`)
 - [x] **Bottom Sheet** *(M3 Core)* — Standard & Modal sheets with native pull-down-to-dismiss physics (`src/components/sheet.rs`)
 - [x] **Side Sheet** *(M3 Core)* — Standard & Modal side panels (`src/components/sheet.rs`)
@@ -67,12 +67,12 @@ Implementation checklist tracking `nsh-m3`'s coverage of the Material 3 & Materi
 
 ## 5. Selection & Inputs
 
-- [x] **Slider** *(M3E Upgraded)* — 5 sizes, wavy playback bar, ticks, range, vertical orientation, value indicator, and spring jump (`src/components/slider.rs`)
-- [x] **Menu (Popup Menu)** *(M3E Upgraded)* — `Menu`, `MenuItem`, `MenuDivider`, `Submenu`, and `ContextMenu` (`src/components/menu.rs`)
+- [x] **Slider** *(M3E Upgraded)* — 5 sizes, Standard / Centered / Range modes, inset icon, wavy playback bar, ticks, vertical orientation, value indicator, and spring jump (`src/components/slider.rs`)
+- [x] **Menu (Popup Menu)** *(M3E Upgraded)* — `Menu`, `MenuGroup`, `MenuItem`, `MenuDivider`, `Submenu`, and `ContextMenu` with Standard & Vibrant colorways and gap-separated groups (`src/components/menu.rs`)
 - [x] **Switch** *(M3 Core)* — Pointer-captured 1:1 draggable toggle with optional thumb icons and spring physics (`src/components/switch.rs`)
 - [x] **Checkbox** *(M3 Core)* — Checked, Unchecked, Indeterminate, and Error states with animated fill/mark transitions (`src/components/checkbox.rs`)
 - [x] **RadioButton** *(M3 Core)* — `RadioButton` and `RadioGroup` (`src/components/radio.rs`)
-- [x] **Chip** *(M3 Core)* — Assist / Filter / Input / Suggestion (`src/components/chip.rs`)
+- [x] **Chip** *(M3E Upgraded)* — Filter (Outlined & Elevated) & Input (Default & Avatar) with selected full-pill shape morph, plus legacy Assist / Suggestion (`src/components/chip.rs`)
 - [x] **DatePicker** *(M3 Core)* — Single & Range selection with continuous range band, year grid, plus `DatePickerDialog` and `DatePickerPopover` (`src/components/pickers.rs`)
 - [x] **TimePicker** *(M3 Core)* — Draggable circular Dial (12h/24h) & keyboard Input modes with animated switching, plus `TimePickerDialog` and `TimePickerPopover` (`src/components/pickers.rs`)
 - [x] **TextField** *(M3E Upgraded)* — Rounded M3E Filled (`surfaceContainer`, no legacy bottom underline, inset focus outline) & Outlined (unbroken 12dp `medium` border with inside-box floating label matching Filled, `onSurfaceVariant` label color, customizable `shape`) (`src/components/text_field.rs`)

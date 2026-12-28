@@ -451,6 +451,12 @@ pub fn LinearProgressIndicator(props: LinearProgressIndicatorProps) -> impl Into
             }
         });
     }
+    {
+        let generation = Arc::clone(&generation);
+        cleanup(move || {
+            generation.fetch_add(1, Ordering::Relaxed);
+        });
+    }
 
     let thickness = move || props.thickness.get().unwrap_or(LINEAR_DEFAULT_THICKNESS).max(1.0);
     let amplitude = move || props.amplitude.get().unwrap_or(LINEAR_DEFAULT_AMPLITUDE).max(0.0);
@@ -535,6 +541,12 @@ pub fn CircularProgressIndicator(props: CircularProgressIndicatorProps) -> impl 
             if should_animate() {
                 animate_clock(elapsed_ms, Instant::now(), Arc::clone(&generation), next_gen);
             }
+        });
+    }
+    {
+        let generation = Arc::clone(&generation);
+        cleanup(move || {
+            generation.fetch_add(1, Ordering::Relaxed);
         });
     }
 

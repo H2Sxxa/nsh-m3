@@ -177,7 +177,6 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
     let range_anchor = signal(None::<Ymd>);
     let hovered_day = signal(None::<Ymd>);
     let picking_year = signal(false);
-    let nav_dir = signal(0i8);
     let month_slide = animated_value(0.0);
     let month_alpha = animated_value(1.0);
     let range_reveal = animated_value(1.0);
@@ -210,7 +209,6 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
     };
 
     let prev_month = move || {
-        nav_dir.set(-1);
         let m = view_month.get_untracked();
         if m == 1 {
             view_month.set(12);
@@ -221,7 +219,6 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
         animate_month(-1.0);
     };
     let next_month = move || {
-        nav_dir.set(1);
         let m = view_month.get_untracked();
         if m == 12 {
             view_month.set(1);
@@ -256,8 +253,12 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
             text(move || format_header_value(props.mode.get(), &props.value.get()))
                 .number_of_lines(1)
                 .text_color(|| theme().adaptive(|c| c.on_surface))
-                .state_inline_style(|| {
-                    design(|d| d.text_style(TypographyToken::TitleLarge).style())
+                .state_inline_style(move || {
+                    let token = match props.mode.get() {
+                        DatePickerMode::Single => TypographyToken::HeadlineLarge,
+                        DatePickerMode::Range => TypographyToken::HeadlineSmall,
+                    };
+                    design(|d| d.text_style(token).style())
                 }),
         );
 
@@ -296,6 +297,20 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
                         )
                     })
                 })
+                .active(|s| {
+                    s.bg(|| {
+                        state_layer(
+                            AdaptiveColor::TRANSPARENT,
+                            theme().adaptive(|c| c.on_surface_variant),
+                            0.10,
+                        )
+                    })
+                })
+                .focus_visible(|s| {
+                    s.outline(px(2.0))
+                        .outline_offset(px(2.0))
+                        .outline_color(|| theme().adaptive(|c| c.secondary))
+                })
                 .on_press(move || picking_year.set(!picking_year.get_untracked()))
                 .child(
                     text(move || {
@@ -325,7 +340,7 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
                 .child(
                     nsh_base::button()
                         .accessibility_label("Previous month")
-                        .size(px(36.0))
+                        .size(px(40.0))
                         .rounded_full()
                         .items_center()
                         .justify_center()
@@ -338,6 +353,20 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
                                     0.08,
                                 )
                             })
+                        })
+                        .active(|s| {
+                            s.bg(|| {
+                                state_layer(
+                                    AdaptiveColor::TRANSPARENT,
+                                    theme().adaptive(|c| c.on_surface_variant),
+                                    0.10,
+                                )
+                            })
+                        })
+                        .focus_visible(|s| {
+                            s.outline(px(2.0))
+                                .outline_offset(px(2.0))
+                                .outline_color(|| theme().adaptive(|c| c.secondary))
                         })
                         .on_press(prev_month)
                         .child(icon::draw(icon::outlined::CHEVRON_LEFT).size(px(20.0))),
@@ -345,7 +374,7 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
                 .child(
                     nsh_base::button()
                         .accessibility_label("Next month")
-                        .size(px(36.0))
+                        .size(px(40.0))
                         .rounded_full()
                         .items_center()
                         .justify_center()
@@ -359,29 +388,24 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
                                 )
                             })
                         })
+                        .active(|s| {
+                            s.bg(|| {
+                                state_layer(
+                                    AdaptiveColor::TRANSPARENT,
+                                    theme().adaptive(|c| c.on_surface_variant),
+                                    0.10,
+                                )
+                            })
+                        })
+                        .focus_visible(|s| {
+                            s.outline(px(2.0))
+                                .outline_offset(px(2.0))
+                                .outline_color(|| theme().adaptive(|c| c.secondary))
+                        })
                         .on_press(next_month)
                         .child(icon::draw(icon::outlined::CHEVRON_RIGHT).size(px(20.0))),
                 ),
         );
-
-    let weekdays = ["S", "M", "T", "W", "T", "F", "S"];
-    let mut weekday_row = view().flex_row().px(px(12.0)).pb(px(4.0));
-    for wd in weekdays {
-        weekday_row = weekday_row.child(
-            view()
-                .w(px(40.0))
-                .h(px(32.0))
-                .items_center()
-                .justify_center()
-                .child(
-                    text(wd)
-                        .text_color(|| theme().adaptive(|c| c.on_surface_variant))
-                        .state_inline_style(|| {
-                            design(|d| d.text_style(TypographyToken::BodySmall).style())
-                        }),
-                ),
-        );
-    }
 
     let grid = dynamic(move || {
         if picking_year.get() {
@@ -491,7 +515,7 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
             for col in 0..7 {
                 let cell_idx = row_idx * 7 + col;
                 if cell_idx < first_wd || day > total_days {
-                    row = row.child(view().flex_1().min_w(px(0.0)).h(px(40.0)));
+                    row = row.child(view().flex_1().min_w(px(40.0)).h(px(40.0)));
                 } else {
                     let current = Ymd {
                         year: y,
@@ -556,7 +580,7 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
                                 .right_0()
                                 .top_0()
                                 .bottom_0()
-                                .w(px(20.0))
+                                .w(relative(0.5))
                                 .pointer_events(PointerEvents::None)
                                 .bg(|| theme().adaptive(|c| c.primary_container))
                                 .bind_opacity(&range_reveal),
@@ -568,7 +592,7 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
                                 .left_0()
                                 .top_0()
                                 .bottom_0()
-                                .w(px(20.0))
+                                .w(relative(0.5))
                                 .pointer_events(PointerEvents::None)
                                 .bg(|| theme().adaptive(|c| c.primary_container))
                                 .bind_opacity(&range_reveal),
@@ -580,7 +604,7 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
                     let cell = view()
                         .relative()
                         .flex_1()
-                        .min_w(px(0.0))
+                        .min_w(px(40.0))
                         .h(px(40.0))
                         .items_center()
                         .justify_center()
@@ -589,7 +613,7 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
                             v.child(
                                 view()
                                     .absolute()
-                                    .inset_0()
+                                    .size(px(40.0))
                                     .rounded_full()
                                     .pointer_events(PointerEvents::None)
                                     .bg(|| theme().adaptive(|c| c.primary))
@@ -600,7 +624,7 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
                             v.child(
                                 view()
                                     .absolute()
-                                    .inset_0()
+                                    .size(px(40.0))
                                     .rounded_full()
                                     .pointer_events(PointerEvents::None)
                                     .outline(px(1.0))
@@ -611,8 +635,7 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
                         .child(
                             nsh_base::button()
                                 .accessibility_label(current.format())
-                                .w_full()
-                                .h(px(40.0))
+                                .size(px(40.0))
                                 .rounded_full()
                                 .items_center()
                                 .justify_center()
@@ -627,6 +650,16 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
                                     s.bg(move || {
                                         state_layer(btn_bg(), fg(), 0.08)
                                     })
+                                })
+                                .active(|s| {
+                                    s.bg(move || {
+                                        state_layer(btn_bg(), fg(), 0.10)
+                                    })
+                                })
+                                .focus_visible(|s| {
+                                    s.outline(px(2.0))
+                                        .outline_offset(px(2.0))
+                                        .outline_color(|| theme().adaptive(|c| c.secondary))
                                 })
                                 .on_press(move || match props.mode.get_untracked() {
                                     DatePickerMode::Single => {
@@ -671,7 +704,8 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
 
     view()
         .w_full()
-        .max_w(px(304.0))
+        .min_w(px(328.0))
+        .max_w(px(360.0))
         .flex_col()
         .rounded(px(design(|d| d.shapes.corner(ShapeToken::ExtraLarge))))
         .bg(|| theme().adaptive(|c| c.surface_container_high))
@@ -696,7 +730,7 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
                     wr = wr.child(
                         view()
                             .flex_1()
-                            .min_w(px(0.0))
+                            .min_w(px(40.0))
                             .h(px(32.0))
                             .items_center()
                             .justify_center()
@@ -704,11 +738,7 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
                                 text(wd)
                                     .text_color(|| theme().adaptive(|c| c.on_surface_variant))
                                     .state_inline_style(|| {
-                                        design(|d| {
-                                            d.typography
-                                                .resolve(TypographyToken::BodySmall)
-                                                .style()
-                                        })
+                                        design(|d| d.text_style(TypographyToken::BodySmall).style())
                                     }),
                             ),
                     );
@@ -877,6 +907,11 @@ pub fn TimePicker(props: TimePickerProps, cx: Scope<TimePickerEvent>) -> impl In
                                 theme().adaptive(|c| c.on_surface)
                             }
                         })
+                        .focus_visible(|s| {
+                            s.outline(px(2.0))
+                                .outline_offset(px(2.0))
+                                .outline_color(|| theme().adaptive(|c| c.secondary))
+                        })
                         .on_press(move || editing_minutes.set(false))
                         .child(
                             text(move || {
@@ -890,11 +925,7 @@ pub fn TimePicker(props: TimePickerProps, cx: Scope<TimePickerEvent>) -> impl In
                                 SharedString::from(format!("{disp:02}"))
                             })
                             .state_inline_style(|| {
-                                design(|d| {
-                                    d.typography
-                                        .resolve(TypographyToken::DisplaySmall)
-                                        .style()
-                                })
+                                design(|d| d.text_style(TypographyToken::DisplaySmall).style())
                             }),
                         ),
                 )
@@ -902,11 +933,7 @@ pub fn TimePicker(props: TimePickerProps, cx: Scope<TimePickerEvent>) -> impl In
                     text(":")
                         .text_color(|| theme().adaptive(|c| c.on_surface))
                         .state_inline_style(|| {
-                            design(|d| {
-                                d.typography
-                                    .resolve(TypographyToken::DisplaySmall)
-                                    .style()
-                            })
+                            design(|d| d.text_style(TypographyToken::DisplaySmall).style())
                         }),
                 )
                 .child(
@@ -931,6 +958,11 @@ pub fn TimePicker(props: TimePickerProps, cx: Scope<TimePickerEvent>) -> impl In
                                 theme().adaptive(|c| c.on_surface)
                             }
                         })
+                        .focus_visible(|s| {
+                            s.outline(px(2.0))
+                                .outline_offset(px(2.0))
+                                .outline_color(|| theme().adaptive(|c| c.secondary))
+                        })
                         .on_press(move || editing_minutes.set(true))
                         .child(
                             text(move || {
@@ -938,11 +970,7 @@ pub fn TimePicker(props: TimePickerProps, cx: Scope<TimePickerEvent>) -> impl In
                                 SharedString::from(format!("{m:02}"))
                             })
                             .state_inline_style(|| {
-                                design(|d| {
-                                    d.typography
-                                        .resolve(TypographyToken::DisplaySmall)
-                                        .style()
-                                })
+                                design(|d| d.text_style(TypographyToken::DisplaySmall).style())
                             }),
                         ),
                 )
@@ -1549,6 +1577,8 @@ pub fn DatePickerDialog(
                 .pointer_events(PointerEvents::BoxNone)
                 .child(
                     view()
+                        .w_full()
+                        .max_w(px(360.0))
                         .flex_col()
                         .rounded(px(design(|d| d.shapes.corner(ShapeToken::ExtraLarge))))
                         .overflow_hidden()
