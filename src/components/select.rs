@@ -288,15 +288,26 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
                 )
                 .child(
                     view()
-                        .size(move || px(if is_compact() { 18.0 } else { 24.0 }))
+                        .size(move || px(if is_compact() { 24.0 } else { 28.0 }))
+                        .rounded(move || px(if is_compact() { 12.0 } else { 14.0 }))
                         .items_center()
                         .justify_center()
                         .flex_shrink_0()
                         .text_color(label_color)
-                        .bind_rotate(&chevron_rot)
+                        .app_class(
+                            "hover:bg-m3-on-surface/8 active:bg-m3-on-surface/10 \
+                             active:rounded-[8px] transition-[colors,border-radius]",
+                        )
+                        .ease_spring(MotionToken::FastSpatial.spring())
                         .child(
-                            icon::draw(icon::outlined::ARROW_DROP_DOWN)
-                                .size(move || px(if is_compact() { 18.0 } else { 22.0 })),
+                            view()
+                                .items_center()
+                                .justify_center()
+                                .bind_rotate(&chevron_rot)
+                                .child(
+                                    icon::draw(icon::outlined::ARROW_DROP_DOWN)
+                                        .size(move || px(if is_compact() { 18.0 } else { 22.0 })),
+                                ),
                         ),
                 ),
         );

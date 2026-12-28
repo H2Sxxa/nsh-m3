@@ -22,14 +22,21 @@ export function galleryTheme() {
   const seed = signal<string | null>(null);
   const scheme = signal<SchemeVariant>("tonalSpot");
   const contrast = signal(0);
+  let active = true;
   effect(() => {
-    setTheme(M3.theme({
+    const next = M3.theme({
       seed: seed() ?? accentColor(),
       scheme: scheme(),
       contrast: contrast(),
-    }));
+    });
+    Promise.resolve().then(() => {
+      if (active) setTheme(next);
+    });
   });
-  cleanup(() => setTheme(null));
+  cleanup(() => {
+    active = false;
+    setTheme(null);
+  });
   return { seed, scheme, contrast };
 }
 
