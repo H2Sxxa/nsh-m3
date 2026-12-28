@@ -1,6 +1,7 @@
 use nsh_core::{TransformKind, TransformOrigin};
 
 use crate::ButtonEvent;
+use crate::icon;
 use crate::interaction::{Ripple, state_layer};
 use crate::theme::{ColorRole, MotionToken, SidebarDefaults, TypographyToken, design, theme};
 use nsh_core::prelude::*;
@@ -91,12 +92,12 @@ pub fn SidebarGroup(props: SidebarGroupProps) -> impl IntoElement {
         }
     };
     let rotation = animated_value(if expanded.get_untracked() {
-        45.0
+        0.0
     } else {
-        -45.0
+        -90.0
     });
     effect(move || {
-        let angle = if expanded.get() { 45.0 } else { -45.0 };
+        let angle = if expanded.get() { 0.0 } else { -90.0 };
         if reduce_motion() {
             rotation.set(angle);
         } else {
@@ -134,11 +135,10 @@ pub fn SidebarGroup(props: SidebarGroupProps) -> impl IntoElement {
         .child(navigation_label(props.label, props.icon))
         .child(
             view()
-                .size(px(8.0))
-                .border_r(px(2.0))
-                .border_b(px(2.0))
-                .border_color(ink)
-                .bind_rotate(&rotation),
+                .items_center()
+                .justify_center()
+                .bind_rotate(&rotation)
+                .child(icon::draw(icon::outlined::KEYBOARD_ARROW_DOWN).size(px(20.0))),
         );
     nsh_base::collapsible()
         .flex_shrink_0()

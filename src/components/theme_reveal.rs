@@ -1,17 +1,24 @@
+#[cfg(not(target_arch = "wasm32"))]
 use std::time::Duration;
 
+#[cfg(not(target_arch = "wasm32"))]
 use nsh_core::{time::Instant, TransitionFallback};
 use nsh_core::prelude::*;
+#[cfg(not(target_arch = "wasm32"))]
 use nsh_core::shader::{Shader, TransitionKey};
 
 use crate::components::button::{ButtonShape, ButtonSize, ButtonVariant, icon_button};
 use crate::icon::{draw, outlined};
 
+#[cfg(not(target_arch = "wasm32"))]
 const THEME_REVEAL_DURATION_MS: u64 = 700;
+#[cfg(not(target_arch = "wasm32"))]
 const PENDING_PRESS_TTL: Duration = Duration::from_secs(2);
 
+#[cfg(not(target_arch = "wasm32"))]
 const THEME_REVEAL_SHADER: &str = include_str!("theme_reveal.wgsl");
 
+#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone)]
 struct ThemeRevealState {
     origin: Signal<[f32; 2]>,
@@ -19,6 +26,7 @@ struct ThemeRevealState {
     pending: Signal<Option<([f32; 2], Instant)>>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl ThemeRevealState {
     fn remember_press(&self, position: &Point<Points>) {
         let size = window();
@@ -66,28 +74,37 @@ pub struct ThemeRevealProps {
 /// Reveals color scheme changes from the theme toggle's press position.
 ///
 /// Wrap the app content with this component and use [`ThemeToggleButton`] inside it.
+/// On Web (`wasm32`), skips the `ShaderTransition` 2D canvas snapshot (which cannot preserve
+/// CSS `font-variation-settings` on variable fonts) and lets the real DOM transition colors directly.
 #[component]
 pub fn ThemeReveal(props: ThemeRevealProps) -> impl IntoElement {
-    let origin = signal([0.5_f32, 0.5_f32]);
-    let phase = signal(false);
-    let pending = signal(None::<([f32; 2], Instant)>);
-    provide_context(ThemeRevealState {
-        origin,
-        phase,
-        pending,
-    });
-    let mut transition = shader_transition()
-        .flex_1()
-        .uniform("origin", move || origin.get())
-        .value(move || TransitionKey::Bool(phase.get()))
-        .duration(Duration::from_millis(THEME_REVEAL_DURATION_MS))
-        .fallback(TransitionFallback::Fade);
-    if shaders_available() {
-        let shader = Shader::compile(THEME_REVEAL_SHADER)
-            .expect("built-in theme reveal shader must compile");
-        transition = transition.source(shader);
+    #[cfg(target_arch = "wasm32")]
+    {
+        view().flex_1().child(props.children)
     }
-    view().flex_1().child(transition.child(props.children))
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let origin = signal([0.5_f32, 0.5_f32]);
+        let phase = signal(false);
+        let pending = signal(None::<([f32; 2], Instant)>);
+        provide_context(ThemeRevealState {
+            origin,
+            phase,
+            pending,
+        });
+        let mut transition = shader_transition()
+            .flex_1()
+            .uniform("origin", move || origin.get())
+            .value(move || TransitionKey::Bool(phase.get()))
+            .duration(Duration::from_millis(THEME_REVEAL_DURATION_MS))
+            .fallback(TransitionFallback::Fade);
+        if shaders_available() {
+            let shader = Shader::compile(THEME_REVEAL_SHADER)
+                .expect("built-in theme reveal shader must compile");
+            transition = transition.source(shader);
+        }
+        view().flex_1().child(transition.child(props.children))
+    }
 }
 
 /// Properties of the light/dark theme toggle.
@@ -114,6 +131,7 @@ pub struct ThemeToggleButtonProps {
 /// scheme changes immediately. With reduced motion enabled, it always changes immediately.
 #[component]
 pub fn ThemeToggleButton(props: ThemeToggleButtonProps) -> impl IntoElement {
+    #[cfg(not(target_arch = "wasm32"))]
     let reveal = use_context::<ThemeRevealState>();
     let label = move || -> SharedString {
         props.accessibility_label.get().unwrap_or_else(|| {
@@ -124,8 +142,11 @@ pub fn ThemeToggleButton(props: ThemeToggleButtonProps) -> impl IntoElement {
             }
         })
     };
+    #[cfg(not(target_arch = "wasm32"))]
     let reveal_for_press = reveal.clone();
+    #[cfg(not(target_arch = "wasm32"))]
     let reveal_for_click = reveal;
+    #[allow(unused_mut)]
     let mut button = icon_button()
         .accessibility_label(label)
         .variant(move || props.variant.get())
@@ -133,11 +154,12 @@ pub fn ThemeToggleButton(props: ThemeToggleButtonProps) -> impl IntoElement {
         .shape(move || props.shape.get())
         .disabled(move || props.disabled.get())
         .on_press(move || {
+            #[cfg(not(target_arch = "wasm32"))]
             if let Some(reveal) = &reveal_for_click {
                 reveal.toggle();
-            } else {
-                set_color_scheme(next_appearance());
+                return;
             }
+            set_color_scheme(next_appearance());
         })
         .child(dynamic(move || {
             props.children.get().is_empty().then(|| {
@@ -149,6 +171,7 @@ pub fn ThemeToggleButton(props: ThemeToggleButtonProps) -> impl IntoElement {
             })
         }))
         .child(props.children);
+    #[cfg(not(target_arch = "wasm32"))]
     if let Some(reveal) = reveal_for_press {
         button = button.on_press_down(move |position: &Point<Points>| {
             if !props.disabled.get() {
