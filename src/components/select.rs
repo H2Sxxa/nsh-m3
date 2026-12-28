@@ -317,6 +317,20 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
             }
         })
         .trigger(trigger)
+        .popup_starting_style(|s| {
+            if reduce_motion() {
+                s
+            } else {
+                s.opacity(0.0).scale(0.95)
+            }
+        })
+        .popup_ending_style(|s| {
+            if reduce_motion() {
+                s
+            } else {
+                s.opacity(0.0).scale(0.97)
+            }
+        })
         .popup_style(move |s| {
             let radius = px(design(|d| d.shapes.corner(ShapeToken::Large)));
             let palette = theme();
@@ -337,7 +351,9 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
                     .text_color(palette.adaptive(|c| c.on_surface))
                     .outline(px(1.0))
                     .outline_offset(px(-1.0))
-                    .outline_color(palette.adaptive(|c| c.outline_variant).opacity(0.45)),
+                    .outline_color(palette.adaptive(|c| c.outline_variant).opacity(0.45))
+                    .transition_all()
+                    .ease_spring(MotionToken::FastSpatial.spring()),
                 shadow,
             )
         })
