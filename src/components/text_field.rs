@@ -13,7 +13,7 @@ pub enum TextFieldVariant {
     /// Filled rounded container (`surfaceContainer`) with inset focus/error outline (no legacy bottom underline).
     #[default]
     Filled,
-    /// Transparent rounded container with a zero-CLS notched outline stroke and floating label.
+    /// Transparent rounded container with an unbroken outline stroke and inside-box floating label.
     Outlined,
 }
 
@@ -55,7 +55,6 @@ struct FieldMetrics {
     icon: f32,
     inner_min_h: f32,
     filled_label_pt: f32,
-    outlined_label_top: f32,
     typography: TypographyToken,
 }
 
@@ -72,7 +71,6 @@ impl FieldMetrics {
                 icon: 18.0,
                 inner_min_h: (height - py * 2.0).max(20.0),
                 filled_label_pt: 14.0,
-                outlined_label_top: ((height - 20.0) * 0.5).max(4.0),
                 typography: TypographyToken::BodyMedium,
             }
         } else {
@@ -85,7 +83,6 @@ impl FieldMetrics {
                 icon: 24.0,
                 inner_min_h: (height - py * 2.0).max(24.0),
                 filled_label_pt: 18.0,
-                outlined_label_top: ((height - 24.0) * 0.5).max(8.0),
                 typography: TypographyToken::BodyLarge,
             }
         }
@@ -232,17 +229,14 @@ pub(crate) fn draw_notched_outline(
 }
 
 /// A Material 3 Expressive Filled or Outlined text field with rounded M3E container geometry,
-/// a true transparent notched outline (zero CLS), spring floating label, supporting/error text, and character counter.
+/// inside-box spring floating label (shared by both filled and outlined variants), supporting/error text, and character counter.
 #[component]
 pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoElement {
     let focused = signal(false);
     let hovered = signal(false);
-    let box_size = signal(Size::<Points>::default());
     let label_width = signal(0.0_f32);
 
     let is_error = move || props.error.get() || props.error_text.get().is_some();
-    let is_outlined = move || props.variant.get() == TextFieldVariant::Outlined;
-    let has_leading = move || props.leading_icon.get().is_some();
     let is_floated = move || {
         focused.get() || !props.value.get().is_empty() || props.prefix.get().is_some()
     };
@@ -265,59 +259,37 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                 .corner(props.shape.get().unwrap_or(ShapeToken::Medium))
         })
     };
-    const NOTCH_GAP: f32 = 6.0;
-    // Keep the floated label clear of larger M3E corner arcs so left and right notch gaps stay symmetric.
-    let outlined_floated_x = move || {
-        let m = metrics();
-        m.px.max(corner_radius() + NOTCH_GAP + 1.0)
-    };
 
-    // Filled: label glides from centered inside the inner content column up to top (y=0).
-    let filled_rest_y = animated_value(11.0);
-    // Outlined: floated rides up by -height/2 so its midpoint sits cleanly at y=0 inside the physical outline notch.
-    let outlined_float_y = animated_value(-28.0);
-    let outlined_x_shift = animated_value(0.0);
+    // Both Filled and Outlined (M3E): label glides from centered inside the inner content column up to top (y=0).
+    let label_rest_y = animated_value(11.0);
     effect(move || {
         let m = metrics();
-        let rest_x = if has_leading() {
-            m.px + m.icon + m.gap
-        } else {
-            m.px
-        };
-        filled_rest_y.set(((m.inner_min_h - 18.0) * 0.5).max(2.0));
-        outlined_float_y.set(-m.height * 0.5);
-        outlined_x_shift.set(outlined_floated_x() - rest_x);
+        label_rest_y.set(((m.inner_min_h - 18.0) * 0.5).max(2.0));
     });
 
-    let filled_label_y = float_progress
+    let label_y = float_progress
         .interpolate(&[0.0, 1.0], &[1.0, 0.0])
-        .mul(&filled_rest_y);
-    let outlined_label_y = float_progress.mul(&outlined_float_y);
+        .mul(&label_rest_y);
     let label_scale = float_progress.interpolate(&[0.0, 1.0], &[1.0, 0.75]);
     // Compensate for center-origin scaling (scale 0.75 shifts left edge right by 0.125 * label_width).
     let label_half_shrink = animated_value(0.0);
     effect(move || {
         label_half_shrink.set(label_width.get() * 0.125);
     });
-    let filled_label_x = float_progress.mul(&label_half_shrink).mul(-1.0);
-    let outlined_label_x = float_progress.mul(&outlined_x_shift).add(&filled_label_x);
+    let label_x = float_progress.mul(&label_half_shrink).mul(-1.0);
 
-    let accent_color = move || {
+    // M3E spec: label text uses `onSurfaceVariant` (even when focused), switching only for error/disabled.
+    let label_color = move || {
         if props.disabled.get() {
             theme().adaptive(|c| c.on_surface).opacity(0.38)
         } else if is_error() {
             theme().adaptive(|c| c.error)
-        } else if focused.get() {
-            theme().adaptive(|c| c.primary)
         } else {
             theme().adaptive(|c| c.on_surface_variant)
         }
     };
 
-    let filled_label = dynamic(move || {
-        if is_outlined() {
-            return None;
-        }
+    let floating_label = dynamic(move || {
         let label = props.label.get()?;
         Some(
             view()
@@ -330,13 +302,13 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                         label_width.set(b.size.width.0);
                     }
                 })
-                .bind_translate_x(&filled_label_x)
-                .bind_translate_y(&filled_label_y)
+                .bind_translate_x(&label_x)
+                .bind_translate_y(&label_y)
                 .bind_transform(TransformKind::Scale, &label_scale)
                 .child(
                     text(label)
                         .number_of_lines(1)
-                        .text_color(accent_color)
+                        .text_color(label_color)
                         .transition_colors()
                         .ease_spring(MotionToken::FastEffects.spring())
                         .state_inline_style(move || {
@@ -344,91 +316,6 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                             design(|d| d.text_style(token).style())
                         }),
                 ),
-        )
-    });
-
-    let outlined_label = dynamic(move || {
-        if !is_outlined() {
-            return None;
-        }
-        let label = props.label.get()?;
-        let lead = has_leading();
-        let m = metrics();
-        let node = view()
-            .absolute()
-            .left(px(if lead { m.px + m.icon + m.gap } else { m.px }))
-            .top(px(m.outlined_label_top))
-            .pointer_events(PointerEvents::None)
-            .on_layout(move |b: &Bounds<Points>| {
-                if (label_width.get_untracked() - b.size.width.0).abs() > 0.5 {
-                    label_width.set(b.size.width.0);
-                }
-            });
-        // IMPORTANT: translate MUST precede scale so scale(0.75) does not shrink translateX/Y.
-        Some(
-            node.bind_translate_x(&outlined_label_x)
-                .bind_translate_y(&outlined_label_y)
-                .bind_transform(TransformKind::Scale, &label_scale)
-                .child(
-                    text(label)
-                        .number_of_lines(1)
-                        .text_color(accent_color)
-                        .transition_colors()
-                        .ease_spring(MotionToken::FastEffects.spring())
-                        .state_inline_style(move || {
-                            let token = metrics().typography;
-                            design(|d| d.text_style(token).style())
-                        }),
-                ),
-        )
-    });
-
-    // True physical notched outline drawn on GPU canvas: zero background patch, zero CLS.
-    let outlined_stroke = dynamic(move || {
-        if !is_outlined() {
-            return None;
-        }
-        Some(
-            canvas(move || {
-                let sz = box_size.get();
-                let disabled = props.disabled.get();
-                let stroke_w = if focused.get() && !disabled { 2.0 } else { 1.0 };
-                let p = theme();
-                let scheme = if dark() { &p.dark } else { &p.light };
-                let color = if disabled {
-                    Color::from(Hsla::from(scheme.on_surface).opacity(0.12))
-                } else if is_error() {
-                    scheme.error
-                } else if focused.get() {
-                    scheme.primary
-                } else if hovered.get() {
-                    scheme.on_surface
-                } else {
-                    scheme.outline
-                };
-                let radius = corner_radius();
-                let lw = label_width.get();
-                let notch = if props.label.get().is_some() && lw > 0.0 {
-                    // Floated label left edge is at x=outlined_floated_x() with scale=0.75;
-                    // symmetric NOTCH_GAP on both left and right edges.
-                    let pad_x = outlined_floated_x();
-                    Some((pad_x - NOTCH_GAP, pad_x + lw * 0.75 + NOTCH_GAP))
-                } else {
-                    None
-                };
-                draw_notched_outline(
-                    sz.width.0,
-                    sz.height.0,
-                    radius,
-                    stroke_w,
-                    color,
-                    notch,
-                    &float_progress,
-                )
-            })
-            .absolute()
-            .inset_0()
-            .pointer_events(PointerEvents::None),
         )
     });
 
@@ -539,20 +426,12 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
         .relative()
         .flex_col()
         .w_full()
-        .on_layout(move |b: &Bounds<Points>| {
-            if box_size.get_untracked() != b.size {
-                box_size.set(b.size);
-            }
-        })
         .on_mouse_enter(move |_: &MouseEvent| hovered.set(true))
         .on_mouse_leave(move |_: &MouseEvent| hovered.set(false))
         .transition_colors()
         .ease_spring(MotionToken::FastEffects.spring())
         .style_with(move |s| {
-            let radius = px(design(|d| {
-                d.shapes
-                    .corner(props.shape.get().unwrap_or(ShapeToken::Medium))
-            }));
+            let radius = px(corner_radius());
             let disabled = props.disabled.get();
             match props.variant.get() {
                 TextFieldVariant::Filled => {
@@ -584,16 +463,29 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                     }
                 }
                 TextFieldVariant::Outlined => {
-                    let s = s.rounded(radius).bg(AdaptiveColor::TRANSPARENT);
-                    if props.label.get().is_some() {
-                        s.mt(px(8.0))
+                    let (stroke_w, outline_color) = if disabled {
+                        (1.0, theme().adaptive(|c| c.on_surface).opacity(0.12))
+                    } else if is_error() {
+                        (
+                            if focused.get() { 2.0 } else { 1.0 },
+                            theme().adaptive(|c| c.error),
+                        )
+                    } else if focused.get() {
+                        (2.0, theme().adaptive(|c| c.primary))
+                    } else if hovered.get() {
+                        (1.0, theme().adaptive(|c| c.on_surface))
                     } else {
-                        s
-                    }
+                        (1.0, theme().adaptive(|c| c.outline))
+                    };
+                    s.rounded(radius)
+                        .overflow_hidden()
+                        .bg(AdaptiveColor::TRANSPARENT)
+                        .outline(px(stroke_w))
+                        .outline_offset(px(-stroke_w))
+                        .outline_color(outline_color)
                 }
             }
         })
-        .child(outlined_stroke)
         .child(
             view()
                 .flex_row()
@@ -618,10 +510,10 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                         .flex_col()
                         .justify_center()
                         .style_when(
-                            move || !is_outlined() && props.label.get().is_some(),
+                            move || props.label.get().is_some(),
                             move |s| s.pt(px(metrics().filled_label_pt)),
                         )
-                        .child(filled_label)
+                        .child(floating_label)
                         .child(
                             view()
                                 .flex_row()
@@ -637,10 +529,9 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                         .items_center()
                         .justify_center()
                         .flex_shrink_0()
-                        .text_color(accent_color)
+                        .text_color(label_color)
                 })),
-        )
-        .child(outlined_label);
+        );
 
     let footer = dynamic(move || {
         let helper = props.error_text.get().or_else(|| props.supporting_text.get());
