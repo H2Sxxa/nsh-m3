@@ -319,6 +319,7 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
 
     let menu_surface = nsh_base::menu()
         .open(move || Some(open.get()))
+        .presentation(nsh_base::MenuPresentation::Popover)
         .placement(Placement::Bottom)
         .align(Align::Start)
         .offset(4.0)

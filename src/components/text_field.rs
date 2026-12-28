@@ -7,13 +7,13 @@ use nsh_core::{
     prelude::*,
 };
 
-/// Visual style of a Material 3 text field.
+/// Visual style of a Material 3 Expressive text field.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PropEnum)]
 pub enum TextFieldVariant {
-    /// Filled container with a bottom active indicator line.
+    /// Filled rounded container (`surfaceContainer`) with inset focus/error outline (no legacy bottom underline).
     #[default]
     Filled,
-    /// Transparent container with a zero-CLS notched outline stroke and floating label.
+    /// Transparent rounded container with a zero-CLS notched outline stroke and floating label.
     Outlined,
 }
 
@@ -119,8 +119,10 @@ pub struct TextFieldProps {
     /// Force error styling even without `errorText`.
     #[prop(default)]
     pub error: Prop<bool>,
-    /// Optional container background override (for `filled` variant).
+    /// Optional container background override (for `filled` variant, defaults to `surfaceContainer`).
     pub container_color: Prop<Option<ColorRole>>,
+    /// Container corner shape role (`medium` / 12dp by default per M3 Expressive).
+    pub shape: Prop<Option<ShapeToken>>,
     /// Maximum character count; also shows a live `len / max` counter.
     pub max_length: Prop<Option<u32>>,
     /// Mask text for passwords.
@@ -229,8 +231,8 @@ pub(crate) fn draw_notched_outline(
     }
 }
 
-/// A Material 3 Filled or Outlined text field with a true transparent notched outline (zero CLS),
-/// spring floating label, center-out active indicator, supporting/error text, and character counter.
+/// A Material 3 Expressive Filled or Outlined text field with rounded M3E container geometry,
+/// a true transparent notched outline (zero CLS), spring floating label, supporting/error text, and character counter.
 #[component]
 pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoElement {
     let focused = signal(false);
@@ -246,17 +248,13 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
     };
 
     let float_progress = animated_value(if untracked(is_floated) { 1.0 } else { 0.0 });
-    let focus_scale = animated_value(0.0);
 
     effect(move || {
         let target_float = if is_floated() { 1.0 } else { 0.0 };
-        let target_focus = if focused.get() { 1.0 } else { 0.0 };
         if reduce_motion() {
             float_progress.set(target_float);
-            focus_scale.set(target_focus);
         } else {
             float_progress.spring(target_float, MotionToken::DefaultSpatial.spring());
-            focus_scale.spring(target_focus, MotionToken::FastSpatial.spring());
         }
     });
 
@@ -396,7 +394,10 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                 } else {
                     scheme.outline
                 };
-                let radius = design(|d| d.shapes.corner(ShapeToken::ExtraSmall));
+                let radius = design(|d| {
+                    d.shapes
+                        .corner(props.shape.get().unwrap_or(ShapeToken::Medium))
+                });
                 let lw = label_width.get();
                 let notch = if props.label.get().is_some() && lw > 0.0 {
                     // Floated label left edge is at x=m.px with scale=0.75 (origin x=0);
@@ -427,7 +428,13 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
         let prefix = props.prefix.get()?;
         Some(
             text(prefix)
-                .text_color(|| theme().adaptive(|c| c.on_surface_variant))
+                .text_color(move || {
+                    if props.disabled.get() {
+                        theme().adaptive(|c| c.on_surface).opacity(0.38)
+                    } else {
+                        theme().adaptive(|c| c.on_surface)
+                    }
+                })
                 .state_inline_style(move || {
                     let token = metrics().typography;
                     design(|d| d.text_style(token).style())
@@ -439,7 +446,13 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
         let suffix = props.suffix.get()?;
         Some(
             text(suffix)
-                .text_color(|| theme().adaptive(|c| c.on_surface_variant))
+                .text_color(move || {
+                    if props.disabled.get() {
+                        theme().adaptive(|c| c.on_surface).opacity(0.38)
+                    } else {
+                        theme().adaptive(|c| c.on_surface)
+                    }
+                })
                 .state_inline_style(move || {
                     let token = metrics().typography;
                     design(|d| d.text_style(token).style())
@@ -514,47 +527,6 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
         .on_change(move |text: &str| cx.emit(TextFieldEvent::Change(text.to_owned())))
         .on_submit(move |text: &str| cx.emit(TextFieldEvent::Submit(text.to_owned())));
 
-    let indicator_bar = dynamic(move || {
-        if is_outlined() {
-            return None;
-        }
-        Some(
-            view()
-                .relative()
-                .w_full()
-                .h(px(2.0))
-                .items_center()
-                .justify_end()
-                .child(
-                    view()
-                        .w_full()
-                        .h(px(1.0))
-                        .bg(move || {
-                            if is_error() {
-                                theme().adaptive(|c| c.error)
-                            } else if hovered.get() && !props.disabled.get() {
-                                theme().adaptive(|c| c.on_surface)
-                            } else {
-                                theme().adaptive(|c| c.on_surface_variant)
-                            }
-                        }),
-                )
-                .child(
-                    view()
-                        .absolute()
-                        .inset_0()
-                        .bg(move || {
-                            if is_error() {
-                                theme().adaptive(|c| c.error)
-                            } else {
-                                theme().adaptive(|c| c.primary)
-                            }
-                        })
-                        .bind_transform(TransformKind::ScaleX, &focus_scale),
-                ),
-        )
-    });
-
     let container = view()
         .relative()
         .flex_col()
@@ -569,27 +541,39 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
         .transition_colors()
         .ease_spring(MotionToken::FastEffects.spring())
         .style_with(move |s| {
-            let radius = px(design(|d| d.shapes.corner(ShapeToken::ExtraSmall)));
+            let radius = px(design(|d| {
+                d.shapes
+                    .corner(props.shape.get().unwrap_or(ShapeToken::Medium))
+            }));
             let disabled = props.disabled.get();
             match props.variant.get() {
                 TextFieldVariant::Filled => {
                     let base = if disabled {
-                        theme().adaptive(|c| c.on_surface).opacity(0.04)
+                        theme().adaptive(|c| c.on_surface).opacity(0.06)
                     } else {
                         props
                             .container_color
                             .get()
                             .map(ColorRole::resolve)
-                            .unwrap_or_else(|| {
-                                theme().adaptive(|c| c.surface_container_highest)
-                            })
+                            .unwrap_or_else(|| theme().adaptive(|c| c.surface_container))
                     };
                     let bg = if hovered.get() && !disabled && !focused.get() {
                         state_layer(base, theme().adaptive(|c| c.on_surface), 0.08)
                     } else {
                         base
                     };
-                    s.rounded_t(radius).overflow_hidden().bg(bg)
+                    let s = s.rounded(radius).overflow_hidden().bg(bg);
+                    if !disabled && is_error() {
+                        s.outline(px(2.0))
+                            .outline_offset(px(-2.0))
+                            .outline_color(theme().adaptive(|c| c.error))
+                    } else if !disabled && focused.get() {
+                        s.outline(px(2.0))
+                            .outline_offset(px(-2.0))
+                            .outline_color(theme().adaptive(|c| c.primary))
+                    } else {
+                        s
+                    }
                 }
                 TextFieldVariant::Outlined => {
                     let s = s.rounded(radius).bg(AdaptiveColor::TRANSPARENT);
@@ -648,8 +632,7 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                         .text_color(accent_color)
                 })),
         )
-        .child(outlined_label)
-        .child(indicator_bar);
+        .child(outlined_label);
 
     let footer = dynamic(move || {
         let helper = props.error_text.get().or_else(|| props.supporting_text.get());

@@ -23,6 +23,9 @@ pub struct SidebarProps {
 }
 
 /// A navigation surface with a fixed header and independently scrolling items.
+///
+/// Designed for desktop and hierarchical multi-group navigation trees (via [`SidebarGroup`]).
+/// For standard Material 3 Expressive primary app navigation across breakpoints, prefer [`crate::NavigationRail`].
 #[component]
 pub fn Sidebar(props: SidebarProps) -> impl IntoElement {
     view()
@@ -141,9 +144,9 @@ pub fn SidebarGroup(props: SidebarGroupProps) -> impl IntoElement {
         .flex_shrink_0()
         .open(expanded)
         .reveal(true)
-        // Use critically damped DefaultEffects spring so collapsible height never overshoots
-        // and shifts the enclosing Sidebar scroll offset.
-        .reveal_spring(MotionToken::DefaultEffects.spring())
+        // Use critically damped FastEffects spring so open/close feel symmetric and never overshoot
+        // or shift the enclosing Sidebar scroll offset.
+        .reveal_spring(MotionToken::FastEffects.spring())
         .child(trigger)
         .content(
             view()

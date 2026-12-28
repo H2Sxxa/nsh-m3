@@ -11,8 +11,8 @@ pub struct MenuProps {
     /// Initial open state when uncontrolled.
     #[prop(default)]
     pub default_open: Prop<bool>,
-    /// Presentation mode: `"auto"` (popover on desktop, sheet on compact mobile), `"popover"`, or `"sheet"`.
-    #[prop(default)]
+    /// Presentation mode: `"popover"` (default, matching Material 3 anchored menus on all platforms), `"auto"`, or `"sheet"`.
+    #[prop(default = MenuPresentation::Popover)]
     pub presentation: Prop<MenuPresentation>,
     /// Preferred side of the trigger for popover presentation. Defaults to `"bottom"`.
     #[prop(default)]
@@ -169,8 +169,8 @@ pub struct ContextMenuProps {
     /// Disable opening the context menu.
     #[prop(default)]
     pub disabled: Prop<bool>,
-    /// Presentation mode (`auto`, `popover`, or `sheet`).
-    #[prop(default)]
+    /// Presentation mode (`popover` by default, `auto`, or `sheet`).
+    #[prop(default = MenuPresentation::Popover)]
     pub presentation: Prop<MenuPresentation>,
     /// Container surface role. Defaults to `surfaceContainer`.
     pub container_color: Prop<Option<ColorRole>>,
@@ -208,6 +208,16 @@ pub fn ContextMenu(props: ContextMenuProps, cx: Scope<MenuEvent>) -> impl IntoEl
             } else {
                 s.opacity(0.0).scale(0.97)
             }
+        })
+        .backdrop_style(|s| s.bg(|| theme().adaptive(|c| c.scrim).opacity(0.32)))
+        .grabber(true)
+        .grabber_style(|s| {
+            s.w(px(32.0))
+                .h(px(4.0))
+                .my(px(10.0))
+                .self_center()
+                .rounded_full()
+                .bg(|| theme().adaptive(|c| c.on_surface_variant).opacity(0.4))
         })
         .on_open_change(move |ev: &nsh_base::ContextMenuEvents| {
             if let nsh_base::ContextMenuEvents::OpenChange(open, reason) = ev {
@@ -295,6 +305,15 @@ pub fn Menu(props: MenuProps, cx: Scope<MenuEvent>) -> impl IntoElement {
             }
         })
         .backdrop_style(|s| s.bg(|| theme().adaptive(|c| c.scrim).opacity(0.32)))
+        .grabber(true)
+        .grabber_style(|s| {
+            s.w(px(32.0))
+                .h(px(4.0))
+                .my(px(10.0))
+                .self_center()
+                .rounded_full()
+                .bg(|| theme().adaptive(|c| c.on_surface_variant).opacity(0.4))
+        })
         .trigger(view().child(props.trigger.place(move |trigger| {
             trigger
                 .accessibility_state(move || nsh_core::AccessibilityState {

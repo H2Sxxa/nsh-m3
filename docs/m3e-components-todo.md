@@ -75,7 +75,7 @@ Implementation checklist tracking `nsh-m3`'s coverage of the Material 3 & Materi
 - [x] **Chip** *(M3 Core)* — Assist / Filter / Input / Suggestion (`src/components/chip.rs`)
 - [x] **DatePicker** *(M3 Core)* — Single & Range selection with continuous range band, year grid, plus `DatePickerDialog` and `DatePickerPopover` (`src/components/pickers.rs`)
 - [x] **TimePicker** *(M3 Core)* — Draggable circular Dial (12h/24h) & keyboard Input modes with animated switching, plus `TimePickerDialog` and `TimePickerPopover` (`src/components/pickers.rs`)
-- [x] **TextField** *(M3 Core)* — Filled & Outlined with zero-CLS GPU-notched outline and animated floating label (`src/components/text_field.rs`)
+- [x] **TextField** *(M3E Upgraded)* — Rounded M3E Filled (no bottom underline, inset focus outline, `surfaceContainer`) & Outlined (12dp `medium` default shape, customizable `shape`, zero-CLS GPU-notched outline, animated floating label) (`src/components/text_field.rs`)
 
 ---
 
