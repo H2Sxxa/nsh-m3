@@ -34,8 +34,6 @@ pub use components::chip::{Chip, ChipEvent, ChipProps, ChipVariant, chip};
 pub use components::combobox::{Combobox, ComboboxEvent, ComboboxProps, combobox};
 pub use components::dialog::{Dialog, DialogEvent, DialogProps, DialogVariant, dialog};
 pub use components::divider::{Divider, DividerInset, DividerOrientation, DividerProps, divider};
-#[allow(deprecated)]
-pub use components::drawer::{Drawer, DrawerEvent, DrawerProps, drawer};
 pub use components::fab::{
     ExtendedFab, ExtendedFabProps, Fab, FabMenu, FabMenuEvent, FabMenuItem, FabMenuItemProps,
     FabMenuProps, FabProps, FabSize, FabVariant, extended_fab, fab, fab_menu, fab_menu_item,
@@ -71,6 +69,9 @@ pub use components::pickers::{
 pub use components::progress_indicator::{
     CircularProgressIndicator, CircularProgressIndicatorProps, LinearProgressIndicator,
     LinearProgressIndicatorProps, circular_progress_indicator, linear_progress_indicator,
+};
+pub use components::refresh_indicator::{
+    RefreshIndicator, RefreshIndicatorEvent, RefreshIndicatorProps, refresh_indicator,
 };
 pub use components::radio::{
     RadioButton, RadioButtonEvent, RadioButtonProps, RadioGroup, RadioGroupProps, radio_button,
@@ -117,7 +118,6 @@ pub use shape::{MaterialShape, SpinnerShape};
 use nsh_core::prelude::{Registry, native_module};
 
 /// Components exported to TSX as `nsh-m3`.
-#[allow(deprecated)]
 #[native_module("nsh-m3")]
 fn native(registry: &mut Registry) {
     registry
@@ -127,12 +127,12 @@ fn native(registry: &mut Registry) {
         .register::<Badge>()
         .register::<BottomSheet>()
         .register::<Dialog>()
-        .register::<Drawer>()
         .register::<Icon>()
         .register::<LoadingIndicator>()
         .register::<ContainedLoadingIndicator>()
         .register::<LinearProgressIndicator>()
         .register::<CircularProgressIndicator>()
+        .register::<RefreshIndicator>()
         .register::<Shape>()
         .register::<Menu>()
         .register::<MenuGroup>()

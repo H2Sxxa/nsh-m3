@@ -194,10 +194,10 @@ pub fn App() -> impl IntoElement {
 | :--- | :--- |
 | **Foundations** | `ThemeProvider`, `ThemeReveal`, `ThemeToggleButton`, `Shape` (35 M3E shapes), `Icon`, `M3` |
 | **Actions** | `Button`, `IconButton` (toggle + narrow/default/wide), `ButtonGroup`, `ButtonGroupItem`, `SplitButton`, `Fab`, `ExtendedFab`, `FabMenu`, `FabMenuItem`, `Toolbar` |
-| **Selection & Inputs** | `Switch`, `Checkbox`, `RadioGroup`, `RadioButton`, `Chip`, `Slider`, `TextField`, `Menu`, `MenuItem`, `MenuDivider`, `Submenu`, `ContextMenu`, `DatePicker`, `DatePickerDialog`, `DatePickerPopover`, `TimePicker`, `TimePickerDialog`, `TimePickerPopover` |
-| **Communication** | `LoadingIndicator`, `ContainedLoadingIndicator`, `LinearProgressIndicator`, `CircularProgressIndicator`, `Badge`, `Snackbar`, `Tooltip` |
+| **Selection & Inputs** | `Switch`, `Checkbox`, `RadioGroup`, `RadioButton`, `Chip`, `Slider`, `TextField`, `Menu`, `MenuGroup`, `MenuItem`, `MenuDivider`, `Submenu`, `ContextMenu`, `DatePicker`, `DatePickerDialog`, `DatePickerPopover`, `TimePicker`, `TimePickerDialog`, `TimePickerPopover` |
+| **Communication** | `LoadingIndicator`, `ContainedLoadingIndicator`, `RefreshIndicator`, `LinearProgressIndicator`, `CircularProgressIndicator`, `Badge`, `Avatar`, `Snackbar`, `SnackbarHost`, `Tooltip` |
 | **Containment** | `Card`, `List`, `ListItem`, `Dialog`, `BottomSheet`, `SideSheet`, `Carousel`, `CarouselItem`, `Divider` |
-| **Navigation** | `AppBar`, `NavigationRail`, `NavigationRailItem`, `NavigationRailSection`, `NavigationBar`, `NavigationBarItem`, `Tabs`, `Tab`, `SearchBar`, `SearchView`, `Sidebar`, `SidebarGroup`, `SidebarItem`, `Drawer` *(deprecated)* |
+| **Navigation** | `AppBar`, `SearchAppBar`, `NavigationRail`, `NavigationRailItem`, `NavigationRailSection`, `NavigationBar`, `NavigationBarItem`, `Tabs`, `Tab`, `SearchBar`, `SearchView`, `Sidebar`, `SidebarGroup`, `SidebarItem` |
 
 ---
 

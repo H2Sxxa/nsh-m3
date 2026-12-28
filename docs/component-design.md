@@ -43,10 +43,10 @@ explicit prop  >  nearest ThemeProvider's design().components.<component>  >  M3
 
 ### Standard property names
 Keep prop and default field names consistent across sibling components:
-- `container_color: Option<ColorRole>` — container background role (`AppBar`, `Sidebar`, `Drawer`, `Card`, `ThemeProvider`).
+- `container_color: Option<ColorRole>` — container background role (`AppBar`, `Sidebar`, `Card`, `ThemeProvider`).
 - `content_color: Option<ColorRole>` — primary foreground/icon/text role (`AppBar`, etc.).
 - `variant: Option<XxxVariant>` — M3 visual treatment (`Button`, `Card`).
-- `shape: Option<ShapeToken>` and `radius: Option<f32>` — semantic corner role and exact logical-pixel override (`Button`, `Card`, `Drawer`).
+- `shape: Option<ShapeToken>` and `radius: Option<f32>` — semantic corner role and exact logical-pixel override (`Button`, `Card`).
 - `elevation: Option<Elevation>` — M3 shadow level (`Card`).
 
 ### `shape` vs `radius` merge rule
@@ -62,7 +62,7 @@ When merging `*Defaults` across nested providers or between defaults and props:
 
 ### Struct conventions
 - Annotate `*Defaults` and `ComponentDefaults` with `#[derive(..., JsObject)]` and `#[prop(exact)]` so typos in TSX fail fast.
-- Merge `*Defaults` inside a `computed` when multiple fields interact (e.g. `Card`, `Drawer`, `Button`), or read `design(|d| d.components.<name>.unwrap_or_default())` directly for simple independent lookups.
+- Merge `*Defaults` inside a `computed` when multiple fields interact (e.g. `Card`, `Button`), or read `design(|d| d.components.<name>.unwrap_or_default())` directly for simple independent lookups.
 
 ## 4. Motion, State Layers & Accessibility
 

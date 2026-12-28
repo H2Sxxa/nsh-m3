@@ -1,5 +1,8 @@
-import { Text, View } from "nsh";
-import { Button, ContainedLoadingIndicator, LoadingIndicator } from "nsh-m3";
+import { signal, Text, View } from "nsh";
+import {
+  Button, ContainedLoadingIndicator, Icon, List, ListItem, LoadingIndicator, M3, RefreshIndicator,
+} from "nsh-m3";
+import { outlined } from "../../../src/icon/tsx";
 import { row, Section } from "../shared";
 
 export function LoadingIndicatorPage() {
@@ -47,5 +50,72 @@ export function LoadingIndicatorPage() {
         />
       </Section>
     </>
+  );
+}
+
+export function RefreshIndicatorPage() {
+  const refreshing = signal(false);
+  const refreshCount = signal(0);
+  const items = signal([
+    { title: "Material 3 Expressive", desc: "Pull down on this list to trigger refresh" },
+    { title: "Spring Motion Physics", desc: "FastSpatial & DefaultSpatial spring tokens" },
+    { title: "35 Morphing Shapes", desc: "AndroidX MaterialShape polygon library" },
+    { title: "ContainedLoadingIndicator", desc: "Powers the M3E refresh indicator pill" },
+  ]);
+
+  function triggerRefresh() {
+    if (refreshing()) return;
+    refreshing.set(true);
+    setTimeout(() => {
+      const next = refreshCount() + 1;
+      refreshCount.set(next);
+      items.set([
+        { title: `Refreshed #${next}`, desc: "New item prepended after M3E pull-to-refresh" },
+        ...items().slice(0, 4),
+      ]);
+      refreshing.set(false);
+    }, 1200);
+  }
+
+  return (
+    <Section
+      title="RefreshIndicator (drag down or trigger programmatically)"
+      code={() =>
+        `<RefreshIndicator refreshing={${refreshing()}} onRefresh={triggerRefresh}>\n  <List variant="segmented">...</List>\n</RefreshIndicator>`
+      }
+    >
+      <View style={{ gap: 12 }}>
+        <View style={{ ...row, gap: 12 }}>
+          <Button
+            label={refreshing() ? "Refreshing..." : "Trigger refresh"}
+            variant="tonal"
+            leadingIcon={<Icon source={outlined.REFRESH} size={18} />}
+            disabled={refreshing()}
+            onPress={triggerRefresh}
+          />
+          <Text class="text-m3-on-surface-variant" style={M3.typography("bodySmall")}>
+            {() => `Completed refreshes: ${refreshCount()}`}
+          </Text>
+        </View>
+        <View
+          class="bg-m3-surface-container-low"
+          style={{ height: 300, borderRadius: 16, overflow: "hidden" }}
+        >
+          <RefreshIndicator refreshing={refreshing()} onRefresh={triggerRefresh}>
+            <View style={{ padding: 12 }}>
+              <List variant="segmented">
+                {items().map((item) => (
+                  <ListItem
+                    headline={item.title}
+                    supportingText={item.desc}
+                    leading={<Icon source={outlined.AUTO_AWESOME} size={20} />}
+                  />
+                ))}
+              </List>
+            </View>
+          </RefreshIndicator>
+        </View>
+      </View>
+    </Section>
   );
 }

@@ -19,8 +19,8 @@ pub use api::{
 };
 pub use color_override::ColorOverride;
 pub use defaults::{
-    AppBarDefaults, ButtonDefaults, CardDefaults, ComponentDefaults, Design, DrawerDefaults,
-    SidebarDefaults, design,
+    AppBarDefaults, ButtonDefaults, CardDefaults, ComponentDefaults, Design, SidebarDefaults,
+    design,
 };
 pub use elevation::Elevation;
 pub use motion::{MotionScheme, MotionToken};

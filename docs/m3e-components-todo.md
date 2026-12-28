@@ -34,7 +34,7 @@ Implementation checklist tracking `nsh-m3`'s coverage of the Material 3 & Materi
 ## 2. Navigation
 
 - [x] **AppBar & SearchAppBar** *(M3E Upgraded)* — Small / CenterAligned / Medium Flexible / Large Flexible variants (with centered alignment, subtitle, and spring collapse) plus `SearchAppBar` (`src/components/app_bar.rs`)
-- [x] **Navigation Drawer** *(Deprecated in M3E)* — Modal drawer (`src/components/drawer.rs`); use expanded/modal `NavigationRail` instead
+- [x] **Navigation Drawer** *(Removed in 0.4.0)* — Replaced by M3E expanded/modal `NavigationRail` (`src/components/navigation_rail.rs`)
 - [x] **Sidebar / Navigation Rail** *(M3E Upgraded)* — `Sidebar` and Standard/Modal `NavigationRail` (96dp collapsed ↔ expanded, `hideOnCollapse`, `NavigationRailSection`, badges, vertical arrangement, sliding active pill) (`src/components/sidebar.rs`, `src/components/navigation_rail.rs`)
 - [x] **Toolbar** *(M3E New)* — Floating (horizontal/vertical with optional attached `fab`) and Docked toolbars in Standard & Vibrant colorways (`src/components/toolbar.rs`)
 - [x] **Navigation Bar** *(M3E Upgraded)* — 64dp bottom navigation bar with vertical (56dp pill) / horizontal item layouts and spring indicator (`src/components/navigation_bar.rs`)
@@ -46,6 +46,7 @@ Implementation checklist tracking `nsh-m3`'s coverage of the Material 3 & Materi
 ## 3. Communication
 
 - [x] **LoadingIndicator & ContainedLoadingIndicator** *(M3E New)* — Continuous polygon-morphing loading indicators (`src/components/loading_indicator.rs`)
+- [x] **RefreshIndicator** *(M3E New)* — Rubber-band pull-to-refresh container driven by `ContainedLoadingIndicator` (`src/components/refresh_indicator.rs`)
 - [x] **ProgressIndicator (Linear & Circular)** *(M3E Upgraded)* — Determinate, Indeterminate, and Wavy variants (`src/components/progress_indicator.rs`)
 - [x] **Badge** *(M3 Core)* — Small (dot) and Large (numeric counter) badges with spring pop (`src/components/badge.rs`)
 - [x] **Snackbar** *(M3 Core)* — Transient toast with action, dismiss button, auto-dismiss timer, and horizontal swipe-to-dismiss (`src/components/snackbar.rs`)

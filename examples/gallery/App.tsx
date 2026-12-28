@@ -12,7 +12,6 @@ import { outlined } from "../../src/icon/tsx";
 import GoogleSansFlex from "./fonts/GoogleSansFlex.woff2";
 import { ButtonGroupPage, FabPage, SplitButtonPage, ToolbarPage } from "./pages/ActionsM3E";
 import { AppBarPage } from "./pages/AppBar";
-import { DrawerPage } from "./pages/Drawer";
 import { ButtonPage } from "./pages/Button";
 import { CardPage } from "./pages/Card";
 import { ChipPage } from "./pages/Chip";
@@ -22,7 +21,7 @@ import { AvatarPage, BadgePage, SnackbarPage, TooltipPage } from "./pages/Feedba
 import { MotionPage, ShapesPage, TypographyPage } from "./pages/Foundations";
 import { HomePage } from "./pages/Home";
 import { IconButtonPage } from "./pages/IconButton";
-import { LoadingIndicatorPage } from "./pages/LoadingIndicator";
+import { LoadingIndicatorPage, RefreshIndicatorPage } from "./pages/LoadingIndicator";
 import { MenuPage } from "./pages/Menu";
 import { NavigationBarPage, NavigationRailPage, SearchPage, TabsPage } from "./pages/NavigationM3E";
 import { DialogPage, SheetsPage } from "./pages/Overlays";
@@ -97,6 +96,7 @@ function Gallery() {
         { title: "Snackbar", icon: outlined.CHAT_BUBBLE, screen: SnackbarPage },
         { title: "Progress indicator", icon: outlined.PENDING, screen: ProgressIndicatorPage },
         { title: "Loading indicator", icon: outlined.ANIMATION, screen: LoadingIndicatorPage },
+        { title: "Refresh indicator", icon: outlined.REFRESH, screen: RefreshIndicatorPage },
       ],
     },
     {
@@ -120,7 +120,6 @@ function Gallery() {
         { title: "NavigationRail", icon: outlined.DOCK_TO_LEFT, screen: NavigationRailPage },
         { title: "Search", icon: outlined.SEARCH, screen: SearchPage },
         { title: "Sidebar", icon: outlined.VIEW_SIDEBAR, screen: SidebarPage },
-        { title: "Drawer", icon: outlined.SIDE_NAVIGATION, screen: DrawerPage },
       ],
     },
     {
@@ -183,21 +182,23 @@ function Gallery() {
     current.set(page);
     menu.set(false);
   }
-  function NavigationItems() {
-    const q = navQuery().trim().toLowerCase();
-    const filteredGroups = q
-      ? groups
-          .map((group) => ({
-            ...group,
-            pages: group.pages.filter(
-              (page) =>
-                page.title.toLowerCase().includes(q) ||
-                group.title.toLowerCase().includes(q),
-            ),
-          }))
-          .filter((group) => group.pages.length > 0)
-      : groups;
+  const trimmedQuery = computed(() => navQuery().trim().toLowerCase());
+  const filteredGroups = computed(() => {
+    const q = trimmedQuery();
+    if (!q) return groups;
+    return groups
+      .map((group) => ({
+        ...group,
+        pages: group.pages.filter(
+          (page) =>
+            page.title.toLowerCase().includes(q) ||
+            group.title.toLowerCase().includes(q),
+        ),
+      }))
+      .filter((group) => group.pages.length > 0);
+  });
 
+  function NavigationItems() {
     return (
       <>
         <View style={{ paddingHorizontal: 8, paddingBottom: 8 }}>
@@ -208,7 +209,7 @@ function Gallery() {
             onChange={({ value }) => navQuery.set(value)}
           />
         </View>
-        <If when={!q}>
+        <If when={!trimmedQuery()}>
           <SidebarItem
             label={homePage.title}
             icon={<Icon source={homePage.icon} />}
@@ -216,7 +217,7 @@ function Gallery() {
             onPress={() => select(homePage)}
           />
         </If>
-        {filteredGroups.map((group) => (
+        {filteredGroups().map((group) => (
           <SidebarGroup
             label={group.title}
             icon={<Icon source={group.icon} />}

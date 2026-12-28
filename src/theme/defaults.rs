@@ -90,28 +90,6 @@ pub struct SidebarDefaults {
     pub expanded_opacity: Option<f32>,
 }
 
-/// Background and outer corners of a modal drawer.
-#[derive(Debug, Clone, Copy, Default, PartialEq, JsObject)]
-#[prop(exact)]
-pub struct DrawerDefaults {
-    /// Background role.
-    pub container_color: Option<ColorRole>,
-    /// Corner role for the exposed edge.
-    pub shape: Option<ShapeToken>,
-    /// Exact corner radius in logical pixels.
-    pub radius: Option<f32>,
-}
-
-impl DrawerDefaults {
-    pub(crate) fn merge(&mut self, patch: Self) {
-        self.container_color = patch.container_color.or(self.container_color);
-        if patch.shape.is_some() || patch.radius.is_some() {
-            self.radius = patch.radius;
-        }
-        self.shape = patch.shape.or(self.shape);
-    }
-}
-
 /// Per-component defaults in the nearest provider.
 #[derive(Debug, Clone, Copy, Default, PartialEq, JsObject)]
 #[prop(exact)]
@@ -120,8 +98,6 @@ pub struct ComponentDefaults {
     pub app_bar: Option<AppBarDefaults>,
     /// Sidebars, groups and destinations.
     pub sidebar: Option<SidebarDefaults>,
-    /// Modal drawers.
-    pub drawer: Option<DrawerDefaults>,
     /// Labeled and custom content buttons.
     pub button: Option<ButtonDefaults>,
     /// Icon-only buttons.
@@ -147,9 +123,6 @@ impl ComponentDefaults {
                 .active_content_color
                 .or(current.active_content_color);
             current.expanded_opacity = sidebar.expanded_opacity.or(current.expanded_opacity);
-        }
-        if let Some(drawer) = patch.drawer {
-            self.drawer.get_or_insert_default().merge(drawer);
         }
         if let Some(button) = patch.button {
             self.button.get_or_insert_default().merge(button);
