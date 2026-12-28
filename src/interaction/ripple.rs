@@ -76,20 +76,30 @@ impl Ripple {
                 self.released.set(true);
             }
         };
-        // Clip at the actual animated radius. NSH parent_corners also
-        // subtracts content padding, which a full-bleed overlay ignores.
+        // Keep overflow clipping on the ripple overlay layer instead of the button
+        // itself: toggling `overflow: hidden` on the button activates Android's
+        // static `ViewOutlineProvider` clip at the final target radius before the
+        // `border-radius` transition animates, causing small->pill morphs to snap.
         button
-            .style_when(
-                move || self.enabled() && self.press.with(Option::is_some),
-                |s| s.overflow_hidden(),
-            )
             .on_layout(move |bounds: &Bounds<Points>| self.size.set(bounds.size))
             .__listen(EventKind::PressDown, down.into_listener())
             .on_press_up(move || self.released.set(true))
             .__listen(EventKind::Press, activate.into_listener())
     }
 
-    pub fn layer(self, ink: impl Fn() -> AdaptiveColor + Copy + 'static) -> AnyElement {
+    pub fn layer_rounded(
+        self,
+        ink: impl Fn() -> AdaptiveColor + Copy + 'static,
+        radius: impl Fn() -> Points + Copy + 'static,
+    ) -> AnyElement {
+        self.layer_corners(ink, move || Corners::all(radius()))
+    }
+
+    pub fn layer_corners(
+        self,
+        ink: impl Fn() -> AdaptiveColor + Copy + 'static,
+        corners: impl Fn() -> Corners<Points> + Copy + 'static,
+    ) -> AnyElement {
         // The dynamic region owns the animation nodes and tasks. Replacing
         // a wave or removing the button disposes them together.
         dynamic(move || {
@@ -140,6 +150,14 @@ impl Ripple {
                 view()
                     .absolute()
                     .inset_0()
+                    .overflow_hidden()
+                    .style_with(move |s| {
+                        let c = corners();
+                        s.rounded_tl(c.top_left)
+                            .rounded_tr(c.top_right)
+                            .rounded_br(c.bottom_right)
+                            .rounded_bl(c.bottom_left)
+                    })
                     .pointer_events(PointerEvents::None)
                     .accessibility_elements_hidden(true)
                     .items_center()

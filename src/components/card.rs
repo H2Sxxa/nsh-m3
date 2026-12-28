@@ -165,7 +165,7 @@ pub fn Card(props: CardProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
                     .outline_color(|| theme().adaptive(|c| c.secondary))
             })
             .on_press(move || cx.emit(ButtonEvent::Press))
-            .child(ripple.layer(ink))
+            .child(ripple.layer_rounded(ink, corner_radius))
             .child(props.children);
         return ripple.attach(btn).into_element();
     }

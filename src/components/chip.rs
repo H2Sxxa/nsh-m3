@@ -235,7 +235,7 @@ pub fn Chip(props: ChipProps, cx: Scope<ChipEvent>) -> impl IntoElement {
         })
         .active(move |s| s.rounded(pressed_radius))
         .on_press(move || cx.emit(ChipEvent::Press))
-        .child(ripple.layer(ink))
+        .child(ripple.layer_rounded(ink, radius))
         .child(
             // Wrap slots in a plain view so NSH does not forward them to nsh_base::Button.
             view()

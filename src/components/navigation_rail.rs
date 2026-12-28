@@ -651,7 +651,9 @@ pub fn NavigationRailItem(
                 .outline_color(|| theme().adaptive(|c| c.primary))
         })
         .on_press(move || cx.emit(ButtonEvent::Press))
-        .child(dynamic(move || expanded().then(|| ripple.layer(fg))))
+        .child(dynamic(move || {
+            expanded().then(|| ripple.layer_rounded(fg, || px(28.0)))
+        }))
         .child(
             view()
                 .relative()

@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::interaction::state_layer;
 use crate::theme::{ColorRole, MotionToken, ShapeToken, TypographyToken, design, theme};
-use nsh_core::{prelude::*, time::Instant};
+use nsh_core::{PanActivation, prelude::*, time::Instant};
 
 /// Layout strategy of a Material 3 [`Carousel`].
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PropEnum)]
@@ -32,6 +32,7 @@ struct CarouselContext {
     /// Continuous scroll position in item-index units (`0.0 ..= (count - 1)`).
     position: Signal<f32>,
     item_count: Rc<std::cell::Cell<usize>>,
+    item_count_signal: Signal<usize>,
     snap_to: Rc<dyn Fn(f32)>,
 }
 
@@ -234,6 +235,7 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
     let init_pos = props.active_index.get_untracked().unwrap_or(0) as f32;
     let position = signal(init_pos);
     let item_count = Rc::new(std::cell::Cell::new(0usize));
+    let item_count_signal = signal(0usize);
     let viewport_w = signal(600.0_f32);
     let drag = stored(DragState::default());
 
@@ -305,6 +307,7 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
         viewport_w,
         position,
         item_count: Rc::clone(&item_count),
+        item_count_signal,
         snap_to: Rc::clone(&animate_to),
     });
 
@@ -391,13 +394,10 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
                 viewport_w.set(b.size.width.0);
             }
         })
-        // Claim horizontal drags natively; keep clicks free for inner CarouselItem tap-to-focus.
-        .claim_touches(TouchClaim::on_move().ask(move |request: &ClaimRequest| {
-            let d = request.event.gesture.delta;
-            if d.x.0.abs() > d.y.0.abs() && d.x.0.abs() > 4.0 {
-                request.claim();
-            }
-        }))
+        // Use platform-native horizontal pan activation so outer vertical scroll views
+        // (especially on Android/iOS) yield immediately to horizontal swipes while keeping
+        // taps free for inner CarouselItem tap-to-focus.
+        .claim_touches(TouchClaim::on_pan(PanActivation::horizontal(px(8.0), px(12.0))))
         .keep_touches(true)
         .on_responder_grant({
             let spring_gen = Arc::clone(&spring_gen);
@@ -461,14 +461,25 @@ pub fn CarouselItem(props: CarouselItemProps) -> impl IntoElement {
         .map(|c| {
             let idx = c.item_count.get();
             c.item_count.set(idx + 1);
+            let count_cell = Rc::clone(&c.item_count);
+            let count_sig = c.item_count_signal;
+            effect(move || {
+                let total = count_cell.get();
+                untracked(|| {
+                    if count_sig.get_untracked() != total {
+                        count_sig.set(total);
+                    }
+                });
+            });
+            let count_cell = Rc::clone(&c.item_count);
+            cleanup(move || {
+                let next = count_cell.get().saturating_sub(1);
+                count_cell.set(next);
+                count_sig.try_set(next);
+            });
             idx
         })
         .unwrap_or(0);
-    if let Some(count) = ctx.as_ref().map(|c| Rc::clone(&c.item_count)) {
-        cleanup(move || {
-            count.set(count.get().saturating_sub(1));
-        });
-    }
 
     let ctx_geom = ctx.clone();
     let geom = move || -> (f32, f32, f32) {
@@ -477,7 +488,7 @@ pub fn CarouselItem(props: CarouselItemProps) -> impl IntoElement {
         };
         layout_item(
             my_index,
-            c.item_count.get(),
+            c.item_count_signal.get().max(c.item_count.get()),
             c.position.get(),
             c.variant.get(),
             c.viewport_w.get(),

@@ -457,64 +457,122 @@ fn draw_slider(
                 );
             } else if is_centered {
                 let x_mid = width * 0.5;
-                // Left and right inactive halves around the handle gap
+                let center_half = HANDLE_GAP * 0.5;
                 let left_end = (x_end - gap).max(0.0);
-                p = fill_rounded_box(
-                    p,
-                    0.0,
-                    ty,
-                    left_end,
-                    track_h,
-                    Corners {
-                        top_left: outer,
-                        bottom_left: outer,
-                        top_right: inner,
-                        bottom_right: inner,
-                    },
-                    colors.track,
-                );
                 let right_x0 = (x_end + gap).min(width);
-                p = fill_rounded_box(
-                    p,
-                    right_x0,
-                    ty,
-                    width - right_x0,
-                    track_h,
-                    Corners {
-                        top_left: inner,
-                        bottom_left: inner,
-                        top_right: outer,
-                        bottom_right: outer,
-                    },
-                    colors.track,
-                );
-                // Active segment extending from center toward handle
                 if x_end > x_mid {
-                    let act_x1 = (x_end - gap).max(x_mid);
-                    if act_x1 > x_mid + 0.5 {
-                        p = fill_rounded_box(
-                            p,
-                            x_mid,
-                            ty,
-                            act_x1 - x_mid,
-                            track_h,
-                            Corners::all(inner),
-                            colors.active,
-                        );
-                    }
-                } else if x_end < x_mid {
-                    let act_x0 = (x_end + gap).min(x_mid);
-                    if x_mid > act_x0 + 0.5 {
+                    let left_inactive_end = (x_mid - center_half).min(left_end).max(0.0);
+                    p = fill_rounded_box(
+                        p,
+                        0.0,
+                        ty,
+                        left_inactive_end,
+                        track_h,
+                        Corners {
+                            top_left: outer,
+                            bottom_left: outer,
+                            top_right: inner,
+                            bottom_right: inner,
+                        },
+                        colors.track,
+                    );
+                    let act_x0 = x_mid + center_half;
+                    if left_end > act_x0 + 0.5 {
                         p = fill_rounded_box(
                             p,
                             act_x0,
                             ty,
-                            x_mid - act_x0,
+                            left_end - act_x0,
                             track_h,
                             Corners::all(inner),
                             colors.active,
                         );
                     }
+                    p = fill_rounded_box(
+                        p,
+                        right_x0,
+                        ty,
+                        width - right_x0,
+                        track_h,
+                        Corners {
+                            top_left: inner,
+                            bottom_left: inner,
+                            top_right: outer,
+                            bottom_right: outer,
+                        },
+                        colors.track,
+                    );
+                } else if x_end < x_mid {
+                    p = fill_rounded_box(
+                        p,
+                        0.0,
+                        ty,
+                        left_end,
+                        track_h,
+                        Corners {
+                            top_left: outer,
+                            bottom_left: outer,
+                            top_right: inner,
+                            bottom_right: inner,
+                        },
+                        colors.track,
+                    );
+                    let act_x1 = x_mid - center_half;
+                    if act_x1 > right_x0 + 0.5 {
+                        p = fill_rounded_box(
+                            p,
+                            right_x0,
+                            ty,
+                            act_x1 - right_x0,
+                            track_h,
+                            Corners::all(inner),
+                            colors.active,
+                        );
+                    }
+                    let right_inactive_x0 = (x_mid + center_half).max(right_x0).min(width);
+                    p = fill_rounded_box(
+                        p,
+                        right_inactive_x0,
+                        ty,
+                        width - right_inactive_x0,
+                        track_h,
+                        Corners {
+                            top_left: inner,
+                            bottom_left: inner,
+                            top_right: outer,
+                            bottom_right: outer,
+                        },
+                        colors.track,
+                    );
+                } else {
+                    p = fill_rounded_box(
+                        p,
+                        0.0,
+                        ty,
+                        left_end,
+                        track_h,
+                        Corners {
+                            top_left: outer,
+                            bottom_left: outer,
+                            top_right: inner,
+                            bottom_right: inner,
+                        },
+                        colors.track,
+                    );
+                    p = fill_rounded_box(
+                        p,
+                        right_x0,
+                        ty,
+                        width - right_x0,
+                        track_h,
+                        Corners {
+                            top_left: inner,
+                            bottom_left: inner,
+                            top_right: outer,
+                            bottom_right: outer,
+                        },
+                        colors.track,
+                    );
                 }
                 // Stop dots at both ends when not covered by the handle
                 if !ticks {
@@ -598,7 +656,9 @@ fn draw_slider(
                             + frac * (width - STOP_DOT_RADIUS * 4.0).max(0.0);
                         let near_handle = (tx - x_end).abs() < gap + 3.0
                             || (is_range && (tx - x_start).abs() < gap + 3.0);
-                        if near_handle {
+                        let near_center = is_centered
+                            && (tx - width * 0.5).abs() < HANDLE_GAP * 0.5 + STOP_DOT_RADIUS;
+                        if near_handle || near_center {
                             continue;
                         }
                         let is_active = if is_range {
@@ -682,62 +742,122 @@ fn draw_slider(
                 );
             } else if is_centered {
                 let y_mid = height * 0.5;
+                let center_half = HANDLE_GAP * 0.5;
                 let top_h = (y_end - gap).max(0.0);
-                p = fill_rounded_box(
-                    p,
-                    tx,
-                    0.0,
-                    track_w,
-                    top_h,
-                    Corners {
-                        top_left: outer,
-                        top_right: outer,
-                        bottom_left: inner,
-                        bottom_right: inner,
-                    },
-                    colors.track,
-                );
                 let bot_y0 = (y_end + gap).min(height);
-                p = fill_rounded_box(
-                    p,
-                    tx,
-                    bot_y0,
-                    track_w,
-                    height - bot_y0,
-                    Corners {
-                        top_left: inner,
-                        top_right: inner,
-                        bottom_left: outer,
-                        bottom_right: outer,
-                    },
-                    colors.track,
-                );
                 if y_end < y_mid {
-                    let act_y0 = (y_end + gap).min(y_mid);
-                    if y_mid > act_y0 + 0.5 {
+                    p = fill_rounded_box(
+                        p,
+                        tx,
+                        0.0,
+                        track_w,
+                        top_h,
+                        Corners {
+                            top_left: outer,
+                            top_right: outer,
+                            bottom_left: inner,
+                            bottom_right: inner,
+                        },
+                        colors.track,
+                    );
+                    let act_y1 = y_mid - center_half;
+                    if act_y1 > bot_y0 + 0.5 {
+                        p = fill_rounded_box(
+                            p,
+                            tx,
+                            bot_y0,
+                            track_w,
+                            act_y1 - bot_y0,
+                            Corners::all(inner),
+                            colors.active,
+                        );
+                    }
+                    let bot_inactive_y0 = (y_mid + center_half).max(bot_y0).min(height);
+                    p = fill_rounded_box(
+                        p,
+                        tx,
+                        bot_inactive_y0,
+                        track_w,
+                        height - bot_inactive_y0,
+                        Corners {
+                            top_left: inner,
+                            top_right: inner,
+                            bottom_left: outer,
+                            bottom_right: outer,
+                        },
+                        colors.track,
+                    );
+                } else if y_end > y_mid {
+                    let top_inactive_h = (y_mid - center_half).min(top_h).max(0.0);
+                    p = fill_rounded_box(
+                        p,
+                        tx,
+                        0.0,
+                        track_w,
+                        top_inactive_h,
+                        Corners {
+                            top_left: outer,
+                            top_right: outer,
+                            bottom_left: inner,
+                            bottom_right: inner,
+                        },
+                        colors.track,
+                    );
+                    let act_y0 = y_mid + center_half;
+                    if top_h > act_y0 + 0.5 {
                         p = fill_rounded_box(
                             p,
                             tx,
                             act_y0,
                             track_w,
-                            y_mid - act_y0,
+                            top_h - act_y0,
                             Corners::all(inner),
                             colors.active,
                         );
                     }
-                } else if y_end > y_mid {
-                    let act_y1 = (y_end - gap).max(y_mid);
-                    if act_y1 > y_mid + 0.5 {
-                        p = fill_rounded_box(
-                            p,
-                            tx,
-                            y_mid,
-                            track_w,
-                            act_y1 - y_mid,
-                            Corners::all(inner),
-                            colors.active,
-                        );
-                    }
+                    p = fill_rounded_box(
+                        p,
+                        tx,
+                        bot_y0,
+                        track_w,
+                        height - bot_y0,
+                        Corners {
+                            top_left: inner,
+                            top_right: inner,
+                            bottom_left: outer,
+                            bottom_right: outer,
+                        },
+                        colors.track,
+                    );
+                } else {
+                    p = fill_rounded_box(
+                        p,
+                        tx,
+                        0.0,
+                        track_w,
+                        top_h,
+                        Corners {
+                            top_left: outer,
+                            top_right: outer,
+                            bottom_left: inner,
+                            bottom_right: inner,
+                        },
+                        colors.track,
+                    );
+                    p = fill_rounded_box(
+                        p,
+                        tx,
+                        bot_y0,
+                        track_w,
+                        height - bot_y0,
+                        Corners {
+                            top_left: inner,
+                            top_right: inner,
+                            bottom_left: outer,
+                            bottom_right: outer,
+                        },
+                        colors.track,
+                    );
                 }
             } else {
                 // Top inactive (0 .. y_end - gap)

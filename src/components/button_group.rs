@@ -96,6 +96,7 @@ pub(crate) struct ButtonGroupContext {
     pub(crate) variant: Prop<ButtonGroupVariant>,
     pub(crate) size: Prop<ButtonSize>,
     pub(crate) count: Rc<Cell<usize>>,
+    pub(crate) count_signal: Signal<usize>,
     /// `(index, layout_width)` of the currently pressed item in this group.
     pub(crate) pressed: Signal<Option<(usize, f32)>>,
 }
@@ -147,8 +148,23 @@ pub(crate) fn use_button_group_squeeze(
     group.count.set(my_index + 1);
     {
         let count = Rc::clone(&group.count);
+        let count_sig = group.count_signal;
+        effect(move || {
+            let total = count.get();
+            untracked(|| {
+                if count_sig.get_untracked() != total {
+                    count_sig.set(total);
+                }
+            });
+        });
+    }
+    {
+        let count = Rc::clone(&group.count);
+        let count_sig = group.count_signal;
         cleanup(move || {
-            count.set(count.get().saturating_sub(1));
+            let next = count.get().saturating_sub(1);
+            count.set(next);
+            count_sig.try_set(next);
         });
     }
 
@@ -281,11 +297,13 @@ pub struct ButtonGroupProps {
 #[component]
 pub fn ButtonGroup(props: ButtonGroupProps) -> impl IntoElement {
     let count = Rc::new(Cell::new(0usize));
+    let count_signal = signal(0usize);
     let pressed = signal(None::<(usize, f32)>);
     provide_context(ButtonGroupContext {
         variant: props.variant,
         size: props.size,
         count,
+        count_signal,
         pressed,
     });
 
@@ -325,7 +343,7 @@ pub fn ButtonGroupItem(props: ButtonGroupItemProps, cx: Scope<ButtonEvent>) -> i
 
     let group_variant = squeeze.as_ref().map(|s| s.group.variant);
     let group_size = squeeze.as_ref().map(|s| s.group.size);
-    let corner_count = squeeze.as_ref().map(|s| Rc::clone(&s.group.count));
+    let corner_count = squeeze.as_ref().map(|s| s.group.count_signal);
     let my_index = squeeze.as_ref().map(|s| s.my_index).unwrap_or(0);
 
     let is_connected = move || {
@@ -367,7 +385,7 @@ pub fn ButtonGroupItem(props: ButtonGroupItemProps, cx: Scope<ButtonEvent>) -> i
             return (half, half);
         }
         let inner = m.inner_radius.min(half);
-        let total = corner_count.as_ref().map(|c| c.get()).unwrap_or(1).max(1);
+        let total = corner_count.map(|c| c.get()).unwrap_or(1).max(1);
         let left_r = if my_index == 0 { half } else { inner };
         let right_r = if my_index + 1 >= total { half } else { inner };
         (left_r, right_r)
@@ -431,7 +449,15 @@ pub fn ButtonGroupItem(props: ButtonGroupItemProps, cx: Scope<ButtonEvent>) -> i
             }
             cx.emit(ButtonEvent::Press);
         })
-        .child(ripple.layer(fg));
+        .child(ripple.layer_corners(fg, move || {
+            let (l, r) = corner_radii();
+            Corners {
+                top_left: px(l),
+                bottom_left: px(l),
+                top_right: px(r),
+                bottom_right: px(r),
+            }
+        }));
 
     let mut inner = view()
         .flex_row()

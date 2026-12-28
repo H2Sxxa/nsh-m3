@@ -20,6 +20,7 @@ pub enum ListVariant {
 struct ListContext {
     variant: Prop<ListVariant>,
     count: Rc<Cell<usize>>,
+    count_signal: Signal<usize>,
 }
 
 /// Properties for [`List`].
@@ -36,9 +37,11 @@ pub struct ListProps {
 #[component]
 pub fn List(props: ListProps) -> impl IntoElement {
     let count = Rc::new(Cell::new(0usize));
+    let count_signal = signal(0usize);
     provide_context(ListContext {
         variant: props.variant,
         count,
+        count_signal,
     });
 
     view()
@@ -85,12 +88,28 @@ pub fn ListItem(props: ListItemProps, cx: Scope<ButtonEvent>) -> impl IntoElemen
         .map(|c| {
             let idx = c.count.get();
             c.count.set(idx + 1);
+            let count_cell = Rc::clone(&c.count);
+            let count_sig = c.count_signal;
+            effect(move || {
+                let total = count_cell.get();
+                untracked(|| {
+                    if count_sig.get_untracked() != total {
+                        count_sig.set(total);
+                    }
+                });
+            });
+            let count_cell = Rc::clone(&c.count);
+            cleanup(move || {
+                let next = count_cell.get().saturating_sub(1);
+                count_cell.set(next);
+                count_sig.try_set(next);
+            });
             idx
         })
         .unwrap_or(0);
 
     let list_variant = ctx.as_ref().map(|c| c.variant);
-    let list_count = ctx.as_ref().map(|c| Rc::clone(&c.count));
+    let list_count = ctx.as_ref().map(|c| c.count_signal);
     let segmented = move || {
         list_variant
             .map(|v| v.get() == ListVariant::Segmented)
@@ -139,6 +158,23 @@ pub fn ListItem(props: ListItemProps, cx: Scope<ButtonEvent>) -> impl IntoElemen
         )
     });
 
+    let corner_radii = move || -> (f32, f32) {
+        if !segmented() {
+            return (0.0, 0.0);
+        }
+        let outer = design(|d| d.shapes.corner(ShapeToken::Large));
+        let inner = design(|d| d.shapes.corner(ShapeToken::ExtraSmall));
+        if props.selected.get() {
+            // M3E selected segmented list item morphs all 4 corners to large pill-card radius.
+            (outer, outer)
+        } else {
+            let total = list_count.map(|c| c.get()).unwrap_or(1).max(1);
+            let top_r = if my_index == 0 { outer } else { inner };
+            let bot_r = if my_index + 1 >= total { outer } else { inner };
+            (top_r, bot_r)
+        }
+    };
+
     let button = nsh_base::button()
         .disabled(move || props.disabled.get() || !props.interactive.get())
         .selected(props.selected)
@@ -160,20 +196,8 @@ pub fn ListItem(props: ListItemProps, cx: Scope<ButtonEvent>) -> impl IntoElemen
         .bg(bg)
         .text_color(fg)
         .style_with(move |s| {
-            if !segmented() {
-                return s.rounded_t(px(0.0)).rounded_b(px(0.0));
-            }
-            let outer = design(|d| d.shapes.corner(ShapeToken::Large));
-            let inner = design(|d| d.shapes.corner(ShapeToken::ExtraSmall));
-            if props.selected.get() {
-                // M3E selected segmented list item morphs all 4 corners to large pill-card radius.
-                s.rounded_t(px(outer)).rounded_b(px(outer))
-            } else {
-                let total = list_count.as_ref().map(|c| c.get()).unwrap_or(1).max(1);
-                let top_r = if my_index == 0 { outer } else { inner };
-                let bot_r = if my_index + 1 >= total { outer } else { inner };
-                s.rounded_t(px(top_r)).rounded_b(px(bot_r))
-            }
+            let (top_r, bot_r) = corner_radii();
+            s.rounded_t(px(top_r)).rounded_b(px(bot_r))
         })
         .app_class("transition-[colors,border-radius]")
         .ease_spring(MotionToken::FastSpatial.spring())
@@ -200,7 +224,15 @@ pub fn ListItem(props: ListItemProps, cx: Scope<ButtonEvent>) -> impl IntoElemen
                 .outline_color(|| theme().adaptive(|c| c.primary))
         })
         .on_press(move || cx.emit(ButtonEvent::Press))
-        .child(ripple.layer(fg))
+        .child(ripple.layer_corners(fg, move || {
+            let (top_r, bot_r) = corner_radii();
+            Corners {
+                top_left: px(top_r),
+                top_right: px(top_r),
+                bottom_left: px(bot_r),
+                bottom_right: px(bot_r),
+            }
+        }))
         .child(
             // Keep leading/trailing slots inside a plain view so NSH does not forward them to nsh_base::Button.
             view()

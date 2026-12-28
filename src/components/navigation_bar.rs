@@ -241,7 +241,7 @@ pub fn NavigationBarItem(
                         .overflow_hidden()
                         .child(make_indicator())
                         .child(make_state_layer())
-                        .child(ripple.layer(icon_fg))
+                        .child(ripple.layer_rounded(icon_fg, || px(9999.0)))
                         .child(
                             view()
                                 .relative()

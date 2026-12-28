@@ -181,7 +181,7 @@ pub fn Submenu(props: SubmenuProps, cx: Scope<SubmenuEvent>) -> impl IntoElement
             cx.emit(SubmenuEvent::OpenChange(*open, *reason));
         })
         .trigger(trigger)
-        .child(props.children)
+        .child(view().flex_col().w_full().gap(px(2.0)).child(props.children))
 }
 
 /// Properties for [`ContextMenu`], a right-click / long-press Material 3 menu.
@@ -265,7 +265,13 @@ pub fn ContextMenu(props: ContextMenuProps, cx: Scope<MenuEvent>) -> impl IntoEl
         .on_close(move || cx.emit(MenuEvent::Close))
         .on_cancel(move || cx.emit(MenuEvent::Cancel))
         .trigger(props.trigger.place(|slot| slot))
-        .child(props.children)
+        .child(
+            view()
+                .flex_col()
+                .w_full()
+                .gap(move || px(if grouped.get() { 4.0 } else { 2.0 }))
+                .child(props.children),
+        )
 }
 
 /// Properties for [`MenuDivider`].
@@ -307,7 +313,6 @@ fn apply_menu_surface_style(
         return style
             .min_w(px(140.0))
             .max_w(px(280.0))
-            .gap(px(4.0))
             .flex_col()
             .bg(AdaptiveColor::TRANSPARENT)
             .transition_all()
@@ -327,14 +332,10 @@ fn apply_menu_surface_style(
             .max_w(px(280.0))
             .px(px(4.0))
             .py(px(6.0))
-            .gap(px(2.0))
             .flex_col()
             .rounded(px(radius))
             .bg(bg)
             .text_color(fg)
-            .outline(px(1.0))
-            .outline_offset(px(-1.0))
-            .outline_color(palette.adaptive(|c| c.outline_variant).opacity(0.45))
             .transition_all()
             .ease_spring(MotionToken::FastSpatial.spring()),
         shadow,
@@ -421,7 +422,13 @@ pub fn Menu(props: MenuProps, cx: Scope<MenuEvent>) -> impl IntoElement {
         .on_open(move || cx.emit(MenuEvent::Open))
         .on_close(move || cx.emit(MenuEvent::Close))
         .on_cancel(move || cx.emit(MenuEvent::Cancel))
-        .child(props.children)
+        .child(
+            view()
+                .flex_col()
+                .w_full()
+                .gap(move || px(if grouped.get() { 4.0 } else { 2.0 }))
+                .child(props.children),
+        )
 }
 
 fn icon_slot(slot: Prop<Option<Slot>>) -> impl IntoElement {
@@ -581,10 +588,7 @@ pub fn MenuGroup(props: MenuGroupProps) -> impl IntoElement {
                     .py(px(6.0))
                     .rounded(px(radius))
                     .bg(bg)
-                    .text_color(fg)
-                    .outline(px(1.0))
-                    .outline_offset(px(-1.0))
-                    .outline_color(palette.adaptive(|c| c.outline_variant).opacity(0.45)),
+                    .text_color(fg),
                 shadow,
             )
         })
