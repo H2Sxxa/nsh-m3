@@ -33,6 +33,9 @@ pub struct ToolbarProps {
     /// Axis for floating toolbars (`horizontal` by default).
     #[prop(default = Axis::Horizontal)]
     pub axis: Prop<Axis>,
+    /// Cross-axis thickness in logical pixels (height for horizontal, width for vertical).
+    /// Defaults to the M3 Expressive `64`dp spec; pass a smaller value (e.g. `42`) for compact desktop toolbars.
+    pub size: Prop<Option<f32>>,
     /// Collapse / hide the toolbar smoothly with a spring slide & fade (for scroll-hide).
     #[prop(default)]
     pub collapsed: Prop<bool>,
@@ -83,23 +86,27 @@ pub fn Toolbar(props: ToolbarProps) -> impl IntoElement {
         .text_color(fg)
         .transition_colors()
         .ease_spring(MotionToken::DefaultEffects.spring())
-        .style_with(move |s| match props.variant.get() {
-            ToolbarVariant::Floating => {
-                let s = s.rounded_full().p(px(8.0)).gap(px(4.0)).items_center();
-                match props.axis.get() {
-                    Axis::Horizontal => s.flex_row().min_h(px(64.0)),
-                    Axis::Vertical => s.flex_col().min_w(px(64.0)),
+        .style_with(move |s| {
+            let thickness = props.size.get().filter(|v| v.is_finite() && *v > 0.0).unwrap_or(64.0);
+            let pad = (thickness * 0.125).round().clamp(4.0, 8.0);
+            match props.variant.get() {
+                ToolbarVariant::Floating => {
+                    let s = s.rounded_full().p(px(pad)).gap(px(4.0)).items_center();
+                    match props.axis.get() {
+                        Axis::Horizontal => s.flex_row().min_h(px(thickness)),
+                        Axis::Vertical => s.flex_col().min_w(px(thickness)),
+                    }
                 }
+                ToolbarVariant::Docked => s
+                    .w_full()
+                    .min_h(px(thickness))
+                    .px(px((pad * 2.0).clamp(8.0, 16.0)))
+                    .py(px(pad))
+                    .flex_row()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(8.0)),
             }
-            ToolbarVariant::Docked => s
-                .w_full()
-                .min_h(px(64.0))
-                .px(px(16.0))
-                .py(px(8.0))
-                .flex_row()
-                .items_center()
-                .justify_between()
-                .gap(px(8.0)),
         })
         .state_inline_style(move || match props.variant.get() {
             ToolbarVariant::Floating => Elevation::Level3.surface_style(),
