@@ -163,13 +163,19 @@ impl JsValue for TextStyle {
 }
 
 impl TextStyle {
-    /// Apply this typography role's metrics onto an existing [`StyleRefinement`].
-    pub(crate) fn apply(&self, mut style: StyleRefinement) -> StyleRefinement {
-        style = style
+    /// Apply this typography role's size/weight/tracking metrics without pinning `font_family`
+    /// (for non-reactive `FnOnce` part-style setters so `font_family` still inherits reactively from `ThemeProvider`).
+    pub(crate) fn apply_metrics(&self, style: StyleRefinement) -> StyleRefinement {
+        style
             .text_size(px(self.font_size))
             .line_height(px(self.line_height))
             .font_weight(FontWeight(self.font_weight))
-            .letter_spacing(px(self.letter_spacing));
+            .letter_spacing(px(self.letter_spacing))
+    }
+
+    /// Apply this typography role's metrics onto an existing [`StyleRefinement`].
+    pub(crate) fn apply(&self, mut style: StyleRefinement) -> StyleRefinement {
+        style = self.apply_metrics(style);
         if let Some(family) = &self.font_family {
             style = style.font_family(family.clone());
         }

@@ -281,7 +281,7 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
                 .placeholder_color(Hsla::from(placeholder_c))
                 .caret_color(Hsla::from(caret_c));
             let s = if has_label() { s.pt(px(18.0)) } else { s };
-            typo.apply(s)
+            typo.apply_metrics(s)
         })
         .prefix(props.leading_icon.place(move |slot| {
             slot.size(move || px(if is_compact() { 18.0 } else { 24.0 }))
@@ -374,7 +374,7 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
         )
         .item_style(|s| {
             let typo = design(|d| d.text_style(TypographyToken::LabelLarge));
-            typo.apply(
+            typo.apply_metrics(
                 s.w_full()
                     .min_h(px(44.0))
                     .px(px(12.0))
