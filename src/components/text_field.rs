@@ -259,17 +259,34 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
     });
 
     let metrics = move || FieldMetrics::resolve(props.size.get());
+    let corner_radius = move || {
+        design(|d| {
+            d.shapes
+                .corner(props.shape.get().unwrap_or(ShapeToken::Medium))
+        })
+    };
+    const NOTCH_GAP: f32 = 6.0;
+    // Keep the floated label clear of larger M3E corner arcs so left and right notch gaps stay symmetric.
+    let outlined_floated_x = move || {
+        let m = metrics();
+        m.px.max(corner_radius() + NOTCH_GAP + 1.0)
+    };
 
     // Filled: label glides from centered inside the inner content column up to top (y=0).
     let filled_rest_y = animated_value(11.0);
     // Outlined: floated rides up by -height/2 so its midpoint sits cleanly at y=0 inside the physical outline notch.
     let outlined_float_y = animated_value(-28.0);
-    let outlined_lead_offset = animated_value(-36.0);
+    let outlined_x_shift = animated_value(0.0);
     effect(move || {
         let m = metrics();
+        let rest_x = if has_leading() {
+            m.px + m.icon + m.gap
+        } else {
+            m.px
+        };
         filled_rest_y.set(((m.inner_min_h - 18.0) * 0.5).max(2.0));
         outlined_float_y.set(-m.height * 0.5);
-        outlined_lead_offset.set(-(m.icon + m.gap));
+        outlined_x_shift.set(outlined_floated_x() - rest_x);
     });
 
     let filled_label_y = float_progress
@@ -283,8 +300,7 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
         label_half_shrink.set(label_width.get() * 0.125);
     });
     let filled_label_x = float_progress.mul(&label_half_shrink).mul(-1.0);
-    let outlined_lead_shift = float_progress.mul(&outlined_lead_offset);
-    let outlined_label_x_lead = outlined_lead_shift.add(&filled_label_x);
+    let outlined_label_x = float_progress.mul(&outlined_x_shift).add(&filled_label_x);
 
     let accent_color = move || {
         if props.disabled.get() {
@@ -349,13 +365,9 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                 }
             });
         // IMPORTANT: translate MUST precede scale so scale(0.75) does not shrink translateX/Y.
-        let node = if lead {
-            node.bind_translate_x(&outlined_label_x_lead)
-        } else {
-            node.bind_translate_x(&filled_label_x)
-        };
         Some(
-            node.bind_translate_y(&outlined_label_y)
+            node.bind_translate_x(&outlined_label_x)
+                .bind_translate_y(&outlined_label_y)
                 .bind_transform(TransformKind::Scale, &label_scale)
                 .child(
                     text(label)
@@ -394,17 +406,13 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                 } else {
                     scheme.outline
                 };
-                let radius = design(|d| {
-                    d.shapes
-                        .corner(props.shape.get().unwrap_or(ShapeToken::Medium))
-                });
+                let radius = corner_radius();
                 let lw = label_width.get();
                 let notch = if props.label.get().is_some() && lw > 0.0 {
-                    // Floated label left edge is at x=m.px with scale=0.75 (origin x=0);
-                    // symmetric 6px gap on both left and right edges.
-                    let pad_x = metrics().px;
-                    const GAP: f32 = 6.0;
-                    Some((pad_x - GAP, pad_x + lw * 0.75 + GAP))
+                    // Floated label left edge is at x=outlined_floated_x() with scale=0.75;
+                    // symmetric NOTCH_GAP on both left and right edges.
+                    let pad_x = outlined_floated_x();
+                    Some((pad_x - NOTCH_GAP, pad_x + lw * 0.75 + NOTCH_GAP))
                 } else {
                     None
                 };
