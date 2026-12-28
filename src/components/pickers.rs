@@ -627,9 +627,8 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
                                     .size(px(40.0))
                                     .rounded_full()
                                     .pointer_events(PointerEvents::None)
-                                    .outline(px(1.0))
-                                    .outline_offset(px(-1.0))
-                                    .outline_color(|| theme().adaptive(|c| c.primary)),
+                                    .border_1()
+                                    .border_color(|| theme().adaptive(|c| c.primary)),
                             )
                         })
                         .child(

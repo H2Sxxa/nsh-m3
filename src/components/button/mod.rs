@@ -277,13 +277,17 @@ fn surface(
         .app_class("disabled:opacity-40 transition-[colors,border-radius,opacity,shadow]")
         .style_with(move |style| {
             let appearance = appearance.get();
-            if appearance.variant == Outlined && selected.get() != Some(true) {
+            if appearance.variant == Outlined {
+                let color = if selected.get() == Some(true) {
+                    AdaptiveColor::TRANSPARENT
+                } else {
+                    theme().adaptive(|c| c.outline)
+                };
                 style
-                    .outline(px(appearance.metrics.outline))
-                    .outline_offset(px(-appearance.metrics.outline))
-                    .outline_color(move || theme().adaptive(|c| c.outline))
+                    .border(px(appearance.metrics.outline))
+                    .border_color(color)
             } else {
-                style.outline_none()
+                style.border(px(0.0)).border_color(AdaptiveColor::TRANSPARENT)
             }
         })
         .focus_visible(|style| {
@@ -445,7 +449,15 @@ pub fn Button(props: ButtonProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
             let label = props.label.get();
             (!label.is_empty()).then_some(label)
         })
-        .px(move || px(appearance.get().metrics.padding))
+        .px(move || {
+            let app = appearance.get();
+            let inset = if app.variant == ButtonVariant::Outlined {
+                app.metrics.outline
+            } else {
+                0.0
+            };
+            px((app.metrics.padding - inset).max(0.0))
+        })
         .child(content)
 }
 

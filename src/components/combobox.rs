@@ -358,9 +358,8 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
                     .overflow_hidden()
                     .bg(palette.adaptive(|c| c.surface_container))
                     .text_color(palette.adaptive(|c| c.on_surface))
-                    .outline(px(1.0))
-                    .outline_offset(px(-1.0))
-                    .outline_color(palette.adaptive(|c| c.outline_variant).opacity(0.45))
+                    .border_1()
+                    .border_color(palette.adaptive(|c| c.outline_variant).opacity(0.45))
                     .transition_all()
                     .ease_spring(MotionToken::FastSpatial.spring()),
                 shadow,
