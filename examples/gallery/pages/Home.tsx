@@ -212,7 +212,7 @@ export function HomePage(props: HomePageProps) {
               <Text style={M3.typography("titleMediumEmphasized")}>Google Sans Flex</Text>
               <Icon source={outlined.TITLE} size={20} color="primary" />
             </View>
-            <View class="bg-m3-surface-container-low" style={{ padding: 14, borderRadius: 14, gap: 4 }}>
+            <View class="bg-m3-surface-container-low transition-colors" style={{ padding: 14, borderRadius: 14, gap: 4 }}>
               <Text
                 style={{
                   ...M3.typography("headlineSmallEmphasized"),

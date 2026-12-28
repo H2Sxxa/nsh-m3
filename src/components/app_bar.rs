@@ -158,8 +158,8 @@ pub fn AppBar(props: AppBarProps) -> impl IntoElement {
         .flex_col()
         .flex_shrink_0()
         .w_full()
-        .transition_all()
-        .ease_spring(MotionToken::DefaultSpatial.spring())
+        .transition_colors()
+        .ease_spring(MotionToken::DefaultEffects.spring())
         .bg(bg)
         .text_color(fg)
         .child(

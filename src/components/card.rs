@@ -70,9 +70,8 @@ pub fn Card(props: CardProps) -> impl IntoElement {
                 })
         })
         .text_color(|| theme().adaptive(|c| c.on_surface))
-        .outline(px(1.0))
-        .outline_offset(px(-1.0))
-        .outline_color(move || {
+        .border(px(1.0))
+        .border_color(move || {
             if variant() == CardVariant::Outlined {
                 theme().adaptive(|c| c.outline_variant)
             } else {
