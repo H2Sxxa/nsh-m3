@@ -112,16 +112,18 @@ pub fn Card(props: CardProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
                 }
             })
             .style_with(move |s| {
-                if variant() == CardVariant::Outlined {
-                    let color = if props.disabled.get() {
+                let color = if variant() == CardVariant::Outlined {
+                    if props.disabled.get() {
                         theme().adaptive(|c| c.outline).opacity(0.12)
                     } else {
                         theme().adaptive(|c| c.outline_variant)
-                    };
-                    s.border(px(1.0)).border_color(color)
+                    }
                 } else {
-                    s
-                }
+                    AdaptiveColor::TRANSPARENT
+                };
+                s.outline(px(1.0))
+                    .outline_offset(px(-1.0))
+                    .outline_color(color)
             })
             .state_inline_style(move || {
                 let elev = if hovered.get() && !props.disabled.get() {
@@ -172,12 +174,13 @@ pub fn Card(props: CardProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
         .rounded(corner_radius)
         .bg(bg)
         .text_color(|| theme().adaptive(|c| c.on_surface))
-        .style_with(move |s| {
+        .outline(px(1.0))
+        .outline_offset(px(-1.0))
+        .outline_color(move || {
             if variant() == CardVariant::Outlined {
-                s.border(px(1.0))
-                    .border_color(theme().adaptive(|c| c.outline_variant))
+                theme().adaptive(|c| c.outline_variant)
             } else {
-                s
+                AdaptiveColor::TRANSPARENT
             }
         })
         .state_inline_style(move || rest_elevation().surface_style())
