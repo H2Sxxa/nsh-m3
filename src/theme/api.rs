@@ -194,6 +194,19 @@ impl M3 {
         }
     }
 
+    /// Material 3 Expressive spring phase for `sharedBounds` / `sharedElement` (`sharedTransition`).
+    /// Defaults to `defaultSpatial` when `token` is omitted.
+    pub fn shared_spring(token: Option<MotionToken>) -> LayoutSpringUpdatePhase {
+        let token = token.unwrap_or(MotionToken::DefaultSpatial);
+        let (stiffness, damping, mass) = token.physics();
+        LayoutSpringUpdatePhase {
+            r#type: LayoutSpringType::Spring,
+            stiffness,
+            damping,
+            mass,
+        }
+    }
+
     /// Generate an NSH theme without changing the app. Pass `accentColor()` as the seed to follow the OS.
     pub fn theme(options: Option<ThemeOptions>) -> M3Theme {
         let options = options.unwrap_or_default();
