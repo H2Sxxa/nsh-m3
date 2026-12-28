@@ -81,7 +81,11 @@ pub fn BottomSheet(props: BottomSheetProps, cx: Scope<SheetEvent>) -> impl IntoE
             let slide = animated_value(0.0);
             let drag_y = animated_value(0.0);
             let fade = animated_value(0.0);
-            let offset_y = slide.interpolate(&[0.0, 1.0], &[320.0, 0.0]).add(&drag_y);
+            let distance = animated_value(320.0);
+            let offset_y = slide
+                .interpolate(&[0.0, 1.0], &[1.0, 0.0])
+                .mul(&distance)
+                .add(&drag_y);
 
             effect(move || {
                 let open = props.open.get();
@@ -96,7 +100,7 @@ pub fn BottomSheet(props: BottomSheetProps, cx: Scope<SheetEvent>) -> impl IntoE
                         slide.spring(1.0, MotionToken::DefaultSpatial.spring());
                         fade.spring(1.0, MotionToken::DefaultEffects.spring());
                     } else {
-                        let exit = slide.spring(0.0, MotionToken::FastSpatial.spring());
+                        let exit = slide.spring(0.0, MotionToken::DefaultEffects.spring());
                         fade.spring(0.0, MotionToken::FastEffects.spring());
                         spawn(async move {
                             if exit.await && !props.open.get_untracked() {
@@ -125,7 +129,18 @@ pub fn BottomSheet(props: BottomSheetProps, cx: Scope<SheetEvent>) -> impl IntoE
                 .text_color(|| theme().adaptive(|c| c.on_surface))
                 .state_inline_style(|| Elevation::Level1.surface_style())
                 .bind_translate_y(&offset_y)
-                .on_layout(move |_: &Bounds<Points>| mounted.set(true))
+                .on_layout(move |bounds: &Bounds<Points>| {
+                    let visible_h = if is_modal {
+                        (bounds.size.height.0 - BOTTOM_SHEET_SKIRT).max(160.0)
+                    } else {
+                        bounds.size.height.0.max(160.0)
+                    };
+                    // Slide slightly past the laid-out height so the top edge clears the viewport cleanly on dismiss.
+                    distance.set(visible_h + 24.0);
+                    if !mounted.get_untracked() {
+                        mounted.set(true);
+                    }
+                })
                 // Pull-down gesture on the sheet/handle to dismiss with rubber-band resistance.
                 .claim_touches(TouchClaim::on_move().ask(|req: &ClaimRequest| {
                     let d = req.event.gesture.delta;
@@ -274,7 +289,7 @@ pub fn SideSheet(props: SideSheetProps, cx: Scope<SheetEvent>) -> impl IntoEleme
                         slide.spring(1.0, MotionToken::DefaultSpatial.spring());
                         fade.spring(1.0, MotionToken::DefaultEffects.spring());
                     } else {
-                        let exit = slide.spring(0.0, MotionToken::FastSpatial.spring());
+                        let exit = slide.spring(0.0, MotionToken::DefaultEffects.spring());
                         fade.spring(0.0, MotionToken::FastEffects.spring());
                         spawn(async move {
                             if exit.await && !props.open.get_untracked() {
