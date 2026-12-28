@@ -6,19 +6,17 @@ import {
 import { outlined } from "../../../src/icon/tsx";
 import { row, Section } from "../shared";
 
-export function PickersPage() {
+export function DatePickerPage() {
   const date = signal("2026-12-20");
   const dateMode = signal<DatePickerMode>("single");
-  const time = signal("09:30");
   const dateDialogOpen = signal(false);
-  const timeDialogOpen = signal(false);
 
   return (
     <>
       <Section
-        title="Dialog & Popover Pickers"
+        title="Dialog & Popover DatePicker"
         code={() =>
-          `<DatePickerPopover value="${date()}" trigger={<Button label="${date()}" />} />\n<TimePickerPopover value="${time()}" trigger={<Button label="${time()}" />} />\n<DatePickerDialog open={${dateDialogOpen()}} value="${date()}" />\n<TimePickerDialog open={${timeDialogOpen()}} value="${time()}" />`
+          `<DatePickerPopover value="${date()}" trigger={<Button label="${date()}" />} />\n<DatePickerDialog open={${dateDialogOpen()}} value="${date()}" />`
         }
       >
         <View style={{ ...row, gap: 12 }}>
@@ -34,26 +32,10 @@ export function PickersPage() {
               />
             }
           />
-          <TimePickerPopover
-            value={time()}
-            onChange={({ value }) => time.set(value)}
-            trigger={
-              <Button
-                label={`Time Popover: ${time()}`}
-                variant="tonal"
-                leadingIcon={<Icon source={outlined.SCHEDULE} size={18} />}
-              />
-            }
-          />
           <Button
             label="Date Dialog"
             variant="outlined"
             onPress={() => dateDialogOpen.set(true)}
-          />
-          <Button
-            label="Time Dialog"
-            variant="outlined"
-            onPress={() => timeDialogOpen.set(true)}
           />
         </View>
         <DatePickerDialog
@@ -62,12 +44,6 @@ export function PickersPage() {
           value={date()}
           onConfirm={({ value }) => date.set(value)}
           onDismiss={() => dateDialogOpen.set(false)}
-        />
-        <TimePickerDialog
-          open={timeDialogOpen()}
-          value={time()}
-          onConfirm={({ value }) => time.set(value)}
-          onDismiss={() => timeDialogOpen.set(false)}
         />
       </Section>
 
@@ -98,6 +74,47 @@ export function PickersPage() {
             onChange={({ value }) => date.set(value)}
           />
         </View>
+      </Section>
+    </>
+  );
+}
+
+export function TimePickerPage() {
+  const time = signal("09:30");
+  const timeDialogOpen = signal(false);
+
+  return (
+    <>
+      <Section
+        title="Dialog & Popover TimePicker"
+        code={() =>
+          `<TimePickerPopover value="${time()}" trigger={<Button label="${time()}" />} />\n<TimePickerDialog open={${timeDialogOpen()}} value="${time()}" />`
+        }
+      >
+        <View style={{ ...row, gap: 12 }}>
+          <TimePickerPopover
+            value={time()}
+            onChange={({ value }) => time.set(value)}
+            trigger={
+              <Button
+                label={`Time Popover: ${time()}`}
+                variant="tonal"
+                leadingIcon={<Icon source={outlined.SCHEDULE} size={18} />}
+              />
+            }
+          />
+          <Button
+            label="Time Dialog"
+            variant="outlined"
+            onPress={() => timeDialogOpen.set(true)}
+          />
+        </View>
+        <TimePickerDialog
+          open={timeDialogOpen()}
+          value={time()}
+          onConfirm={({ value }) => time.set(value)}
+          onDismiss={() => timeDialogOpen.set(false)}
+        />
       </Section>
 
       <Section

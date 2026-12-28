@@ -1,6 +1,6 @@
 import { signal, Text, View } from "nsh";
 import {
-  Button, Icon, IconButton, M3, Menu, MenuDivider, MenuItem,
+  Button, Icon, IconButton, M3, Menu, MenuDivider, MenuGroup, MenuItem,
 } from "nsh-m3";
 import { outlined } from "../../../src/icon/tsx";
 import { row, Section } from "../shared";
@@ -120,6 +120,91 @@ export function MenuPage() {
           <Text class="text-m3-on-surface-variant" style={M3.typography("bodyMedium")}>
             {() => `Sort: ${sortOrder()} · Lines: ${showLineNumbers() ? "on" : "off"} · Wrap: ${wordWrap() ? "on" : "off"}`}
           </Text>
+        </View>
+      </Section>
+
+      <Section
+        title="M3E Vibrant & Gap-Grouped Menus"
+        code={`<Menu color="vibrant" grouped trigger={<Button label="Vibrant grouped" variant="filled" />}>\n  <MenuGroup>\n    <MenuItem label="Duplicate" />\n    <MenuItem label="Move to folder" />\n  </MenuGroup>\n  <MenuGroup>\n    <MenuItem label="Delete" destructive />\n  </MenuGroup>\n</Menu>`}
+      >
+        <View style={{ ...row, gap: 16 }}>
+          <Menu
+            color="vibrant"
+            trigger={<Button label="Vibrant menu" variant="filled" />}
+          >
+            <MenuItem
+              label="Star item"
+              checked={showLineNumbers()}
+              closeOnSelect={false}
+              leadingIcon={<Icon source={outlined.STAR} size={20} />}
+              onSelect={() => {
+                showLineNumbers.set(!showLineNumbers());
+                lastAction.set("Vibrant: Star");
+              }}
+            />
+            <MenuItem
+              label="Share link"
+              leadingIcon={<Icon source={outlined.SHARE} size={20} />}
+              onSelect={() => lastAction.set("Vibrant: Share")}
+            />
+          </Menu>
+
+          <Menu
+            grouped
+            trigger={<Button label="Grouped menu" variant="tonal" />}
+          >
+            <MenuGroup>
+              <MenuItem
+                label="Edit"
+                leadingIcon={<Icon source={outlined.EDIT} size={20} />}
+                onSelect={() => lastAction.set("Group 1: Edit")}
+              />
+              <MenuItem
+                label="Duplicate"
+                leadingIcon={<Icon source={outlined.CONTENT_COPY} size={20} />}
+                onSelect={() => lastAction.set("Group 1: Duplicate")}
+              />
+            </MenuGroup>
+            <MenuGroup>
+              <MenuItem
+                label="Archive"
+                leadingIcon={<Icon source={outlined.ARCHIVE} size={20} />}
+                onSelect={() => lastAction.set("Group 2: Archive")}
+              />
+              <MenuItem
+                label="Delete"
+                leadingIcon={<Icon source={outlined.DELETE} size={20} />}
+                destructive
+                onSelect={() => lastAction.set("Group 2: Delete")}
+              />
+            </MenuGroup>
+          </Menu>
+
+          <Menu
+            color="vibrant"
+            grouped
+            trigger={<Button label="Vibrant + Grouped" variant="outlined" />}
+          >
+            <MenuGroup>
+              <MenuItem
+                label="Sort by name"
+                checked={sortOrder() === "name"}
+                onSelect={() => sortOrder.set("name")}
+              />
+              <MenuItem
+                label="Sort by date"
+                checked={sortOrder() === "date"}
+                onSelect={() => sortOrder.set("date")}
+              />
+            </MenuGroup>
+            <MenuGroup>
+              <MenuItem
+                label="Reset filters"
+                leadingIcon={<Icon source={outlined.REFRESH} size={20} />}
+                onSelect={() => lastAction.set("Reset filters")}
+              />
+            </MenuGroup>
+          </Menu>
         </View>
       </Section>
     </>

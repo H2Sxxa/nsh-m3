@@ -6,6 +6,8 @@ import { row, Section } from "../shared";
 export function CardPage() {
   const radius = signal(16);
   const elevation = signal(3.5);
+  const clicks = signal(0);
+  const lastCard = signal("None");
   return (
     <>
       <Section
@@ -20,6 +22,51 @@ export function CardPage() {
             </Card>
           ))}
         </View>
+      </Section>
+      <Section
+        title="Clickable cards (M3)"
+        code={() =>
+          `<Card variant="elevated" clickable onPress={() => {}} style={{ padding: 20 }}>...</Card>\n<Card variant="outlined" clickable disabled style={{ padding: 20 }}>...</Card>`
+        }
+      >
+        <View style={row}>
+          {(["filled", "elevated", "outlined"] as const).map((variant) => (
+            <Card
+              variant={variant}
+              clickable
+              accessibilityLabel={`Clickable ${variant} card`}
+              onPress={() => {
+                clicks.set(clicks() + 1);
+                lastCard.set(variant);
+              }}
+              style={{ flexGrow: 1, flexBasis: 160, gap: 16, padding: 20 }}
+            >
+              <Icon source={outlined.TOUCH_APP} size={24} />
+              <View style={{ gap: 4 }}>
+                <Text style={M3.typography("titleMedium")}>{variant[0].toUpperCase() + variant.slice(1)}</Text>
+                <Text class="text-m3-on-surface-variant" style={M3.typography("bodySmall")}>
+                  Hover lift & ripple
+                </Text>
+              </View>
+            </Card>
+          ))}
+          <Card
+            variant="outlined"
+            clickable
+            disabled
+            accessibilityLabel="Disabled card"
+            style={{ flexGrow: 1, flexBasis: 160, gap: 16, padding: 20 }}
+          >
+            <Icon source={outlined.BLOCK} size={24} />
+            <View style={{ gap: 4 }}>
+              <Text style={M3.typography("titleMedium")}>Disabled</Text>
+              <Text style={M3.typography("bodySmall")}>Non-interactive</Text>
+            </View>
+          </Card>
+        </View>
+        <Text class="text-m3-on-surface-variant" style={M3.typography("bodySmall")}>
+          {() => `Clicks: ${clicks()} · Last pressed: ${lastCard()}`}
+        </Text>
       </Section>
       <Section
         title="Corners and elevation"

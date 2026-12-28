@@ -4,28 +4,29 @@ import {
 } from "nsh";
 import { Window } from "nsh/desktop";
 import {
-  Icon, AppBar, Card, IconButton, M3, NavigationRail, Sidebar, SidebarGroup, SidebarItem,
-  ThemeProvider, ThemeReveal, ThemeToggleButton, type ColorRole, type ComponentDefaults,
+  Icon, AppBar, Card, IconButton, M3, NavigationRail, SearchBar, Sidebar, SidebarGroup,
+  SidebarItem, ThemeProvider, ThemeReveal, ThemeToggleButton, type ColorRole,
+  type ComponentDefaults,
 } from "nsh-m3";
 import { outlined } from "../../src/icon/tsx";
 import GoogleSansFlex from "./fonts/GoogleSansFlex.woff2";
-import { ActionsM3EPage } from "./pages/ActionsM3E";
+import { ButtonGroupPage, FabPage, SplitButtonPage, ToolbarPage } from "./pages/ActionsM3E";
 import { AppBarPage } from "./pages/AppBar";
 import { DrawerPage } from "./pages/Drawer";
 import { ButtonPage } from "./pages/Button";
 import { CardPage } from "./pages/Card";
 import { ChipPage } from "./pages/Chip";
 import { ColorsPage, galleryTheme } from "./pages/Colors";
-import { ContainmentPage } from "./pages/Containment";
-import { FeedbackPage } from "./pages/Feedback";
+import { CarouselPage, ListPage } from "./pages/Containment";
+import { AvatarPage, BadgePage, SnackbarPage, TooltipPage } from "./pages/Feedback";
 import { MotionPage, ShapesPage, TypographyPage } from "./pages/Foundations";
 import { HomePage } from "./pages/Home";
 import { IconButtonPage } from "./pages/IconButton";
 import { LoadingIndicatorPage } from "./pages/LoadingIndicator";
 import { MenuPage } from "./pages/Menu";
-import { NavigationM3EPage } from "./pages/NavigationM3E";
-import { OverlaysPage } from "./pages/Overlays";
-import { PickersPage } from "./pages/Pickers";
+import { NavigationBarPage, NavigationRailPage, SearchPage, TabsPage } from "./pages/NavigationM3E";
+import { DialogPage, SheetsPage } from "./pages/Overlays";
+import { DatePickerPage, TimePickerPage } from "./pages/Pickers";
 import { ProgressIndicatorPage } from "./pages/ProgressIndicator";
 import { SelectionControlsPage } from "./pages/SelectionControls";
 import { SidebarPage } from "./pages/Sidebar";
@@ -67,7 +68,10 @@ function Gallery() {
       pages: [
         { title: "Button", icon: outlined.SMART_BUTTON, screen: ButtonPage },
         { title: "IconButton", icon: outlined.STAR, screen: IconButtonPage },
-        { title: "M3E Actions & Toolbar", icon: outlined.BOLT, screen: ActionsM3EPage },
+        { title: "ButtonGroup", icon: outlined.VIEW_WEEK, screen: ButtonGroupPage },
+        { title: "SplitButton", icon: outlined.CALL_SPLIT, screen: SplitButtonPage },
+        { title: "FAB & FAB Menu", icon: outlined.ADD_CIRCLE, screen: FabPage },
+        { title: "Toolbar", icon: outlined.BUILD, screen: ToolbarPage },
       ],
     },
     {
@@ -79,14 +83,18 @@ function Gallery() {
         { title: "Chip", icon: outlined.LABEL, screen: ChipPage },
         { title: "Slider", icon: outlined.TUNE, screen: SliderPage },
         { title: "Menu", icon: outlined.MORE_VERT, screen: MenuPage },
-        { title: "Date & Time Pickers", icon: outlined.CALENDAR_MONTH, screen: PickersPage },
+        { title: "DatePicker", icon: outlined.CALENDAR_MONTH, screen: DatePickerPage },
+        { title: "TimePicker", icon: outlined.SCHEDULE, screen: TimePickerPage },
       ],
     },
     {
       title: "Communication",
       icon: outlined.NOTIFICATIONS,
       pages: [
-        { title: "Badge, Tooltip & Snackbar", icon: outlined.CHAT_BUBBLE, screen: FeedbackPage },
+        { title: "Badge", icon: outlined.MARK_CHAT_UNREAD, screen: BadgePage },
+        { title: "Avatar", icon: outlined.PERSON, screen: AvatarPage },
+        { title: "Tooltip", icon: outlined.INFO, screen: TooltipPage },
+        { title: "Snackbar", icon: outlined.CHAT_BUBBLE, screen: SnackbarPage },
         { title: "Progress indicator", icon: outlined.PENDING, screen: ProgressIndicatorPage },
         { title: "Loading indicator", icon: outlined.ANIMATION, screen: LoadingIndicatorPage },
       ],
@@ -96,18 +104,23 @@ function Gallery() {
       icon: outlined.DASHBOARD,
       pages: [
         { title: "Card", icon: outlined.CREDIT_CARD, screen: CardPage },
-        { title: "List, Divider & Carousel", icon: outlined.VIEW_LIST, screen: ContainmentPage },
-        { title: "Dialog & Sheets", icon: outlined.WEB_ASSET, screen: OverlaysPage },
+        { title: "List & Divider", icon: outlined.VIEW_LIST, screen: ListPage },
+        { title: "Carousel", icon: outlined.VIEW_CAROUSEL, screen: CarouselPage },
+        { title: "Dialog", icon: outlined.WEB_ASSET, screen: DialogPage },
+        { title: "Sheets", icon: outlined.VERTICAL_SPLIT, screen: SheetsPage },
       ],
     },
     {
       title: "Navigation",
       icon: outlined.EXPLORE,
       pages: [
-        { title: "AppBar", icon: outlined.WEB_ASSET, screen: AppBarPage },
-        { title: "Tabs, NavBar, Rail & Search", icon: outlined.TAB, screen: NavigationM3EPage },
-        { title: "Drawer", icon: outlined.SIDE_NAVIGATION, screen: DrawerPage },
+        { title: "AppBar & SearchAppBar", icon: outlined.WEB_ASSET, screen: AppBarPage },
+        { title: "Tabs", icon: outlined.TAB, screen: TabsPage },
+        { title: "NavigationBar", icon: outlined.DOCK_TO_BOTTOM, screen: NavigationBarPage },
+        { title: "NavigationRail", icon: outlined.DOCK_TO_LEFT, screen: NavigationRailPage },
+        { title: "Search", icon: outlined.SEARCH, screen: SearchPage },
         { title: "Sidebar", icon: outlined.VIEW_SIDEBAR, screen: SidebarPage },
+        { title: "Drawer", icon: outlined.SIDE_NAVIGATION, screen: DrawerPage },
       ],
     },
     {
@@ -144,6 +157,7 @@ function Gallery() {
     ),
   };
   const current = signal<Page>(homePage);
+  const navQuery = signal("");
   const menu = signal(false);
   const pinned = signal(true);
   const navigationVisible = () => compact() ? menu() : pinned();
@@ -170,15 +184,39 @@ function Gallery() {
     menu.set(false);
   }
   function NavigationItems() {
+    const q = navQuery().trim().toLowerCase();
+    const filteredGroups = q
+      ? groups
+          .map((group) => ({
+            ...group,
+            pages: group.pages.filter(
+              (page) =>
+                page.title.toLowerCase().includes(q) ||
+                group.title.toLowerCase().includes(q),
+            ),
+          }))
+          .filter((group) => group.pages.length > 0)
+      : groups;
+
     return (
       <>
-        <SidebarItem
-          label={homePage.title}
-          icon={<Icon source={homePage.icon} />}
-          selected={current() === homePage}
-          onPress={() => select(homePage)}
-        />
-        {groups.map((group) => (
+        <View style={{ paddingHorizontal: 8, paddingBottom: 8 }}>
+          <SearchBar
+            size="compact"
+            value={navQuery()}
+            placeholder="Filter components"
+            onChange={({ value }) => navQuery.set(value)}
+          />
+        </View>
+        <If when={!q}>
+          <SidebarItem
+            label={homePage.title}
+            icon={<Icon source={homePage.icon} />}
+            selected={current() === homePage}
+            onPress={() => select(homePage)}
+          />
+        </If>
+        {filteredGroups.map((group) => (
           <SidebarGroup
             label={group.title}
             icon={<Icon source={group.icon} />}

@@ -6,6 +6,8 @@ import { row, Section } from "../shared";
 export function SliderPage() {
   const continuous = signal<SliderValue>(48);
   const discrete = signal<SliderValue>(60);
+  const centeredVal = signal<SliderValue>(15);
+  const insetVolume = signal<SliderValue>(62);
   const playback = signal<SliderValue>(38);
   const playing = signal(true);
   const range = signal<SliderValue>([25, 75]);
@@ -45,6 +47,45 @@ export function SliderPage() {
               ticks
               onChange={({ value }) => discrete.set(value)}
               accessibilityLabel="Brightness"
+            />
+          </View>
+        </View>
+      </Section>
+
+      <Section
+        title="Centered & Inset Icon (M3E)"
+        code={() =>
+          `<Slider value={${Math.round(Number(centeredVal()))}} min={-50} max={50} centered ticks step={10} />\n<Slider value={${Math.round(Number(insetVolume()))}} size="large" icon={<Icon source={outlined.VOLUME_UP} size={24} />} />`
+        }
+      >
+        <View style={{ gap: 20 }}>
+          <View style={{ gap: 6 }}>
+            <Text class="text-m3-on-surface-variant" style={M3.typography("bodySmall")}>
+              {() => `Centered (-50 .. 50) · ${Number(centeredVal()) > 0 ? "+" : ""}${formatRange(centeredVal())}`}
+            </Text>
+            <Slider
+              value={centeredVal()}
+              min={-50}
+              max={50}
+              step={5}
+              centered
+              ticks
+              size="small"
+              onChange={({ value }) => centeredVal.set(value)}
+              accessibilityLabel="Balance"
+            />
+          </View>
+          <View style={{ gap: 6 }}>
+            <Text class="text-m3-on-surface-variant" style={M3.typography("bodySmall")}>
+              {() => `Large with adaptive inset icon · ${formatRange(insetVolume())}%`}
+            </Text>
+            <Slider
+              value={insetVolume()}
+              step={0}
+              size="large"
+              icon={<Icon source={outlined.VOLUME_UP} size={24} />}
+              onChange={({ value }) => insetVolume.set(value)}
+              accessibilityLabel="Media volume"
             />
           </View>
         </View>

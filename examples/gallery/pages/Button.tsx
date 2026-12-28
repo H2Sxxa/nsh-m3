@@ -32,6 +32,10 @@ export function ButtonPage() {
   const ripple = signal(true);
   const sizeLabel = signal("Small · 40");
   const additions = signal(0);
+  const toggleFilled = signal(true);
+  const toggleTonal = signal(false);
+  const toggleOutlined = signal(true);
+  const toggleElevated = signal(false);
   const sizes = [
     ["XS", "extraSmall", "Extra small · 32"],
     ["S", "small", "Small · 40"],
@@ -42,6 +46,43 @@ export function ButtonPage() {
   return (
     <>
       <Variants />
+      <Section
+        title="Toggle buttons (M3E)"
+        code={() =>
+          `<Button label="Bookmark" variant="filled" selected={${toggleFilled()}} onPress={() => toggleFilled.set(!toggleFilled())} />\n<Button label="Favorite" variant="tonal" selected={${toggleTonal()}} />\n<Button label="Filter" variant="outlined" selected={${toggleOutlined()}} />\n<Button label="Pin" variant="elevated" selected={${toggleElevated()}} />`
+        }
+      >
+        <View style={row}>
+          <Button
+            label="Bookmark"
+            variant="filled"
+            leadingIcon={<Icon source={outlined.BOOKMARK} />}
+            selected={toggleFilled()}
+            onPress={() => toggleFilled.set(!toggleFilled())}
+          />
+          <Button
+            label="Favorite"
+            variant="tonal"
+            leadingIcon={<Icon source={outlined.FAVORITE} />}
+            selected={toggleTonal()}
+            onPress={() => toggleTonal.set(!toggleTonal())}
+          />
+          <Button
+            label="Filter"
+            variant="outlined"
+            leadingIcon={<Icon source={outlined.TUNE} />}
+            selected={toggleOutlined()}
+            onPress={() => toggleOutlined.set(!toggleOutlined())}
+          />
+          <Button
+            label="Pin"
+            variant="elevated"
+            leadingIcon={<Icon source={outlined.STAR} />}
+            selected={toggleElevated()}
+            onPress={() => toggleElevated.set(!toggleElevated())}
+          />
+        </View>
+      </Section>
       <Section
         title="Icons and states"
         code={() =>
