@@ -141,7 +141,13 @@ pub fn Fab(props: FabProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
         })
         .active(|s| s.rounded(px(12.0)))
         .on_press(move || cx.emit(ButtonEvent::Press))
-        .child(ripple.layer_rounded(fg, move || px(fab_metrics(props.size.get()).1)))
+        .child(ripple.layer_rounded(fg, move || {
+            if ripple.pressed() {
+                px(12.0)
+            } else {
+                px(fab_metrics(props.size.get()).1)
+            }
+        }))
         .child(
             view()
                 .size(move || px(fab_metrics(props.size.get()).2))

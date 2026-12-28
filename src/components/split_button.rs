@@ -149,12 +149,16 @@ pub fn SplitButton(props: SplitButtonProps, cx: Scope<SplitButtonEvent>) -> impl
         })
         .on_press(move || cx.emit(SplitButtonEvent::Press))
         .child(leading_ripple.layer_corners(fg, move || {
-            let half = px(metrics(props.size.get()).0 * 0.5);
-            Corners {
-                top_left: half,
-                bottom_left: half,
-                top_right: px(4.0),
-                bottom_right: px(4.0),
+            if leading_ripple.pressed() {
+                Corners::all(px(metrics(props.size.get()).4))
+            } else {
+                let half = px(metrics(props.size.get()).0 * 0.5);
+                Corners {
+                    top_left: half,
+                    bottom_left: half,
+                    top_right: px(4.0),
+                    bottom_right: px(4.0),
+                }
             }
         }))
         .child(
@@ -227,15 +231,19 @@ pub fn SplitButton(props: SplitButtonProps, cx: Scope<SplitButtonEvent>) -> impl
         })
         .on_press(move || cx.emit(SplitButtonEvent::Toggle))
         .child(trailing_ripple.layer_corners(fg, move || {
-            let half = px(metrics(props.size.get()).0 * 0.5);
-            if props.open.get() {
-                Corners::all(half)
+            if trailing_ripple.pressed() {
+                Corners::all(px(metrics(props.size.get()).4))
             } else {
-                Corners {
-                    top_left: px(4.0),
-                    bottom_left: px(4.0),
-                    top_right: half,
-                    bottom_right: half,
+                let half = px(metrics(props.size.get()).0 * 0.5);
+                if props.open.get() {
+                    Corners::all(half)
+                } else {
+                    Corners {
+                        top_left: px(4.0),
+                        bottom_left: px(4.0),
+                        top_right: half,
+                        bottom_right: half,
+                    }
                 }
             }
         }))

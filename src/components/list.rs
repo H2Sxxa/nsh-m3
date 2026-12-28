@@ -225,12 +225,16 @@ pub fn ListItem(props: ListItemProps, cx: Scope<ButtonEvent>) -> impl IntoElemen
         })
         .on_press(move || cx.emit(ButtonEvent::Press))
         .child(ripple.layer_corners(fg, move || {
-            let (top_r, bot_r) = corner_radii();
-            Corners {
-                top_left: px(top_r),
-                top_right: px(top_r),
-                bottom_left: px(bot_r),
-                bottom_right: px(bot_r),
+            if ripple.pressed() && segmented() && props.interactive.get() {
+                Corners::all(px(design(|d| d.shapes.corner(ShapeToken::Medium))))
+            } else {
+                let (top_r, bot_r) = corner_radii();
+                Corners {
+                    top_left: px(top_r),
+                    top_right: px(top_r),
+                    bottom_left: px(bot_r),
+                    bottom_right: px(bot_r),
+                }
             }
         }))
         .child(

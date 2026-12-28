@@ -1,3 +1,4 @@
+use crate::theme::MotionToken;
 use nsh_core::{TransformKind, prelude::*};
 
 // AndroidX material-ripple, RippleAnimation.kt.
@@ -31,6 +32,10 @@ impl Ripple {
 
     pub fn enabled(self) -> bool {
         self.enabled.get()
+    }
+
+    pub fn pressed(self) -> bool {
+        self.press.with(Option::is_some) && !self.released.get()
     }
 
     pub fn press_origin(self) -> Memo<Option<Point<Points>>> {
@@ -158,6 +163,8 @@ impl Ripple {
                             .rounded_br(c.bottom_right)
                             .rounded_bl(c.bottom_left)
                     })
+                    .app_class("transition-[border-radius]")
+                    .ease_spring(MotionToken::FastSpatial.spring())
                     .pointer_events(PointerEvents::None)
                     .accessibility_elements_hidden(true)
                     .items_center()
