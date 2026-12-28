@@ -1,4 +1,4 @@
-import { Clipboard, colorScheme, signal, Text, View, type JSX } from "nsh";
+import { Clipboard, colorScheme, signal, Text, View, windowSize, type JSX } from "nsh";
 import { TextView } from "nsh/base";
 import { Card, Icon, IconButton, M3 } from "nsh-m3";
 import { outlined } from "../../src/icon/tsx";
@@ -37,7 +37,7 @@ export function Section(props: SectionProps) {
       variant={colorScheme() === "light" ? "outlined" : "elevated"}
       elevation={0}
       shape="extraLarge"
-      style={{ padding: 20, gap: 16 }}
+      style={{ padding: windowSize().width < 680 ? 14 : 20, gap: 16 }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>

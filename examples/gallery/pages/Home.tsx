@@ -66,18 +66,27 @@ export function HomePage(props: HomePageProps) {
         <View
           style={{
             flexDirection: props.compact() ? "column" : "row",
-            alignItems: props.compact() ? "flex-start" : "center",
+            alignItems: props.compact() ? "stretch" : "center",
             justifyContent: "space-between",
             gap: 24,
           }}
         >
-          <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <View
+            style={{
+              flex: props.compact() ? undefined : 1,
+              width: props.compact() ? "100%" : undefined,
+              minWidth: 0,
+              gap: 12,
+            }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, maxWidth: "100%" }}>
               <View
                 class="bg-m3-secondary-container"
                 style={{
                   flexDirection: "row",
                   alignItems: "center",
+                  flexShrink: 1,
+                  maxWidth: "100%",
                   gap: 6,
                   paddingHorizontal: 12,
                   paddingVertical: 4,
@@ -85,7 +94,10 @@ export function HomePage(props: HomePageProps) {
                 }}
               >
                 <Icon source={outlined.AUTO_AWESOME} size={14} color="onSecondaryContainer" />
-                <Text class="text-m3-on-secondary-container" style={M3.typography("labelMedium")}>
+                <Text
+                  class="text-m3-on-secondary-container"
+                  style={{ ...M3.typography("labelMedium"), flexShrink: 1 }}
+                >
                   Material 3 Expressive · Google Sans Flex
                 </Text>
               </View>
@@ -185,7 +197,15 @@ export function HomePage(props: HomePageProps) {
           variant={surfaceVariant()}
           elevation={0}
           shape="extraLarge"
-          style={{ flexGrow: 1, flexBasis: 280, padding: 20, gap: 14, justifyContent: "space-between" }}
+          style={{
+            flexGrow: 1,
+            flexBasis: props.compact() ? "100%" : 280,
+            minWidth: 0,
+            maxWidth: "100%",
+            padding: 20,
+            gap: 14,
+            justifyContent: "space-between",
+          }}
         >
           <View style={{ gap: 10 }}>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
@@ -231,7 +251,15 @@ export function HomePage(props: HomePageProps) {
           variant={surfaceVariant()}
           elevation={0}
           shape="extraLarge"
-          style={{ flexGrow: 1, flexBasis: 260, padding: 20, gap: 14, justifyContent: "space-between" }}
+          style={{
+            flexGrow: 1,
+            flexBasis: props.compact() ? "100%" : 260,
+            minWidth: 0,
+            maxWidth: "100%",
+            padding: 20,
+            gap: 14,
+            justifyContent: "space-between",
+          }}
         >
           <View style={{ gap: 10 }}>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
@@ -270,7 +298,15 @@ export function HomePage(props: HomePageProps) {
           variant={surfaceVariant()}
           elevation={0}
           shape="extraLarge"
-          style={{ flexGrow: 1, flexBasis: 260, padding: 20, gap: 14, justifyContent: "space-between" }}
+          style={{
+            flexGrow: 1,
+            flexBasis: props.compact() ? "100%" : 260,
+            minWidth: 0,
+            maxWidth: "100%",
+            padding: 20,
+            gap: 14,
+            justifyContent: "space-between",
+          }}
         >
           <View style={{ gap: 10 }}>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
@@ -316,7 +352,14 @@ export function HomePage(props: HomePageProps) {
               variant={surfaceVariant()}
               elevation={0}
               shape="extraLarge"
-              style={{ flexGrow: 1, flexBasis: 290, padding: 18, gap: 12 }}
+              style={{
+                flexGrow: 1,
+                flexBasis: props.compact() ? "100%" : 290,
+                minWidth: 0,
+                maxWidth: "100%",
+                padding: 18,
+                gap: 12,
+              }}
             >
               <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
                 <View

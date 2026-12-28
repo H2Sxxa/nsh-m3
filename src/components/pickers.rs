@@ -476,6 +476,7 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
 
         let mut rows = view()
             .flex_col()
+            .w_full()
             .px(px(12.0))
             .pb(px(16.0))
             .gap(px(2.0))
@@ -486,11 +487,11 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
             if day > total_days {
                 break;
             }
-            let mut row = view().flex_row();
+            let mut row = view().flex_row().w_full();
             for col in 0..7 {
                 let cell_idx = row_idx * 7 + col;
                 if cell_idx < first_wd || day > total_days {
-                    row = row.child(view().size(px(40.0)));
+                    row = row.child(view().flex_1().min_w(px(0.0)).h(px(40.0)));
                 } else {
                     let current = Ymd {
                         year: y,
@@ -578,7 +579,9 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
                     let label_str = SharedString::from(day.to_string());
                     let cell = view()
                         .relative()
-                        .size(px(40.0))
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .h(px(40.0))
                         .items_center()
                         .justify_center()
                         .when_some(band, |v, b| v.child(b))
@@ -608,7 +611,8 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
                         .child(
                             nsh_base::button()
                                 .accessibility_label(current.format())
-                                .size(px(40.0))
+                                .w_full()
+                                .h(px(40.0))
                                 .rounded_full()
                                 .items_center()
                                 .justify_center()
@@ -666,7 +670,8 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
     });
 
     view()
-        .w(px(304.0))
+        .w_full()
+        .max_w(px(304.0))
         .flex_col()
         .rounded(px(design(|d| d.shapes.corner(ShapeToken::ExtraLarge))))
         .bg(|| theme().adaptive(|c| c.surface_container_high))
@@ -686,11 +691,12 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
             if picking_year.get() {
                 None
             } else {
-                let mut wr = view().flex_row().px(px(12.0)).pb(px(4.0));
+                let mut wr = view().flex_row().w_full().px(px(12.0)).pb(px(4.0));
                 for wd in ["S", "M", "T", "W", "T", "F", "S"] {
                     wr = wr.child(
                         view()
-                            .w(px(40.0))
+                            .flex_1()
+                            .min_w(px(0.0))
                             .h(px(32.0))
                             .items_center()
                             .justify_center()
@@ -1428,7 +1434,8 @@ pub fn TimePicker(props: TimePickerProps, cx: Scope<TimePickerEvent>) -> impl In
 
     view()
         .element_ref(&card_ref)
-        .w(px(280.0))
+        .w_full()
+        .max_w(px(280.0))
         .flex_col()
         .p(px(20.0))
         .gap(px(16.0))
