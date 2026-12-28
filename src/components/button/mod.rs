@@ -2,9 +2,10 @@ mod tokens;
 
 pub use tokens::{ButtonShape, ButtonSize};
 
+use crate::components::button_group::{GroupSqueeze, use_button_group_squeeze};
 use crate::interaction::{Ripple, state_layer};
 use crate::theme::{ButtonDefaults, Elevation, MotionToken, design, theme};
-use nsh_core::prelude::*;
+use nsh_core::{TransformKind, prelude::*};
 use tokens::Metrics;
 
 /// Visual emphasis of a button.
@@ -252,6 +253,7 @@ fn surface(
     selected: Prop<Option<bool>>,
     disabled: Prop<bool>,
     loading: Prop<bool>,
+    squeeze: Option<&GroupSqueeze>,
     cx: Scope<ButtonEvent>,
 ) -> nsh_base::ButtonElement {
     use ButtonVariant::*;
@@ -261,11 +263,17 @@ fn surface(
     let height = move || px(appearance.get().metrics.height);
 
     let ripple = Ripple::new(move || appearance.get().ripple && !disabled.get() && !loading.get());
-    let button = nsh_base::button()
+    let squeeze_press = squeeze.cloned();
+    let mut button = nsh_base::button()
         .disabled(move || disabled.get() || loading.get())
         .selected(move || selected.get().unwrap_or(false))
         .busy(loading)
-        .on_press(move || cx.emit(ButtonEvent::Press))
+        .on_press(move || {
+            if let Some(ref s) = squeeze_press {
+                s.set_pressed(false);
+            }
+            cx.emit(ButtonEvent::Press);
+        })
         .app_class("disabled:opacity-40 transition-[colors,border-radius,opacity,shadow]")
         .style_with(move |style| {
             let appearance = appearance.get();
@@ -326,6 +334,22 @@ fn surface(
                     .style_when(|| !reduce_motion(), |s| s.animate_spin())
             })
         }));
+    if let Some(s) = squeeze {
+        let squeeze_layout = s.clone();
+        let squeeze_down = s.clone();
+        let squeeze_up = s.clone();
+        button = button
+            .on_layout(move |b: &Bounds<Points>| squeeze_layout.record_width(b.size.width.0))
+            .bind_translate_x(&s.shift_x)
+            .bind_transform(TransformKind::ScaleX, &s.scale_x)
+            .on_press_down(move || {
+                if !disabled.get_untracked() && !loading.get_untracked() {
+                    squeeze_down.set_pressed(true);
+                }
+            })
+            .on_press_up(move || squeeze_up.set_pressed(false));
+    }
+
     let press_down = move |payload: &EventPayload| {
         if let EventPayload::Press(event) = payload
             && event.clicks > 0
@@ -356,12 +380,14 @@ fn icon_box<T: Styled>(element: T, appearance: Memo<Appearance>) -> T {
 /// A Material action with a label or custom content and optional icons.
 #[component]
 pub fn Button(props: ButtonProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
+    let squeeze = use_button_group_squeeze(move || props.disabled.get() || props.loading.get());
+    let group_size = squeeze.as_ref().map(|s| s.group.size);
     let appearance = computed(move || {
         Appearance::resolve(
             Kind::Button,
             ButtonDefaults {
                 variant: props.variant.get(),
-                size: props.size.get(),
+                size: props.size.get().or_else(|| group_size.map(|s| s.get())),
                 shape: toggle_shape(props.shape.get(), props.selected.get()),
                 radius: props.radius.get(),
                 pressed_radius: props.pressed_radius.get(),
@@ -369,7 +395,7 @@ pub fn Button(props: ButtonProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
             },
         )
     });
-    let content = view()
+    let mut content = view()
         .flex_row()
         .items_center()
         .justify_center()
@@ -396,6 +422,9 @@ pub fn Button(props: ButtonProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
                 .trailing_icon
                 .place(move |slot| icon_box(slot, appearance)),
         );
+    if let Some(ref s) = squeeze {
+        content = content.bind_transform(TransformKind::ScaleX, &s.inv_scale_x);
+    }
 
     surface(
         Kind::Button,
@@ -403,6 +432,7 @@ pub fn Button(props: ButtonProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
         props.selected,
         props.disabled,
         props.loading,
+        squeeze.as_ref(),
         cx,
     )
         .accessibility_label(move || {
@@ -416,12 +446,14 @@ pub fn Button(props: ButtonProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
 /// An icon-only action with an explicit accessible name, optional toggle state, and M3E width variants.
 #[component]
 pub fn IconButton(props: IconButtonProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
+    let squeeze = use_button_group_squeeze(move || props.disabled.get() || props.loading.get());
+    let group_size = squeeze.as_ref().map(|s| s.group.size);
     let appearance = computed(move || {
         Appearance::resolve(
             Kind::Icon,
             ButtonDefaults {
                 variant: props.variant.get(),
-                size: props.size.get(),
+                size: props.size.get().or_else(|| group_size.map(|s| s.get())),
                 shape: toggle_shape(props.shape.get(), props.selected.get()),
                 radius: props.radius.get(),
                 pressed_radius: props.pressed_radius.get(),
@@ -438,6 +470,12 @@ pub fn IconButton(props: IconButtonProps, cx: Scope<ButtonEvent>) -> impl IntoEl
         };
         px((h * factor).round())
     };
+    let mut inner = icon_box(view(), appearance)
+        .opacity(move || if props.loading.get() { 0.0 } else { 1.0_f32 })
+        .child(props.children);
+    if let Some(ref s) = squeeze {
+        inner = inner.bind_transform(TransformKind::ScaleX, &s.inv_scale_x);
+    }
 
     surface(
         Kind::Icon,
@@ -445,13 +483,10 @@ pub fn IconButton(props: IconButtonProps, cx: Scope<ButtonEvent>) -> impl IntoEl
         props.selected,
         props.disabled,
         props.loading,
+        squeeze.as_ref(),
         cx,
     )
         .accessibility_label(move || props.accessibility_label.get())
         .w(width_px)
-        .child(
-            icon_box(view(), appearance)
-                .opacity(move || if props.loading.get() { 0.0 } else { 1.0_f32 })
-                .child(props.children),
-        )
+        .child(inner)
 }
