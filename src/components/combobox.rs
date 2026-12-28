@@ -476,26 +476,36 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
             let disabled = props.disabled.get();
             let focus_w = if is_compact() { 2.0 } else { 3.0 };
             if is_outlined() {
-                let (stroke_w, outline_color) = if disabled {
-                    (1.0, theme().adaptive(|c| c.on_surface).opacity(0.12))
+                let border_color = if disabled {
+                    theme().adaptive(|c| c.on_surface).opacity(0.12)
                 } else if is_error() {
-                    (
-                        if open.get() { focus_w } else { 1.0 },
-                        theme().adaptive(|c| c.error),
-                    )
+                    theme().adaptive(|c| c.error)
                 } else if open.get() {
-                    (focus_w, theme().adaptive(|c| c.primary))
+                    theme().adaptive(|c| c.primary)
                 } else if hovered.get() {
-                    (1.0, theme().adaptive(|c| c.on_surface))
+                    theme().adaptive(|c| c.on_surface)
                 } else {
-                    (1.0, theme().adaptive(|c| c.outline))
+                    theme().adaptive(|c| c.outline)
+                };
+                let focus_color = if !disabled && open.get() {
+                    if is_error() {
+                        theme().adaptive(|c| c.error)
+                    } else {
+                        theme().adaptive(|c| c.primary)
+                    }
+                } else if is_error() {
+                    theme().adaptive(|c| c.error).opacity(0.0)
+                } else {
+                    theme().adaptive(|c| c.primary).opacity(0.0)
                 };
                 s.rounded(radius)
                     .overflow_hidden()
                     .bg(AdaptiveColor::TRANSPARENT)
-                    .outline(px(stroke_w))
-                    .outline_offset(px(-stroke_w))
-                    .outline_color(outline_color)
+                    .border(px(1.0))
+                    .border_color(border_color)
+                    .outline(px(focus_w))
+                    .outline_offset(px(-focus_w))
+                    .outline_color(focus_color)
             } else {
                 let base = if disabled {
                     theme().adaptive(|c| c.on_surface).opacity(0.06)
@@ -511,18 +521,21 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
                 } else {
                     base
                 };
-                let s = s.rounded(radius).overflow_hidden().bg(bg);
-                if !disabled && is_error() {
-                    s.outline(px(focus_w))
-                        .outline_offset(px(-focus_w))
-                        .outline_color(theme().adaptive(|c| c.error))
+                let focus_color = if !disabled && is_error() {
+                    theme().adaptive(|c| c.error)
                 } else if !disabled && open.get() {
-                    s.outline(px(focus_w))
-                        .outline_offset(px(-focus_w))
-                        .outline_color(theme().adaptive(|c| c.primary))
+                    theme().adaptive(|c| c.primary)
+                } else if is_error() {
+                    theme().adaptive(|c| c.error).opacity(0.0)
                 } else {
-                    s
-                }
+                    theme().adaptive(|c| c.primary).opacity(0.0)
+                };
+                s.rounded(radius)
+                    .overflow_hidden()
+                    .bg(bg)
+                    .outline(px(focus_w))
+                    .outline_offset(px(-focus_w))
+                    .outline_color(focus_color)
             }
         })
         .child(floating_label)
