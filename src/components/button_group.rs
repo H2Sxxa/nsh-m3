@@ -198,8 +198,8 @@ pub(crate) fn use_button_group_squeeze(
     let group_variant = group.variant;
     let group_pressed = group.pressed;
     let group_count = Rc::clone(&group.count);
-    let scale_x_eff = scale_x.clone();
-    let shift_x_eff = shift_x.clone();
+    let scale_x_eff = scale_x;
+    let shift_x_eff = shift_x;
 
     // M3E Standard ButtonGroup neighbor-squeeze geometry:
     // - Connected variant never scales (corner morphing only, per M3E spec).
