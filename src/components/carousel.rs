@@ -7,6 +7,28 @@ use crate::interaction::state_layer;
 use crate::theme::{ColorRole, MotionToken, ShapeToken, TypographyToken, design, theme};
 use nsh_core::{PanActivation, prelude::*, time::Instant};
 
+// ── Gesture & Snap Tuning Constants ──────────────────────────────────────────
+// Grouped here so touch feel on physical Android/iOS devices is easy to tune.
+
+/// Main-axis movement (pt) required before the carousel claims a pan gesture.
+const PAN_ACTIVE_OFFSET_PT: f32 = 6.0;
+/// Cross-axis movement (pt) allowed before yielding back to an outer scroll view.
+const PAN_FAIL_OFFSET_PT: f32 = 28.0;
+/// Rolling time window (ms) used to compute release velocity.
+const VELOCITY_WINDOW_MS: f64 = 70.0;
+/// If the pointer pauses longer than this (ms) before lifting, fling velocity is cleared.
+const PAUSE_CANCEL_MS: f64 = 50.0;
+/// Minimum drag distance (pt) required to trigger a quick swipe or fling.
+const SWIPE_MIN_PX: f32 = 28.0;
+/// Minimum release velocity (pt/s) to count as a fast fling.
+const FLING_MIN_VEL: f32 = 200.0;
+/// Maximum gesture duration (ms) to count as a short swipe.
+const SHORT_SWIPE_MAX_MS: f64 = 360.0;
+/// Fraction of a slide's visual stride required for a slow drag to commit.
+const DRAG_COMMIT_RATIO: f32 = 0.35;
+/// Upper cap (pt) on slow-drag commit distance so wide cards (Hero/FullScreen) stay easy to swipe.
+const DRAG_COMMIT_MAX_PX: f32 = 72.0;
+
 /// Layout strategy of a Material 3 [`Carousel`].
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PropEnum)]
 pub enum CarouselVariant {
@@ -150,6 +172,19 @@ fn snap_stop(target: f32, max_pos: f32) -> f32 {
     } else {
         clamped
     }
+}
+
+/// Previous discrete snap stop from `cur`, handling absorbed fractional `max_pos`
+/// without ever overshooting an extra slide in the middle of the strip.
+fn prev_stop(cur: f32, max_pos: f32) -> f32 {
+    let clamped = cur.clamp(0.0, max_pos);
+    let floor_max = max_pos.floor();
+    let effective = if max_pos > 0.0 && (max_pos - floor_max) < 0.25 && clamped >= floor_max {
+        floor_max
+    } else {
+        clamped
+    };
+    (effective.ceil() - 1.0).max(0.0)
 }
 
 fn item_width_at(
@@ -341,7 +376,7 @@ impl DragState {
     fn record(&mut self, timestamp_ms: f64, dx: f32) {
         self.last_dx = dx;
         self.samples.push((timestamp_ms, dx));
-        let cutoff = timestamp_ms - 70.0;
+        let cutoff = timestamp_ms - VELOCITY_WINDOW_MS;
         while self.samples.len() > 2 && self.samples[0].0 < cutoff {
             self.samples.remove(0);
         }
@@ -352,7 +387,7 @@ impl DragState {
         let (Some(first), Some(last)) = (self.samples.first(), self.samples.last()) else {
             return (false, 0.0);
         };
-        if release_ms - last.0 > 50.0 {
+        if release_ms - last.0 > PAUSE_CANCEL_MS {
             return (true, 0.0);
         }
         let dt_ms = last.0 - first.0;
@@ -518,14 +553,13 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
                 d.active = false;
                 let dragged = d.did_drag;
                 d.did_drag = false;
-                let base_pos = d.base_pos;
                 let duration_ms = (release_ms - d.start_ms).max(0.0);
                 let total_delta = d.last_dx;
                 let (paused, window_vel) = d.recent_velocity(release_ms);
                 d.samples.clear();
-                dragged.then_some((base_pos, duration_ms, total_delta, paused, window_vel))
+                dragged.then_some((duration_ms, total_delta, paused, window_vel))
             });
-            let Some((base_pos, duration_ms, total_delta, paused, window_vel)) = drag_info else {
+            let Some((duration_ms, total_delta, paused, window_vel)) = drag_info else {
                 return;
             };
             let vel = if paused {
@@ -538,14 +572,19 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
             let cur = position.get_untracked();
             let max_pos = max_pos_untracked();
             let variant = props.variant.get_untracked();
-            let delta_pos = cur - base_pos;
+            let stride = drag_stride(variant, main_size_untracked(), props.gap.get_untracked());
 
             // Embla / Swiper / Compose singleAdvance model:
-            // 1:1 tracking during drag; single-slide advance on quick swipe or fast fling,
-            // otherwise positional snap threshold (35%).
-            let is_fast_fling = !paused && total_delta.abs() >= 28.0 && vel.abs() >= 300.0;
-            let is_short_swipe = !paused && total_delta.abs() >= 28.0 && duration_ms <= 280.0;
-            let target = if is_fast_fling || is_short_swipe {
+            // 1:1 tracking during drag; single-slide advance on quick swipe, fast fling,
+            // or committed drag (>= min(35% of slide, 72pt)) so wide cards (Hero/FullScreen)
+            // don't require an edge-to-edge drag on mobile screens.
+            let commit_px = (stride * DRAG_COMMIT_RATIO).min(DRAG_COMMIT_MAX_PX);
+            let is_fast_fling =
+                !paused && total_delta.abs() >= SWIPE_MIN_PX && vel.abs() >= FLING_MIN_VEL;
+            let is_short_swipe =
+                !paused && total_delta.abs() >= SWIPE_MIN_PX && duration_ms <= SHORT_SWIPE_MAX_MS;
+            let is_committed_drag = total_delta.abs() >= commit_px;
+            let target = if is_fast_fling || is_short_swipe || is_committed_drag {
                 let swipe_forward = if is_fast_fling {
                     vel < 0.0
                 } else {
@@ -554,26 +593,11 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
                 if swipe_forward {
                     snap_stop(cur.max(0.0).floor() + 1.0, max_pos)
                 } else {
-                    let prev = (cur.min(max_pos).ceil() - 1.0).max(0.0);
-                    if (cur - prev).abs() < 0.25 && prev > 0.0 {
-                        (prev - 1.0).max(0.0)
-                    } else {
-                        prev
-                    }
-                }
-            } else if delta_pos > 0.35 {
-                snap_stop((cur + 0.15).round(), max_pos)
-            } else if delta_pos < -0.35 {
-                let prev = (cur - 0.15).round().clamp(0.0, max_pos);
-                if (cur - prev).abs() < 0.25 && prev > 0.0 {
-                    (prev - 1.0).max(0.0)
-                } else {
-                    prev
+                    prev_stop(cur, max_pos)
                 }
             } else {
                 snap_stop(cur.round(), max_pos)
             };
-            let stride = drag_stride(variant, main_size_untracked(), props.gap.get_untracked());
             spring_state.borrow_mut().vel = (-vel / stride).clamp(-6.0, 6.0);
             animate_to(target);
         }
@@ -586,9 +610,15 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
     let key_max_pos = max_pos_untracked.clone();
     let move_max_pos = max_pos_untracked;
     let pan_claim = if props.orientation.get_untracked() == CarouselOrientation::Vertical {
-        TouchClaim::on_pan(PanActivation::vertical(px(6.0), px(28.0)))
+        TouchClaim::on_pan(PanActivation::vertical(
+            px(PAN_ACTIVE_OFFSET_PT),
+            px(PAN_FAIL_OFFSET_PT),
+        ))
     } else {
-        TouchClaim::on_pan(PanActivation::horizontal(px(6.0), px(28.0)))
+        TouchClaim::on_pan(PanActivation::horizontal(
+            px(PAN_ACTIVE_OFFSET_PT),
+            px(PAN_FAIL_OFFSET_PT),
+        ))
     };
 
     view()
@@ -604,13 +634,7 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
             let prev_key = if is_vertical { "ArrowUp" } else { "ArrowLeft" };
             let next_key = if is_vertical { "ArrowDown" } else { "ArrowRight" };
             if e.key.as_str() == prev_key {
-                let prev = (cur.ceil() - 1.0).max(0.0);
-                let target = if (cur - prev).abs() < 0.25 && prev > 0.0 {
-                    (prev - 1.0).max(0.0)
-                } else {
-                    prev
-                };
-                key_animate(target);
+                key_animate(prev_stop(cur, max_pos));
             } else if e.key.as_str() == next_key {
                 key_animate(snap_stop(cur.floor() + 1.0, max_pos));
             } else if e.key.as_str() == "Home" {
