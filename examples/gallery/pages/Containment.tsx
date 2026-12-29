@@ -1,6 +1,7 @@
 import { signal, View } from "nsh";
 import {
-  Button, Carousel, CarouselItem, Divider, Icon, List, ListItem, type CarouselVariant,
+  Button, Carousel, CarouselItem, Divider, Icon, List, ListItem,
+  type CarouselOrientation, type CarouselVariant,
 } from "nsh-m3";
 import { outlined } from "../../../src/icon/tsx";
 import { row, Section } from "../shared";
@@ -48,13 +49,15 @@ export function ListPage() {
 
 export function CarouselPage() {
   const carouselVariant = signal<CarouselVariant>("multiBrowse");
+  const carouselOrientation = signal<CarouselOrientation>("horizontal");
   const variants: CarouselVariant[] = ["multiBrowse", "hero", "centerAlignedHero", "uncontained", "fullScreen"];
+  const orientations: CarouselOrientation[] = ["horizontal", "vertical"];
 
   return (
     <Section
-      title="Carousel (drag horizontally or click any peek card)"
+      title="Carousel (drag or click any peek card)"
       code={() =>
-        `<Carousel variant="${carouselVariant()}" itemHeight={210}>\n  <CarouselItem title="Aurora" subtitle="Primary container" containerColor="primaryContainer" />\n  <CarouselItem title="Meadow" subtitle="Secondary container" containerColor="secondaryContainer" />\n  <CarouselItem title="Solstice" subtitle="Tertiary container" containerColor="tertiaryContainer" />\n</Carousel>`
+        `<Carousel variant="${carouselVariant()}" orientation="${carouselOrientation()}" itemHeight={${carouselOrientation() === "vertical" ? 360 : 210}}>\n  <CarouselItem title="Aurora" subtitle="Primary container" containerColor="primaryContainer" />\n  <CarouselItem title="Meadow" subtitle="Secondary container" containerColor="secondaryContainer" />\n  <CarouselItem title="Solstice" subtitle="Tertiary container" containerColor="tertiaryContainer" />\n</Carousel>`
       }
     >
       <View style={{ gap: 12 }}>
@@ -68,16 +71,35 @@ export function CarouselPage() {
             />
           ))}
         </View>
-        <Carousel variant={carouselVariant()} itemHeight={210}>
-          <CarouselItem title="Aurora" subtitle="Primary container" containerColor="primaryContainer" />
-          <CarouselItem title="Meadow" subtitle="Secondary container" containerColor="secondaryContainer" />
-          <CarouselItem title="Solstice" subtitle="Tertiary container" containerColor="tertiaryContainer" />
-          <CarouselItem title="Horizon" subtitle="Surface container high" containerColor="surfaceContainerHigh" />
-          <CarouselItem title="Dusk" subtitle="Primary fixed dim" containerColor="primaryFixedDim" />
-          <CarouselItem title="Canopy" subtitle="Secondary fixed dim" containerColor="secondaryFixedDim" />
-          <CarouselItem title="Ember" subtitle="Tertiary fixed dim" containerColor="tertiaryFixedDim" />
-          <CarouselItem title="Mist" subtitle="Surface container highest" containerColor="surfaceContainerHighest" />
-        </Carousel>
+        <View style={{ ...row, gap: 8 }}>
+          {orientations.map((o) => (
+            <Button
+              label={o}
+              size="extraSmall"
+              variant={carouselOrientation() === o ? "tonal" : "outlined"}
+              onPress={() => carouselOrientation.set(o)}
+            />
+          ))}
+        </View>
+        {() => {
+          const orient = carouselOrientation();
+          return (
+            <Carousel
+              variant={carouselVariant()}
+              orientation={orient}
+              itemHeight={orient === "vertical" ? 360 : 210}
+            >
+              <CarouselItem title="Aurora" subtitle="Primary container" containerColor="primaryContainer" />
+              <CarouselItem title="Meadow" subtitle="Secondary container" containerColor="secondaryContainer" />
+              <CarouselItem title="Solstice" subtitle="Tertiary container" containerColor="tertiaryContainer" />
+              <CarouselItem title="Horizon" subtitle="Surface container high" containerColor="surfaceContainerHigh" />
+              <CarouselItem title="Dusk" subtitle="Primary fixed dim" containerColor="primaryFixedDim" />
+              <CarouselItem title="Canopy" subtitle="Secondary fixed dim" containerColor="secondaryFixedDim" />
+              <CarouselItem title="Ember" subtitle="Tertiary fixed dim" containerColor="tertiaryFixedDim" />
+              <CarouselItem title="Mist" subtitle="Surface container highest" containerColor="surfaceContainerHighest" />
+            </Carousel>
+          );
+        }}
       </View>
     </Section>
   );

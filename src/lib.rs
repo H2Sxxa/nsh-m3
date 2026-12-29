@@ -26,8 +26,8 @@ pub use components::button_group::{
 };
 pub use components::card::{Card, CardProps, CardVariant, card};
 pub use components::carousel::{
-    Carousel, CarouselEvent, CarouselItem, CarouselItemProps, CarouselProps, CarouselVariant,
-    carousel, carousel_item,
+    Carousel, CarouselEvent, CarouselItem, CarouselItemProps, CarouselOrientation, CarouselProps,
+    CarouselVariant, carousel, carousel_item,
 };
 pub use components::checkbox::{Checkbox, CheckboxEvent, CheckboxProps, checkbox};
 pub use components::chip::{Chip, ChipEvent, ChipProps, ChipVariant, chip};

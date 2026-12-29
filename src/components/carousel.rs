@@ -23,26 +23,51 @@ pub enum CarouselVariant {
     FullScreen,
 }
 
+/// Scroll axis of a Material 3 [`Carousel`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PropEnum)]
+pub enum CarouselOrientation {
+    /// Horizontal scrolling carousel (default for Multi-browse, Hero, Center-aligned hero, Uncontained).
+    #[default]
+    Horizontal,
+    /// Vertical scrolling carousel (recommended by M3 for Full-screen carousels in portrait).
+    Vertical,
+}
+
 #[derive(Clone)]
 struct CarouselContext {
     variant: Prop<CarouselVariant>,
+    orientation: Prop<CarouselOrientation>,
     item_height: Prop<f32>,
     gap: Prop<f32>,
     viewport_w: Signal<f32>,
-    /// Continuous scroll position in item-index units (`0.0 ..= (count - 1)`).
+    viewport_h: Signal<f32>,
+    /// Continuous scroll position in item-index units (`0.0 ..= max_pos`).
     position: Signal<f32>,
     item_count: Rc<std::cell::Cell<usize>>,
     item_count_signal: Signal<usize>,
     snap_to: Rc<dyn Fn(f32)>,
 }
 
+impl CarouselContext {
+    fn main_size(&self) -> f32 {
+        if self.orientation.get() == CarouselOrientation::Vertical {
+            self.viewport_h.get()
+        } else {
+            self.viewport_w.get()
+        }
+    }
+}
+
 /// Properties for [`Carousel`].
 #[derive(Debug, Clone, PartialEq, Props)]
 pub struct CarouselProps {
-    /// Layout strategy (`multiBrowse`, `uncontained`, `hero`, `fullScreen`).
+    /// Layout strategy (`multiBrowse`, `uncontained`, `hero`, `centerAlignedHero`, `fullScreen`).
     #[prop(default)]
     pub variant: Prop<CarouselVariant>,
-    /// Height of carousel items in logical pixels (default `220`).
+    /// Scroll axis (`horizontal` by default; `vertical` recommended for M3 Full-screen portrait feeds).
+    #[prop(default)]
+    pub orientation: Prop<CarouselOrientation>,
+    /// Height of the carousel viewport in logical pixels (default `220`).
     #[prop(default = 220.0)]
     pub item_height: Prop<f32>,
     /// Gap between items in logical pixels (default `8`).
@@ -166,61 +191,63 @@ fn item_width_at(
     }
 }
 
-/// Compute `(x, visible_width, mask_inner_width)` for item `idx` given continuous `pos` and viewport `W`.
-/// Anchors each variant's focal keyline cleanly to its M3 slot (flush-left for MultiBrowse/Hero/Uncontained/FullScreen,
+/// Compute `(mask_pos, vis_size, inner_size, inner_offset)` along the main axis for item `idx`.
+/// Anchors each variant's focal keyline cleanly to its M3 slot (flush-start for MultiBrowse/Hero/Uncontained/FullScreen,
 /// centered for CenterAlignedHero) and clamps to `[0, max_scroll]` so the strip sits flush at both ends with zero dead space.
+/// For `Uncontained`, clips the rounded mask window smoothly against `[0, viewport_main]` while shifting `inner_offset`
+/// so content never squishes and edge items retain rounded corners as they enter/exit.
 fn layout_item(
     idx: usize,
     count: usize,
     pos: f32,
     variant: CarouselVariant,
-    viewport_w: f32,
+    viewport_main: f32,
     gap: f32,
-    explicit_w: Option<f32>,
-) -> (f32, f32, f32) {
-    let (large, _, small) = keyline_sizes(variant, viewport_w, gap);
-    let inner_w = explicit_w.unwrap_or(large).max(52.0);
+    explicit_size: Option<f32>,
+) -> (f32, f32, f32, f32) {
+    let (large, _, small) = keyline_sizes(variant, viewport_main, gap);
+    let inner_size = explicit_size.unwrap_or(large).max(52.0);
     if count == 0 {
-        return (0.0, inner_w, inner_w);
+        return (0.0, inner_size, inner_size, 0.0);
     }
 
-    let max_pos = max_position(variant, count, viewport_w, gap);
+    let max_pos = max_position(variant, count, viewport_main, gap);
     let width_pos = pos.clamp(0.0, max_pos);
     let overscroll = pos - width_pos;
 
-    let width_of = |i: usize| -> f32 {
-        if let Some(w) = explicit_w {
-            w.max(52.0)
+    let size_of = |i: usize| -> f32 {
+        if let Some(s) = explicit_size {
+            s.max(52.0)
         } else {
-            item_width_at(variant, i, count, width_pos, viewport_w, gap)
+            item_width_at(variant, i, count, width_pos, viewport_main, gap)
         }
     };
 
-    // Cumulative x position of each item in the strip.
-    let mut total_w = 0.0_f32;
-    let mut item_x = 0.0_f32;
-    let mut my_w = inner_w;
+    // Cumulative main-axis position of each item in the strip.
+    let mut total_size = 0.0_f32;
+    let mut item_pos = 0.0_f32;
+    let mut my_size = inner_size;
     for i in 0..count {
-        let w_i = width_of(i);
+        let s_i = size_of(i);
         if i == idx {
-            item_x = total_w;
-            my_w = w_i;
+            item_pos = total_size;
+            my_size = s_i;
         }
-        total_w += w_i;
+        total_size += s_i;
         if i + 1 < count {
-            total_w += gap;
+            total_size += gap;
         }
     }
 
-    let max_scroll = (total_w - viewport_w).max(0.0);
-    let step = if let Some(w) = explicit_w {
-        w.max(52.0) + gap
+    let max_scroll = (total_size - viewport_main).max(0.0);
+    let step = if let Some(s) = explicit_size {
+        s.max(52.0) + gap
     } else {
         match variant {
             CarouselVariant::MultiBrowse
             | CarouselVariant::Hero
             | CarouselVariant::CenterAlignedHero => small + gap,
-            CarouselVariant::Uncontained => inner_w + gap,
+            CarouselVariant::Uncontained => inner_size + gap,
             CarouselVariant::FullScreen => large + gap,
         }
     };
@@ -230,7 +257,18 @@ fn layout_item(
     };
     let base_scroll = (anchor_pos * step).clamp(0.0, max_scroll);
     let scroll_offset = base_scroll + overscroll * step;
-    (item_x - scroll_offset, my_w, inner_w)
+    let raw_pos = item_pos - scroll_offset;
+
+    if matches!(variant, CarouselVariant::Uncontained) {
+        // MDC-Android UncontainedCarouselStrategy-style rounded cutoff mask at container bounds.
+        let vis_start = raw_pos.max(0.0);
+        let vis_end = (raw_pos + my_size).min(viewport_main);
+        let vis_size = (vis_end - vis_start).max(0.0);
+        let inner_offset = raw_pos - vis_start;
+        (vis_start, vis_size, inner_size, inner_offset)
+    } else {
+        (raw_pos, my_size, inner_size, 0.0)
+    }
 }
 
 struct SnapSpring {
@@ -326,8 +364,8 @@ impl DragState {
 }
 
 /// A Material 3 Carousel with official keyline mask-clipping (content never squishes),
-/// edge-to-edge viewport layout, direct pointer-captured horizontal drag, rubber-band overscroll,
-/// and `DefaultSpatial` spring snap-to-item physics.
+/// edge-to-edge viewport layout, horizontal & vertical scroll axes, 1:1 pointer-captured drag,
+/// rubber-band overscroll, and `DefaultSpatial` spring snap-to-item physics.
 #[component]
 pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElement {
     let init_pos = props.active_index.get_untracked().unwrap_or(0) as f32;
@@ -335,6 +373,7 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
     let item_count = Rc::new(std::cell::Cell::new(0usize));
     let item_count_signal = signal(0usize);
     let viewport_w = signal(600.0_f32);
+    let viewport_h = signal(props.item_height.get_untracked().max(80.0));
     let drag = stored(DragState::default());
 
     let spring_state = Rc::new(RefCell::new(SnapSpring {
@@ -345,13 +384,21 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
     }));
     let spring_gen = Arc::new(AtomicU64::new(0));
 
+    let main_size_untracked = move || {
+        if props.orientation.get_untracked() == CarouselOrientation::Vertical {
+            viewport_h.get_untracked()
+        } else {
+            viewport_w.get_untracked()
+        }
+    };
+
     let max_pos_untracked = {
         let item_count = Rc::clone(&item_count);
         move || {
             max_position(
                 props.variant.get_untracked(),
                 item_count.get(),
-                viewport_w.get_untracked(),
+                main_size_untracked(),
                 props.gap.get_untracked(),
             )
         }
@@ -396,18 +443,18 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
         });
     }
 
-    // Re-clamp position when variant, viewport width, or item count changes (e.g. switching to Uncontained on wide screens).
+    // Re-clamp position when variant, orientation, viewport size, or item count changes.
     {
         let animate_to = Rc::clone(&animate_to);
         let item_count = Rc::clone(&item_count);
         effect(move || {
             let count = item_count_signal.get().max(item_count.get());
-            let max_pos = max_position(
-                props.variant.get(),
-                count,
-                viewport_w.get(),
-                props.gap.get(),
-            );
+            let main = if props.orientation.get() == CarouselOrientation::Vertical {
+                viewport_h.get()
+            } else {
+                viewport_w.get()
+            };
+            let max_pos = max_position(props.variant.get(), count, main, props.gap.get());
             let cur = position.get_untracked();
             if cur > max_pos + 0.01 {
                 animate_to(max_pos);
@@ -431,9 +478,11 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
 
     provide_context(CarouselContext {
         variant: props.variant,
+        orientation: props.orientation,
         item_height: props.item_height,
         gap: props.gap,
         viewport_w,
+        viewport_h,
         position,
         item_count: Rc::clone(&item_count),
         item_count_signal,
@@ -461,7 +510,7 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
         let animate_to = Rc::clone(&animate_to);
         let spring_state = Rc::clone(&spring_state);
         let max_pos_untracked = max_pos_untracked.clone();
-        move |release_ms: f64, event_vx: f32| {
+        move |release_ms: f64, event_vel: f32| {
             let drag_info = drag.with(|d| {
                 if !d.active {
                     return None;
@@ -471,20 +520,20 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
                 d.did_drag = false;
                 let base_pos = d.base_pos;
                 let duration_ms = (release_ms - d.start_ms).max(0.0);
-                let total_dx = d.last_dx;
-                let (paused, window_vx) = d.recent_velocity(release_ms);
+                let total_delta = d.last_dx;
+                let (paused, window_vel) = d.recent_velocity(release_ms);
                 d.samples.clear();
-                dragged.then_some((base_pos, duration_ms, total_dx, paused, window_vx))
+                dragged.then_some((base_pos, duration_ms, total_delta, paused, window_vel))
             });
-            let Some((base_pos, duration_ms, total_dx, paused, window_vx)) = drag_info else {
+            let Some((base_pos, duration_ms, total_delta, paused, window_vel)) = drag_info else {
                 return;
             };
-            let vel_x = if paused {
+            let vel = if paused {
                 0.0
-            } else if window_vx.abs() > event_vx.abs() {
-                window_vx
+            } else if window_vel.abs() > event_vel.abs() {
+                window_vel
             } else {
-                event_vx
+                event_vel
             };
             let cur = position.get_untracked();
             let max_pos = max_pos_untracked();
@@ -494,15 +543,15 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
             // Embla / Swiper / Compose singleAdvance model:
             // 1:1 tracking during drag; single-slide advance on quick swipe or fast fling,
             // otherwise positional snap threshold (35%).
-            let is_fast_fling = !paused && total_dx.abs() >= 28.0 && vel_x.abs() >= 300.0;
-            let is_short_swipe = !paused && total_dx.abs() >= 28.0 && duration_ms <= 280.0;
+            let is_fast_fling = !paused && total_delta.abs() >= 28.0 && vel.abs() >= 300.0;
+            let is_short_swipe = !paused && total_delta.abs() >= 28.0 && duration_ms <= 280.0;
             let target = if is_fast_fling || is_short_swipe {
-                let swipe_left = if is_fast_fling {
-                    vel_x < 0.0
+                let swipe_forward = if is_fast_fling {
+                    vel < 0.0
                 } else {
-                    total_dx < 0.0
+                    total_delta < 0.0
                 };
-                if swipe_left {
+                if swipe_forward {
                     snap_stop(cur.max(0.0).floor() + 1.0, max_pos)
                 } else {
                     let prev = (cur.min(max_pos).ceil() - 1.0).max(0.0);
@@ -524,12 +573,8 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
             } else {
                 snap_stop(cur.round(), max_pos)
             };
-            let stride = drag_stride(
-                variant,
-                viewport_w.get_untracked(),
-                props.gap.get_untracked(),
-            );
-            spring_state.borrow_mut().vel = (-vel_x / stride).clamp(-6.0, 6.0);
+            let stride = drag_stride(variant, main_size_untracked(), props.gap.get_untracked());
+            spring_state.borrow_mut().vel = (-vel / stride).clamp(-6.0, 6.0);
             animate_to(target);
         }
     };
@@ -540,6 +585,12 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
     let key_animate = Rc::clone(&animate_to);
     let key_max_pos = max_pos_untracked.clone();
     let move_max_pos = max_pos_untracked;
+    let pan_claim = if props.orientation.get_untracked() == CarouselOrientation::Vertical {
+        TouchClaim::on_pan(PanActivation::vertical(px(6.0), px(28.0)))
+    } else {
+        TouchClaim::on_pan(PanActivation::horizontal(px(6.0), px(28.0)))
+    };
+
     view()
         .relative()
         .focusable(true)
@@ -549,31 +600,37 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
         .on_key_down(move |e: &KeyEvent| {
             let max_pos = key_max_pos();
             let cur = position.get_untracked();
-            match e.key.as_str() {
-                "ArrowLeft" => {
-                    let prev = (cur.ceil() - 1.0).max(0.0);
-                    let target = if (cur - prev).abs() < 0.25 && prev > 0.0 {
-                        (prev - 1.0).max(0.0)
-                    } else {
-                        prev
-                    };
-                    key_animate(target);
-                }
-                "ArrowRight" => key_animate(snap_stop(cur.floor() + 1.0, max_pos)),
-                "Home" => key_animate(0.0),
-                "End" => key_animate(max_pos),
-                _ => {}
+            let is_vertical = props.orientation.get_untracked() == CarouselOrientation::Vertical;
+            let prev_key = if is_vertical { "ArrowUp" } else { "ArrowLeft" };
+            let next_key = if is_vertical { "ArrowDown" } else { "ArrowRight" };
+            if e.key.as_str() == prev_key {
+                let prev = (cur.ceil() - 1.0).max(0.0);
+                let target = if (cur - prev).abs() < 0.25 && prev > 0.0 {
+                    (prev - 1.0).max(0.0)
+                } else {
+                    prev
+                };
+                key_animate(target);
+            } else if e.key.as_str() == next_key {
+                key_animate(snap_stop(cur.floor() + 1.0, max_pos));
+            } else if e.key.as_str() == "Home" {
+                key_animate(0.0);
+            } else if e.key.as_str() == "End" {
+                key_animate(max_pos);
             }
         })
         .on_layout(move |b: &Bounds<Points>| {
             if b.size.width.0 > 1.0 && (viewport_w.get_untracked() - b.size.width.0).abs() > 0.5 {
                 viewport_w.set(b.size.width.0);
             }
+            if b.size.height.0 > 1.0 && (viewport_h.get_untracked() - b.size.height.0).abs() > 0.5 {
+                viewport_h.set(b.size.height.0);
+            }
         })
-        // Use platform-native horizontal pan activation so outer vertical scroll views
-        // (especially on Android/iOS) yield immediately to horizontal swipes while keeping
-        // taps free for inner CarouselItem tap-to-focus.
-        .claim_touches(TouchClaim::on_pan(PanActivation::horizontal(px(6.0), px(28.0))))
+        // Use platform-native directional pan activation so outer scroll views
+        // (especially on Android/iOS) yield immediately while keeping taps free
+        // for inner CarouselItem tap-to-focus.
+        .claim_touches(pan_claim)
         .keep_touches(true)
         .on_responder_grant({
             let spring_gen = Arc::clone(&spring_gen);
@@ -595,15 +652,20 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
             let max_pos = move_max_pos();
             let stride = drag_stride(
                 props.variant.get_untracked(),
-                viewport_w.get_untracked(),
+                main_size_untracked(),
                 props.gap.get_untracked(),
             );
-            let dx = e.gesture.delta.x.0;
+            let is_vertical = props.orientation.get_untracked() == CarouselOrientation::Vertical;
+            let delta_main = if is_vertical {
+                e.gesture.delta.y.0
+            } else {
+                e.gesture.delta.x.0
+            };
             let base = drag.with(|d| {
-                d.record(e.timestamp, dx);
+                d.record(e.timestamp, delta_main);
                 d.base_pos
             });
-            let raw = base - dx / stride;
+            let raw = base - delta_main / stride;
             // Soft rubber-band resistance past either end.
             let next = if raw < 0.0 {
                 raw * 0.25
@@ -614,8 +676,22 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
             };
             position.set(next);
         })
-        .on_responder_release(move |e: &ResponderEvent| finish_release(e.timestamp, e.gesture.vx))
-        .on_responder_terminate(move |e: &ResponderEvent| finish_term(e.timestamp, e.gesture.vx))
+        .on_responder_release(move |e: &ResponderEvent| {
+            let vel = if props.orientation.get_untracked() == CarouselOrientation::Vertical {
+                e.gesture.vy
+            } else {
+                e.gesture.vx
+            };
+            finish_release(e.timestamp, vel);
+        })
+        .on_responder_terminate(move |e: &ResponderEvent| {
+            let vel = if props.orientation.get_untracked() == CarouselOrientation::Vertical {
+                e.gesture.vy
+            } else {
+                e.gesture.vx
+            };
+            finish_term(e.timestamp, vel);
+        })
         .child(props.children)
 }
 
@@ -665,25 +741,33 @@ pub fn CarouselItem(props: CarouselItemProps) -> impl IntoElement {
         .unwrap_or(0);
 
     let ctx_geom = ctx.clone();
-    let geom = move || -> (f32, f32, f32) {
+    let geom = move || -> (f32, f32, f32, f32) {
         let Some(ref c) = ctx_geom else {
-            return (0.0, 220.0, 220.0);
+            return (0.0, 220.0, 220.0, 0.0);
         };
         layout_item(
             my_index,
             c.item_count_signal.get().max(c.item_count.get()),
             c.position.get(),
             c.variant.get(),
-            c.viewport_w.get(),
+            c.main_size(),
             c.gap.get().max(0.0),
             props.width.get(),
         )
     };
 
+    let ctx_orient_cap = ctx.clone();
     let geom_cap = geom.clone();
     let caption_opacity = move || -> f32 {
-        let (_, vis_w, _) = geom_cap();
-        ((vis_w - 104.0) / 56.0).clamp(0.0, 1.0)
+        let (_, vis_size, _, _) = geom_cap();
+        let is_vertical = ctx_orient_cap
+            .as_ref()
+            .is_some_and(|c| c.orientation.get() == CarouselOrientation::Vertical);
+        if is_vertical {
+            ((vis_size - 72.0) / 48.0).clamp(0.0, 1.0)
+        } else {
+            ((vis_size - 104.0) / 56.0).clamp(0.0, 1.0)
+        }
     };
 
     let ctx_h = ctx.clone();
@@ -738,9 +822,35 @@ pub fn CarouselItem(props: CarouselItemProps) -> impl IntoElement {
         }
     };
 
-    let geom_x = geom.clone();
+    let is_vert = {
+        let ctx = ctx.clone();
+        move || {
+            ctx.as_ref()
+                .is_some_and(|c| c.orientation.get() == CarouselOrientation::Vertical)
+        }
+    };
+    let is_vert_left = is_vert.clone();
+    let is_vert_top = is_vert.clone();
+    let is_vert_w = is_vert.clone();
+    let is_vert_h = is_vert.clone();
+    let is_vert_in_left = is_vert.clone();
+    let is_vert_in_top = is_vert.clone();
+    let is_vert_in_w = is_vert.clone();
+    let is_vert_in_h = is_vert;
+
+    let ctx_w_outer = ctx.clone();
+    let ctx_w_inner = ctx.clone();
+    let height_px_outer = height_px.clone();
+    let height_px_inner = height_px;
+
+    let geom_left = geom.clone();
+    let geom_top = geom.clone();
     let geom_w = geom.clone();
-    let geom_inner = geom;
+    let geom_h = geom.clone();
+    let geom_in_left = geom.clone();
+    let geom_in_top = geom.clone();
+    let geom_in_w = geom.clone();
+    let geom_in_h = geom;
 
     let item_bg = move || {
         props
@@ -751,7 +861,7 @@ pub fn CarouselItem(props: CarouselItemProps) -> impl IntoElement {
     };
     let item_fg = || theme().adaptive(|c| c.on_surface);
 
-    // Outer rounded mask window (`vis_w`) clips the fixed-width inner stage (`inner_w`) without squishing content.
+    // Outer rounded mask window (`vis_size`) clips the fixed-size inner stage (`inner_size`) without squishing content.
     nsh_base::button()
         .accessibility_label(move || {
             props
@@ -760,10 +870,16 @@ pub fn CarouselItem(props: CarouselItemProps) -> impl IntoElement {
                 .or_else(|| Some(SharedString::from(format!("Slide {}", my_index + 1))))
         })
         .absolute()
-        .top_0()
-        .left(move || px(geom_x().0))
-        .w(move || px(geom_w().1))
-        .h(height_px)
+        .left(move || if is_vert_left() { px(0.0) } else { px(geom_left().0) })
+        .top(move || if is_vert_top() { px(geom_top().0) } else { px(0.0) })
+        .w(move || {
+            if is_vert_w() {
+                px(ctx_w_outer.as_ref().map(|c| c.viewport_w.get()).unwrap_or(600.0))
+            } else {
+                px(geom_w().1)
+            }
+        })
+        .h(move || if is_vert_h() { px(geom_h().1) } else { height_px_outer() })
         .rounded(px(design(|d| d.shapes.corner(ShapeToken::ExtraLarge))))
         .overflow_hidden()
         .bg(item_bg)
@@ -780,8 +896,17 @@ pub fn CarouselItem(props: CarouselItemProps) -> impl IntoElement {
         .on_press(on_select)
         .child(
             view()
-                .w(move || px(geom_inner().2))
-                .h_full()
+                .relative()
+                .left(move || if is_vert_in_left() { px(0.0) } else { px(geom_in_left().3) })
+                .top(move || if is_vert_in_top() { px(geom_in_top().3) } else { px(0.0) })
+                .w(move || {
+                    if is_vert_in_w() {
+                        px(ctx_w_inner.as_ref().map(|c| c.viewport_w.get()).unwrap_or(600.0))
+                    } else {
+                        px(geom_in_w().2)
+                    }
+                })
+                .h(move || if is_vert_in_h() { px(geom_in_h().2) } else { height_px_inner() })
                 .flex_col()
                 .justify_end()
                 .child(view().flex_1().child(props.children))
