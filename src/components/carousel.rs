@@ -842,6 +842,10 @@ pub fn CarouselItem(props: CarouselItemProps) -> impl IntoElement {
     let ctx_sel = ctx.clone();
     let on_select = move || {
         if let Some(ref c) = ctx_sel {
+            // FullScreen has no peek cards to tap-to-focus.
+            if c.variant.get_untracked() == CarouselVariant::FullScreen {
+                return;
+            }
             (c.snap_to)(my_index as f32);
         }
     };
