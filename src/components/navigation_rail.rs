@@ -101,12 +101,13 @@ pub fn NavigationRail(
             let rail_ctx = rail_ctx.clone();
             move || {
                 let _ = rail_ctx.changed.try_get()?;
-                rail_ctx
-                    .items
-                    .borrow()
-                    .iter()
-                    .find(|(_, selected)| selected.get())
-                    .map(|(node, _)| *node)
+                let mut found = None;
+                for (node, selected) in rail_ctx.items.borrow().iter() {
+                    if selected.get() && found.is_none() {
+                        found = Some(*node);
+                    }
+                }
+                found
             }
         };
         let is_hidden = {
@@ -470,6 +471,10 @@ pub fn NavigationRailItem(
     let item_ref = element_ref();
     if let Some(rail) = ctx {
         rail.items.borrow_mut().push((item_ref, props.selected));
+        let rail_mount = rail.clone();
+        effect(move || {
+            untracked(|| rail_mount.bump());
+        });
         cleanup(move || {
             rail.items.borrow_mut().retain(|(node, _)| *node != item_ref);
             rail.bump();
