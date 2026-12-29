@@ -1,9 +1,11 @@
-use std::cell::Cell;
+use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::interaction::state_layer;
 use crate::theme::{ColorRole, MotionToken, ShapeToken, TypographyToken, design, theme};
-use nsh_core::{MouseButton, prelude::*};
+use nsh_core::{PanActivation, prelude::*, time::Instant};
 
 /// Layout strategy of a Material 3 [`Carousel`].
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PropEnum)]
@@ -27,20 +29,17 @@ struct CarouselContext {
     item_height: Prop<f32>,
     gap: Prop<f32>,
     viewport_w: Signal<f32>,
-    /// Native scroll offset in logical pixels (`0.0 ..= (count - 1) * stride`).
-    scroll_x: Signal<f32>,
     /// Continuous scroll position in item-index units (`0.0 ..= (count - 1)`).
     position: Signal<f32>,
-    item_count: Rc<Cell<usize>>,
+    item_count: Rc<std::cell::Cell<usize>>,
     item_count_signal: Signal<usize>,
-    scroll_to_index: Rc<dyn Fn(usize)>,
-    suppress_click: Rc<Cell<bool>>,
+    snap_to: Rc<dyn Fn(f32)>,
 }
 
 /// Properties for [`Carousel`].
 #[derive(Debug, Clone, PartialEq, Props)]
 pub struct CarouselProps {
-    /// Layout strategy (`multiBrowse`, `uncontained`, `hero`, `centerAlignedHero`, `fullScreen`).
+    /// Layout strategy (`multiBrowse`, `uncontained`, `hero`, `fullScreen`).
     #[prop(default)]
     pub variant: Prop<CarouselVariant>,
     /// Height of carousel items in logical pixels (default `220`).
@@ -91,13 +90,6 @@ fn keyline_sizes(variant: CarouselVariant, viewport_w: f32, gap: f32) -> (f32, f
     }
 }
 
-/// Constant per-item scroll stride (`large + gap`), matching AndroidX M3 Carousel's
-/// fixed-page-size scroll track so scrolling is always linear and 1:1 with pointer motion.
-fn scroll_stride(variant: CarouselVariant, viewport_w: f32, gap: f32) -> f32 {
-    let (large, _, _) = keyline_sizes(variant, viewport_w, gap);
-    (large + gap).max(120.0)
-}
-
 fn item_width_at(variant: CarouselVariant, dist: f32, viewport_w: f32, gap: f32) -> f32 {
     let (large, medium, small) = keyline_sizes(variant, viewport_w, gap);
     match variant {
@@ -117,13 +109,14 @@ fn item_width_at(variant: CarouselVariant, dist: f32, viewport_w: f32, gap: f32)
                 small
             }
         }
-        CarouselVariant::Uncontained | CarouselVariant::FullScreen => large,
+        CarouselVariant::Uncontained => large,
+        CarouselVariant::FullScreen => large,
     }
 }
 
-/// Compute `(viewport_x, visible_width, mask_inner_width)` for item `idx` given continuous `pos`.
-/// Uses edge-anchored interpolation so the first slide sits flush-left and the last slide sits
-/// flush-right while the underlying scroll track remains constant-stride.
+/// Compute `(x, visible_width, mask_inner_width)` for item `idx` given continuous `pos` and viewport `W`.
+/// Uses edge-anchored interpolation so the first slide sits flush-left and the last slide sits flush-right,
+/// with zero trailing dead space.
 fn layout_item(
     idx: usize,
     count: usize,
@@ -147,6 +140,7 @@ fn layout_item(
         }
     };
 
+    // Cumulative x position of each item in the strip.
     let mut total_w = 0.0_f32;
     let mut item_x = 0.0_f32;
     let mut my_w = inner_w;
@@ -162,68 +156,145 @@ fn layout_item(
         }
     }
 
-    let max_vis_scroll = (total_w - viewport_w).max(0.0);
+    let max_scroll = (total_w - viewport_w).max(0.0);
     let scroll_t = if count > 1 {
         (pos / (count - 1) as f32).clamp(-0.15, 1.15)
     } else {
         0.0
     };
-    (item_x - scroll_t * max_vis_scroll, my_w, inner_w)
+    let scroll_offset = scroll_t * max_scroll;
+    (item_x - scroll_offset, my_w, inner_w)
 }
 
-/// A Material 3 Carousel built on a constant-stride native horizontal scroll track
-/// (following AndroidX Material 3's fixed-stride pager + keyline mask-clipping architecture)
-/// for linear 1:1 scrolling, native snap physics, and smooth nested scrolling on mobile & desktop.
+struct SnapSpring {
+    pos: f32,
+    vel: f32,
+    target: f32,
+    last_tick: Instant,
+}
+
+fn step_snap_spring(
+    st_rc: Rc<RefCell<SnapSpring>>,
+    position: Signal<f32>,
+    generation: Arc<AtomicU64>,
+    my_gen: u64,
+) {
+    request_animation_frame(move |_| {
+        if generation.load(Ordering::Relaxed) != my_gen {
+            return;
+        }
+        if reduce_motion() {
+            let mut st = st_rc.borrow_mut();
+            st.pos = st.target;
+            st.vel = 0.0;
+            let snapped = st.target;
+            drop(st);
+            position.set(snapped);
+            return;
+        }
+        let spring = MotionToken::DefaultSpatial.spring();
+        let now = Instant::now();
+        let (next_pos, done) = {
+            let mut st = st_rc.borrow_mut();
+            let dt = now.duration_since(st.last_tick).as_secs_f32().clamp(0.001, 0.05);
+            st.last_tick = now;
+            let substeps = 4;
+            let h = dt / substeps as f32;
+            for _ in 0..substeps {
+                let force = -spring.stiffness * (st.pos - st.target) - spring.damping * st.vel;
+                st.vel += (force / spring.mass) * h;
+                st.pos += st.vel * h;
+            }
+            if (st.pos - st.target).abs() < 1e-3 && st.vel.abs() < 5e-3 {
+                st.pos = st.target;
+                st.vel = 0.0;
+                (st.pos, true)
+            } else {
+                (st.pos, false)
+            }
+        };
+        position.set(next_pos);
+        if !done {
+            step_snap_spring(st_rc, position, generation, my_gen);
+        }
+    });
+}
+
+#[derive(Default)]
+struct DragState {
+    active: bool,
+    base_pos: f32,
+    did_drag: bool,
+}
+
+/// A Material 3 Carousel with official keyline mask-clipping (content never squishes),
+/// edge-to-edge viewport layout, direct pointer-captured horizontal drag, rubber-band overscroll,
+/// and `DefaultSpatial` spring snap-to-item physics.
 #[component]
 pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElement {
     let init_pos = props.active_index.get_untracked().unwrap_or(0) as f32;
     let position = signal(init_pos);
-    let scroll_x = signal(0.0_f32);
-    let item_count = Rc::new(Cell::new(0usize));
+    let item_count = Rc::new(std::cell::Cell::new(0usize));
     let item_count_signal = signal(0usize);
     let viewport_w = signal(600.0_f32);
-    let mouse_drag = stored(None::<(f32, f32, bool)>);
-    let suppress_click = Rc::new(Cell::new(false));
-    let scroller = element_ref();
+    let drag = stored(DragState::default());
 
-    let current_stride = move || {
-        scroll_stride(
-            props.variant.get(),
-            viewport_w.get(),
-            props.gap.get().max(0.0),
-        )
-    };
+    let spring_state = Rc::new(RefCell::new(SnapSpring {
+        pos: init_pos,
+        vel: 0.0,
+        target: init_pos,
+        last_tick: Instant::now(),
+    }));
+    let spring_gen = Arc::new(AtomicU64::new(0));
 
-    let current_stride_untracked = move || {
-        scroll_stride(
-            props.variant.get_untracked(),
-            viewport_w.get_untracked(),
-            props.gap.get_untracked().max(0.0),
-        )
-    };
-
-    let scroll_to_index: Rc<dyn Fn(usize)> = {
+    let animate_to: Rc<dyn Fn(f32)> = {
+        let spring_state = Rc::clone(&spring_state);
+        let spring_gen = Arc::clone(&spring_gen);
         let item_count = Rc::clone(&item_count);
-        Rc::new(move |idx: usize| {
-            let count = item_count.get();
-            if count <= 1 {
-                return;
+        Rc::new(move |target: f32| {
+            let max_idx = item_count.get().saturating_sub(1) as f32;
+            let clamped = target.clamp(0.0, max_idx);
+            if reduce_motion() {
+                spring_gen.fetch_add(1, Ordering::Relaxed);
+                let mut st = spring_state.borrow_mut();
+                st.pos = clamped;
+                st.vel = 0.0;
+                st.target = clamped;
+                drop(st);
+                position.set(clamped);
+            } else {
+                let mut st = spring_state.borrow_mut();
+                st.pos = position.get_untracked();
+                st.target = clamped;
+                st.last_tick = Instant::now();
+                let next_gen = spring_gen.fetch_add(1, Ordering::Relaxed) + 1;
+                drop(st);
+                step_snap_spring(
+                    Rc::clone(&spring_state),
+                    position,
+                    Arc::clone(&spring_gen),
+                    next_gen,
+                );
             }
-            let clamped = idx.min(count - 1);
-            let target_x = clamped as f32 * current_stride_untracked();
-            scroller.scroll_to(point(px(target_x), px(0.0)), !reduce_motion());
         })
     };
 
     {
-        let scroll_to_index = Rc::clone(&scroll_to_index);
+        let spring_gen = Arc::clone(&spring_gen);
+        cleanup(move || {
+            spring_gen.fetch_add(1, Ordering::Relaxed);
+        });
+    }
+
+    {
+        let animate_to = Rc::clone(&animate_to);
         let item_count = Rc::clone(&item_count);
         effect(move || {
             if let Some(idx) = props.active_index.get() {
-                let max_idx = item_count.get().saturating_sub(1);
-                let clamped = (idx as usize).min(max_idx);
-                if (position.get_untracked() - clamped as f32).abs() > 0.05 {
-                    scroll_to_index(clamped);
+                let max_idx = item_count.get().saturating_sub(1) as f32;
+                let clamped = (idx as f32).clamp(0.0, max_idx);
+                if (position.get_untracked() - clamped).abs() > 0.01 {
+                    animate_to(clamped);
                 }
             }
         });
@@ -234,12 +305,10 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
         item_height: props.item_height,
         gap: props.gap,
         viewport_w,
-        scroll_x,
         position,
         item_count: Rc::clone(&item_count),
         item_count_signal,
-        scroll_to_index: Rc::clone(&scroll_to_index),
-        suppress_click: Rc::clone(&suppress_click),
+        snap_to: Rc::clone(&animate_to),
     });
 
     let last_idx = stored(init_pos.round() as u32);
@@ -259,57 +328,64 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
         });
     }
 
-    let snap_count = Rc::clone(&item_count);
-    let track_count = Rc::clone(&item_count);
-    let key_scroll = Rc::clone(&scroll_to_index);
-    let key_count = Rc::clone(&item_count);
-    let scroll_count = Rc::clone(&item_count);
-    let drag_count = Rc::clone(&item_count);
-    let drag_snap = Rc::clone(&scroll_to_index);
-    let drag_suppress = Rc::clone(&suppress_click);
-
-    let finish_mouse_drag = {
-        let drag_snap = Rc::clone(&drag_snap);
-        let drag_count = Rc::clone(&drag_count);
-        move || {
-            let was_dragged = mouse_drag.with(|state| state.take().is_some_and(|(_, _, d)| d));
-            if was_dragged {
-                let max_idx = drag_count.get().saturating_sub(1);
-                let target = (position.get_untracked().round().max(0.0) as usize).min(max_idx);
-                drag_snap(target);
+    let finish_drag = {
+        let animate_to = Rc::clone(&animate_to);
+        let spring_state = Rc::clone(&spring_state);
+        let item_count = Rc::clone(&item_count);
+        move |vel_x: f32| {
+            let was_drag = drag.with(|d| {
+                if !d.active {
+                    return false;
+                }
+                d.active = false;
+                let dragged = d.did_drag;
+                d.did_drag = false;
+                dragged
+            });
+            if !was_drag {
+                return;
             }
+            let cur = position.get_untracked();
+            let max_idx = item_count.get().saturating_sub(1) as f32;
+            // Fling velocity shifts target by +/-1 slide for snappy M3 swipe feel.
+            let target = if vel_x < -120.0 {
+                (cur.floor() + 1.0).clamp(0.0, max_idx)
+            } else if vel_x > 120.0 {
+                (cur.ceil() - 1.0).clamp(0.0, max_idx)
+            } else {
+                cur.round().clamp(0.0, max_idx)
+            };
+            let large = keyline_sizes(
+                props.variant.get_untracked(),
+                viewport_w.get_untracked(),
+                props.gap.get_untracked(),
+            )
+            .0;
+            let stride = (large * 0.75).clamp(140.0, 260.0);
+            spring_state.borrow_mut().vel = (-vel_x / stride).clamp(-8.0, 8.0);
+            animate_to(target);
         }
     };
-    let finish_up = finish_mouse_drag.clone();
-    let finish_leave = finish_mouse_drag.clone();
 
-    scroll()
-        .horizontal()
-        .flex_row()
-        .scrollbar(false)
-        .bounces(true)
-        .smooth_wheel(true)
-        .disable_interval_momentum(true)
-        .element_ref(&scroller)
+    let finish_release = finish_drag.clone();
+    let finish_term = finish_drag;
+
+    let key_animate = Rc::clone(&animate_to);
+    let key_count = Rc::clone(&item_count);
+    view()
+        .relative()
         .focusable(true)
         .w_full()
         .h(move || px(props.item_height.get().max(80.0)))
-        .snap_offsets(move || {
-            let count = item_count_signal.get().max(snap_count.get());
-            if count <= 1 {
-                return Vec::new();
-            }
-            let stride = current_stride();
-            (0..count).map(|i| px(i as f32 * stride)).collect()
-        })
+        .overflow_hidden()
         .on_key_down(move |e: &KeyEvent| {
-            let max_idx = key_count.get().saturating_sub(1);
-            let cur = (position.get_untracked().round().max(0.0) as usize).min(max_idx);
+            let max_idx = key_count.get().saturating_sub(1) as f32;
+            let cur = position.get_untracked().round();
             match e.key.as_str() {
-                "ArrowLeft" => key_scroll(cur.saturating_sub(1)),
-                "ArrowRight" => key_scroll((cur + 1).min(max_idx)),
-                "Home" => key_scroll(0),
-                "End" => key_scroll(max_idx),
+                "ArrowLeft" => key_animate((cur - 1.0).clamp(0.0, max_idx)),
+                "ArrowRight" => key_animate((cur + 1.0).clamp(0.0, max_idx)),
+                "Home" => key_animate(0.0),
+                "End" => key_animate(max_idx),
                 _ => {}
             }
         })
@@ -318,71 +394,46 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
                 viewport_w.set(b.size.width.0);
             }
         })
-        .on_scroll(move |e: &ScrollEvent| {
-            if e.size.width.0 > 1.0 && (viewport_w.get_untracked() - e.size.width.0).abs() > 0.5 {
-                viewport_w.set(e.size.width.0);
-            }
-            let x = e.offset.x.0;
-            if (scroll_x.get_untracked() - x).abs() > 1e-3 {
-                scroll_x.set(x);
-            }
-            let count = scroll_count.get();
-            let stride = current_stride_untracked();
-            let next_pos = if count > 1 && stride > 1.0 {
-                (x / stride).clamp(-0.15, (count - 1) as f32 + 0.15)
-            } else {
-                0.0
-            };
-            if (position.get_untracked() - next_pos).abs() > 1e-4 {
-                position.set(next_pos);
-            }
-        })
-        .on_mouse_move(move |e: &MouseEvent| {
-            if e.pressed_button == Some(MouseButton::Left) {
-                let page_x = e.page_position.x.0;
-                let scroll_target = mouse_drag.with(|state| {
-                    let (start_x, start_scroll, dragged) = match *state {
-                        Some(s) => s,
-                        None => {
-                            let cur = scroll_x.get_untracked();
-                            *state = Some((page_x, cur, false));
-                            return None;
-                        }
-                    };
-                    let dx = page_x - start_x;
-                    if dragged || dx.abs() > 5.0 {
-                        *state = Some((start_x, start_scroll, true));
-                        drag_suppress.set(true);
-                        let max_s =
-                            drag_count.get().saturating_sub(1) as f32 * current_stride_untracked();
-                        Some((start_scroll - dx).clamp(0.0, max_s))
-                    } else {
-                        None
-                    }
+        // Use platform-native horizontal pan activation so outer vertical scroll views
+        // (especially on Android/iOS) yield immediately to horizontal swipes while keeping
+        // taps free for inner CarouselItem tap-to-focus.
+        .claim_touches(TouchClaim::on_pan(PanActivation::horizontal(px(6.0), px(28.0))))
+        .keep_touches(true)
+        .on_responder_grant({
+            let spring_gen = Arc::clone(&spring_gen);
+            move |_: &ResponderEvent| {
+                spring_gen.fetch_add(1, Ordering::Relaxed);
+                let base = position.get_untracked();
+                drag.with(|d| {
+                    d.active = true;
+                    d.base_pos = base;
+                    d.did_drag = true;
                 });
-                if let Some(next_x) = scroll_target {
-                    scroller.scroll_to(point(px(next_x), px(0.0)), false);
-                }
-            } else {
-                finish_mouse_drag();
             }
         })
-        .on_mouse_up(move |_: &MouseEvent| finish_up())
-        .on_mouse_leave(move |_: &MouseEvent| finish_leave())
-        .child(
-            // Constant-width scroll track: `viewport_w + (count - 1) * stride`, so max scroll
-            // is always `(count - 1) * stride` with zero layout collapse or feedback oscillation.
-            view()
-                .relative()
-                .flex_shrink_0()
-                .h_full()
-                .w(move || {
-                    let count = item_count_signal.get().max(track_count.get());
-                    let stride = current_stride();
-                    px(viewport_w.get() + count.saturating_sub(1) as f32 * stride)
-                })
-                .child(props.children),
-        )
+        .on_responder_move(move |e: &ResponderEvent| {
+            let max_idx = item_count.get().saturating_sub(1) as f32;
+            let large = keyline_sizes(
+                props.variant.get_untracked(),
+                viewport_w.get_untracked(),
+                props.gap.get_untracked(),
+            )
+            .0;
+            let stride = (large * 0.75).clamp(140.0, 260.0);
+            let raw = drag.with(|d| d.base_pos) - e.gesture.delta.x.0 / stride;
+            // Soft rubber-band resistance past either end.
+            let next = if raw < 0.0 {
+                raw * 0.25
+            } else if raw > max_idx {
+                max_idx + (raw - max_idx) * 0.25
+            } else {
+                raw
+            };
+            position.set(next);
+        })
+        .on_responder_release(move |e: &ResponderEvent| finish_release(e.gesture.vx))
+        .on_responder_terminate(move |_: &ResponderEvent| finish_term(0.0))
+        .child(props.children)
 }
 
 /// Properties for [`CarouselItem`].
@@ -435,17 +486,15 @@ pub fn CarouselItem(props: CarouselItemProps) -> impl IntoElement {
         let Some(ref c) = ctx_geom else {
             return (0.0, 220.0, 220.0);
         };
-        let count = c.item_count_signal.get().max(c.item_count.get());
-        let (vis_x, vis_w, inner_w) = layout_item(
+        layout_item(
             my_index,
-            count,
+            c.item_count_signal.get().max(c.item_count.get()),
             c.position.get(),
             c.variant.get(),
             c.viewport_w.get(),
             c.gap.get().max(0.0),
             props.width.get(),
-        );
-        (c.scroll_x.get() + vis_x, vis_w, inner_w)
+        )
     };
 
     let geom_cap = geom.clone();
@@ -455,13 +504,7 @@ pub fn CarouselItem(props: CarouselItemProps) -> impl IntoElement {
     };
 
     let ctx_h = ctx.clone();
-    let height_px = move || {
-        px(ctx_h
-            .as_ref()
-            .map(|c| c.item_height.get())
-            .unwrap_or(220.0)
-            .max(80.0))
-    };
+    let height_px = move || px(ctx_h.as_ref().map(|c| c.item_height.get()).unwrap_or(220.0).max(80.0));
 
     let caption = dynamic(move || {
         let title = props.title.get();
@@ -508,10 +551,7 @@ pub fn CarouselItem(props: CarouselItemProps) -> impl IntoElement {
     let ctx_sel = ctx.clone();
     let on_select = move || {
         if let Some(ref c) = ctx_sel {
-            if c.suppress_click.replace(false) {
-                return;
-            }
-            (c.scroll_to_index)(my_index);
+            (c.snap_to)(my_index as f32);
         }
     };
 
