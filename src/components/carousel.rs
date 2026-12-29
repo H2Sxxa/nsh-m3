@@ -68,21 +68,20 @@ fn lerp(a: f32, b: f32, t: f32) -> f32 {
 
 fn keyline_sizes(variant: CarouselVariant, viewport_w: f32, gap: f32) -> (f32, f32, f32) {
     let w = viewport_w.max(240.0);
+    let small = 56.0_f32;
     match variant {
         CarouselVariant::MultiBrowse => {
-            let small = 56.0_f32;
-            let large = (w * 0.46).clamp(200.0, 360.0);
-            let medium = (w * 0.26).clamp(110.0, 210.0);
+            let available = (w - small - 2.0 * gap).max(small * 2.0);
+            let large = (available * 0.64).clamp(112.0, 360.0);
+            let medium = (available - large).clamp(small, 210.0);
             (large, medium, small)
         }
         CarouselVariant::Hero => {
-            let small = 56.0_f32;
-            let large = (w - small - gap).max(180.0);
+            let large = (w - small - gap).max(160.0);
             (large, small, small)
         }
         CarouselVariant::CenterAlignedHero => {
-            let small = 56.0_f32;
-            let large = (w - 2.0 * (small + gap)).max(180.0);
+            let large = (w - 2.0 * (small + gap)).max(160.0);
             (large, small, small)
         }
         CarouselVariant::Uncontained => (220.0, 220.0, 220.0),
@@ -90,33 +89,86 @@ fn keyline_sizes(variant: CarouselVariant, viewport_w: f32, gap: f32) -> (f32, f
     }
 }
 
-fn item_width_at(variant: CarouselVariant, dist: f32, viewport_w: f32, gap: f32) -> f32 {
+/// Exact 1:1 visual pixel distance traveled per slide (`pos: k -> k + 1`).
+fn drag_stride(variant: CarouselVariant, viewport_w: f32, gap: f32) -> f32 {
+    let (large, _, _) = keyline_sizes(variant, viewport_w, gap);
+    (large + gap.max(0.0)).max(80.0)
+}
+
+/// Maximum reachable scroll position in item-index units.
+/// For `Uncontained`, all items have uniform width so scrolling past `max_scroll / step`
+/// produces no visual movement — cap `max_pos` at the real scroll bound to eliminate dead zones.
+fn max_position(variant: CarouselVariant, count: usize, viewport_w: f32, gap: f32) -> f32 {
+    let max_idx = count.saturating_sub(1) as f32;
+    if count <= 1 {
+        return 0.0;
+    }
+    match variant {
+        CarouselVariant::Uncontained => {
+            let (large, _, _) = keyline_sizes(variant, viewport_w, gap);
+            let gap = gap.max(0.0);
+            let total_w = count as f32 * large + max_idx * gap;
+            let max_scroll = (total_w - viewport_w).max(0.0);
+            let step = (large + gap).max(1.0);
+            (max_scroll / step).min(max_idx)
+        }
+        _ => max_idx,
+    }
+}
+
+/// Absorb tiny trailing micro-steps (< 0.25 of a slide) at `max_pos` so `Uncontained`
+/// doesn't get stuck on a 4px remainder stop at the right edge.
+fn snap_stop(target: f32, max_pos: f32) -> f32 {
+    let clamped = target.clamp(0.0, max_pos);
+    if max_pos > 0.0 && (max_pos - clamped) < 0.25 {
+        max_pos
+    } else {
+        clamped
+    }
+}
+
+fn item_width_at(
+    variant: CarouselVariant,
+    idx: usize,
+    count: usize,
+    pos: f32,
+    viewport_w: f32,
+    gap: f32,
+) -> f32 {
     let (large, medium, small) = keyline_sizes(variant, viewport_w, gap);
     match variant {
         CarouselVariant::MultiBrowse => {
-            if dist <= 1.0 {
-                lerp(large, medium, dist)
-            } else if dist <= 2.0 {
-                lerp(medium, small, dist - 1.0)
+            let delta = idx as f32 - pos;
+            if count >= 2 && idx + 2 == count && pos >= (count - 2) as f32 {
+                let t = (pos - (count - 2) as f32).clamp(0.0, 1.0);
+                lerp(large, medium, t)
+            } else if delta <= -1.0 {
+                small
+            } else if delta < 0.0 {
+                lerp(large, small, -delta)
+            } else if delta <= 1.0 {
+                lerp(large, medium, delta)
+            } else if delta <= 2.0 {
+                lerp(medium, small, delta - 1.0)
             } else {
                 small
             }
         }
         CarouselVariant::Hero | CarouselVariant::CenterAlignedHero => {
+            let dist = (idx as f32 - pos).abs();
             if dist <= 1.0 {
                 lerp(large, small, dist)
             } else {
                 small
             }
         }
-        CarouselVariant::Uncontained => large,
-        CarouselVariant::FullScreen => large,
+        CarouselVariant::Uncontained | CarouselVariant::FullScreen => large,
     }
 }
 
 /// Compute `(x, visible_width, mask_inner_width)` for item `idx` given continuous `pos` and viewport `W`.
-/// Uses edge-anchored interpolation so the first slide sits flush-left and the last slide sits flush-right,
-/// with zero trailing dead space.
+/// Anchors each variant's focal keyline cleanly to its M3 slot (flush-left for MultiBrowse/Hero/Uncontained/FullScreen,
+/// centered for CenterAlignedHero) and clamps to `[0, max_scroll]` so the strip sits flush at both ends with zero dead space.
 fn layout_item(
     idx: usize,
     count: usize,
@@ -126,17 +178,21 @@ fn layout_item(
     gap: f32,
     explicit_w: Option<f32>,
 ) -> (f32, f32, f32) {
-    let (large, _, _) = keyline_sizes(variant, viewport_w, gap);
+    let (large, _, small) = keyline_sizes(variant, viewport_w, gap);
     let inner_w = explicit_w.unwrap_or(large).max(52.0);
     if count == 0 {
         return (0.0, inner_w, inner_w);
     }
 
+    let max_pos = max_position(variant, count, viewport_w, gap);
+    let width_pos = pos.clamp(0.0, max_pos);
+    let overscroll = pos - width_pos;
+
     let width_of = |i: usize| -> f32 {
         if let Some(w) = explicit_w {
             w.max(52.0)
         } else {
-            item_width_at(variant, (i as f32 - pos).abs(), viewport_w, gap)
+            item_width_at(variant, i, count, width_pos, viewport_w, gap)
         }
     };
 
@@ -157,12 +213,23 @@ fn layout_item(
     }
 
     let max_scroll = (total_w - viewport_w).max(0.0);
-    let scroll_t = if count > 1 {
-        (pos / (count - 1) as f32).clamp(-0.15, 1.15)
+    let step = if let Some(w) = explicit_w {
+        w.max(52.0) + gap
     } else {
-        0.0
+        match variant {
+            CarouselVariant::MultiBrowse
+            | CarouselVariant::Hero
+            | CarouselVariant::CenterAlignedHero => small + gap,
+            CarouselVariant::Uncontained => inner_w + gap,
+            CarouselVariant::FullScreen => large + gap,
+        }
     };
-    let scroll_offset = scroll_t * max_scroll;
+    let anchor_pos = match variant {
+        CarouselVariant::CenterAlignedHero => width_pos - 1.0,
+        _ => width_pos,
+    };
+    let base_scroll = (anchor_pos * step).clamp(0.0, max_scroll);
+    let scroll_offset = base_scroll + overscroll * step;
     (item_x - scroll_offset, my_w, inner_w)
 }
 
@@ -224,7 +291,38 @@ fn step_snap_spring(
 struct DragState {
     active: bool,
     base_pos: f32,
+    start_ms: f64,
+    last_dx: f32,
     did_drag: bool,
+    /// Rolling `(timestamp_ms, delta_x)` samples over the last ~70ms to resist
+    /// Android lift-frame deceleration while cancelling fling if the finger paused.
+    samples: Vec<(f64, f32)>,
+}
+
+impl DragState {
+    fn record(&mut self, timestamp_ms: f64, dx: f32) {
+        self.last_dx = dx;
+        self.samples.push((timestamp_ms, dx));
+        let cutoff = timestamp_ms - 70.0;
+        while self.samples.len() > 2 && self.samples[0].0 < cutoff {
+            self.samples.remove(0);
+        }
+    }
+
+    /// Returns `(paused, window_vx)` at `release_ms`.
+    fn recent_velocity(&self, release_ms: f64) -> (bool, f32) {
+        let (Some(first), Some(last)) = (self.samples.first(), self.samples.last()) else {
+            return (false, 0.0);
+        };
+        if release_ms - last.0 > 50.0 {
+            return (true, 0.0);
+        }
+        let dt_ms = last.0 - first.0;
+        if dt_ms < 8.0 {
+            return (false, 0.0);
+        }
+        (false, (last.1 - first.1) / (dt_ms as f32 / 1000.0))
+    }
 }
 
 /// A Material 3 Carousel with official keyline mask-clipping (content never squishes),
@@ -247,13 +345,25 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
     }));
     let spring_gen = Arc::new(AtomicU64::new(0));
 
+    let max_pos_untracked = {
+        let item_count = Rc::clone(&item_count);
+        move || {
+            max_position(
+                props.variant.get_untracked(),
+                item_count.get(),
+                viewport_w.get_untracked(),
+                props.gap.get_untracked(),
+            )
+        }
+    };
+
     let animate_to: Rc<dyn Fn(f32)> = {
         let spring_state = Rc::clone(&spring_state);
         let spring_gen = Arc::clone(&spring_gen);
-        let item_count = Rc::clone(&item_count);
+        let max_pos_untracked = max_pos_untracked.clone();
         Rc::new(move |target: f32| {
-            let max_idx = item_count.get().saturating_sub(1) as f32;
-            let clamped = target.clamp(0.0, max_idx);
+            let max_pos = max_pos_untracked();
+            let clamped = target.clamp(0.0, max_pos);
             if reduce_motion() {
                 spring_gen.fetch_add(1, Ordering::Relaxed);
                 let mut st = spring_state.borrow_mut();
@@ -286,13 +396,32 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
         });
     }
 
+    // Re-clamp position when variant, viewport width, or item count changes (e.g. switching to Uncontained on wide screens).
     {
         let animate_to = Rc::clone(&animate_to);
         let item_count = Rc::clone(&item_count);
         effect(move || {
+            let count = item_count_signal.get().max(item_count.get());
+            let max_pos = max_position(
+                props.variant.get(),
+                count,
+                viewport_w.get(),
+                props.gap.get(),
+            );
+            let cur = position.get_untracked();
+            if cur > max_pos + 0.01 {
+                animate_to(max_pos);
+            }
+        });
+    }
+
+    {
+        let animate_to = Rc::clone(&animate_to);
+        let max_pos_untracked = max_pos_untracked.clone();
+        effect(move || {
             if let Some(idx) = props.active_index.get() {
-                let max_idx = item_count.get().saturating_sub(1) as f32;
-                let clamped = (idx as f32).clamp(0.0, max_idx);
+                let max_pos = max_pos_untracked();
+                let clamped = (idx as f32).clamp(0.0, max_pos);
                 if (position.get_untracked() - clamped).abs() > 0.01 {
                     animate_to(clamped);
                 }
@@ -331,38 +460,76 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
     let finish_drag = {
         let animate_to = Rc::clone(&animate_to);
         let spring_state = Rc::clone(&spring_state);
-        let item_count = Rc::clone(&item_count);
-        move |vel_x: f32| {
-            let was_drag = drag.with(|d| {
+        let max_pos_untracked = max_pos_untracked.clone();
+        move |release_ms: f64, event_vx: f32| {
+            let drag_info = drag.with(|d| {
                 if !d.active {
-                    return false;
+                    return None;
                 }
                 d.active = false;
                 let dragged = d.did_drag;
                 d.did_drag = false;
-                dragged
+                let base_pos = d.base_pos;
+                let duration_ms = (release_ms - d.start_ms).max(0.0);
+                let total_dx = d.last_dx;
+                let (paused, window_vx) = d.recent_velocity(release_ms);
+                d.samples.clear();
+                dragged.then_some((base_pos, duration_ms, total_dx, paused, window_vx))
             });
-            if !was_drag {
+            let Some((base_pos, duration_ms, total_dx, paused, window_vx)) = drag_info else {
                 return;
-            }
-            let cur = position.get_untracked();
-            let max_idx = item_count.get().saturating_sub(1) as f32;
-            // Fling velocity shifts target by +/-1 slide for snappy M3 swipe feel.
-            let target = if vel_x < -120.0 {
-                (cur.floor() + 1.0).clamp(0.0, max_idx)
-            } else if vel_x > 120.0 {
-                (cur.ceil() - 1.0).clamp(0.0, max_idx)
-            } else {
-                cur.round().clamp(0.0, max_idx)
             };
-            let large = keyline_sizes(
-                props.variant.get_untracked(),
+            let vel_x = if paused {
+                0.0
+            } else if window_vx.abs() > event_vx.abs() {
+                window_vx
+            } else {
+                event_vx
+            };
+            let cur = position.get_untracked();
+            let max_pos = max_pos_untracked();
+            let variant = props.variant.get_untracked();
+            let delta_pos = cur - base_pos;
+
+            // Embla / Swiper / Compose singleAdvance model:
+            // 1:1 tracking during drag; single-slide advance on quick swipe or fast fling,
+            // otherwise positional snap threshold (35%).
+            let is_fast_fling = !paused && total_dx.abs() >= 28.0 && vel_x.abs() >= 300.0;
+            let is_short_swipe = !paused && total_dx.abs() >= 28.0 && duration_ms <= 280.0;
+            let target = if is_fast_fling || is_short_swipe {
+                let swipe_left = if is_fast_fling {
+                    vel_x < 0.0
+                } else {
+                    total_dx < 0.0
+                };
+                if swipe_left {
+                    snap_stop(cur.max(0.0).floor() + 1.0, max_pos)
+                } else {
+                    let prev = (cur.min(max_pos).ceil() - 1.0).max(0.0);
+                    if (cur - prev).abs() < 0.25 && prev > 0.0 {
+                        (prev - 1.0).max(0.0)
+                    } else {
+                        prev
+                    }
+                }
+            } else if delta_pos > 0.35 {
+                snap_stop((cur + 0.15).round(), max_pos)
+            } else if delta_pos < -0.35 {
+                let prev = (cur - 0.15).round().clamp(0.0, max_pos);
+                if (cur - prev).abs() < 0.25 && prev > 0.0 {
+                    (prev - 1.0).max(0.0)
+                } else {
+                    prev
+                }
+            } else {
+                snap_stop(cur.round(), max_pos)
+            };
+            let stride = drag_stride(
+                variant,
                 viewport_w.get_untracked(),
                 props.gap.get_untracked(),
-            )
-            .0;
-            let stride = (large * 0.75).clamp(140.0, 260.0);
-            spring_state.borrow_mut().vel = (-vel_x / stride).clamp(-8.0, 8.0);
+            );
+            spring_state.borrow_mut().vel = (-vel_x / stride).clamp(-6.0, 6.0);
             animate_to(target);
         }
     };
@@ -371,7 +538,8 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
     let finish_term = finish_drag;
 
     let key_animate = Rc::clone(&animate_to);
-    let key_count = Rc::clone(&item_count);
+    let key_max_pos = max_pos_untracked.clone();
+    let move_max_pos = max_pos_untracked;
     view()
         .relative()
         .focusable(true)
@@ -379,13 +547,21 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
         .h(move || px(props.item_height.get().max(80.0)))
         .overflow_hidden()
         .on_key_down(move |e: &KeyEvent| {
-            let max_idx = key_count.get().saturating_sub(1) as f32;
-            let cur = position.get_untracked().round();
+            let max_pos = key_max_pos();
+            let cur = position.get_untracked();
             match e.key.as_str() {
-                "ArrowLeft" => key_animate((cur - 1.0).clamp(0.0, max_idx)),
-                "ArrowRight" => key_animate((cur + 1.0).clamp(0.0, max_idx)),
+                "ArrowLeft" => {
+                    let prev = (cur.ceil() - 1.0).max(0.0);
+                    let target = if (cur - prev).abs() < 0.25 && prev > 0.0 {
+                        (prev - 1.0).max(0.0)
+                    } else {
+                        prev
+                    };
+                    key_animate(target);
+                }
+                "ArrowRight" => key_animate(snap_stop(cur.floor() + 1.0, max_pos)),
                 "Home" => key_animate(0.0),
-                "End" => key_animate(max_idx),
+                "End" => key_animate(max_pos),
                 _ => {}
             }
         })
@@ -401,38 +577,45 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
         .keep_touches(true)
         .on_responder_grant({
             let spring_gen = Arc::clone(&spring_gen);
-            move |_: &ResponderEvent| {
+            move |e: &ResponderEvent| {
                 spring_gen.fetch_add(1, Ordering::Relaxed);
                 let base = position.get_untracked();
                 drag.with(|d| {
                     d.active = true;
                     d.base_pos = base;
+                    d.start_ms = e.timestamp;
+                    d.last_dx = 0.0;
                     d.did_drag = true;
+                    d.samples.clear();
+                    d.record(e.timestamp, 0.0);
                 });
             }
         })
         .on_responder_move(move |e: &ResponderEvent| {
-            let max_idx = item_count.get().saturating_sub(1) as f32;
-            let large = keyline_sizes(
+            let max_pos = move_max_pos();
+            let stride = drag_stride(
                 props.variant.get_untracked(),
                 viewport_w.get_untracked(),
                 props.gap.get_untracked(),
-            )
-            .0;
-            let stride = (large * 0.75).clamp(140.0, 260.0);
-            let raw = drag.with(|d| d.base_pos) - e.gesture.delta.x.0 / stride;
+            );
+            let dx = e.gesture.delta.x.0;
+            let base = drag.with(|d| {
+                d.record(e.timestamp, dx);
+                d.base_pos
+            });
+            let raw = base - dx / stride;
             // Soft rubber-band resistance past either end.
             let next = if raw < 0.0 {
                 raw * 0.25
-            } else if raw > max_idx {
-                max_idx + (raw - max_idx) * 0.25
+            } else if raw > max_pos {
+                max_pos + (raw - max_pos) * 0.25
             } else {
                 raw
             };
             position.set(next);
         })
-        .on_responder_release(move |e: &ResponderEvent| finish_release(e.gesture.vx))
-        .on_responder_terminate(move |_: &ResponderEvent| finish_term(0.0))
+        .on_responder_release(move |e: &ResponderEvent| finish_release(e.timestamp, e.gesture.vx))
+        .on_responder_terminate(move |e: &ResponderEvent| finish_term(e.timestamp, e.gesture.vx))
         .child(props.children)
 }
 
