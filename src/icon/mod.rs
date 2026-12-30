@@ -20,9 +20,9 @@ impl MaterialSymbol {
     }
 }
 
-impl From<MaterialSymbol> for ImageSrc {
+impl From<MaterialSymbol> for SharedString {
     fn from(symbol: MaterialSymbol) -> Self {
-        ImageSrc::from(symbol.uri)
+        SharedString::from(symbol.uri)
     }
 }
 
