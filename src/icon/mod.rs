@@ -10,8 +10,7 @@ pub use generated::*;
 /// A tree-shakable Material Symbol SVG source.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct MaterialSymbol {
-    /// The URI Resource of the symbol.
-    pub uri: &'static str,
+    uri: &'static str,
 }
 
 impl MaterialSymbol {
@@ -21,9 +20,9 @@ impl MaterialSymbol {
     }
 }
 
-impl From<MaterialSymbol> for ImageSrc {
+impl From<MaterialSymbol> for SharedString {
     fn from(symbol: MaterialSymbol) -> Self {
-        ImageSrc::from(symbol.uri)
+        SharedString::from(symbol.uri)
     }
 }
 
