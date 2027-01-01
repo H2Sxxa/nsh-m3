@@ -7,7 +7,7 @@ use nsh_core::{
 };
 
 use super::{BOTTOM_SHEET_SKIRT, BottomSheetEvent};
-use crate::theme::{MotionScope, MotionToken, ShapeToken, design};
+use crate::theme::{MotionScope, MotionToken, ShapeToken, design, step_spring};
 
 /// A resting height for a bottom sheet. Only `Fullscreen` removes the width cap and top corners.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -236,28 +236,46 @@ impl SnapSheet {
         }
     }
 
-    fn snap(self, target: Stop) {
+    fn snap(self, target: Stop, initial_velocity: f32) {
         self.cancel();
         if target != self.stops.with_untracked(Stops::last) {
             self.scroll_to(0.0);
         }
         let start = self.height.get_untracked();
-        if self.motion.reduced() || start == target.height {
+        let initial_velocity = initial_velocity.clamp(-4000.0, 4000.0);
+        if self.motion.reduced() || (start == target.height && initial_velocity.abs() < 1.0) {
             self.finish(target);
             return;
         }
         let spring = self.motion.spring(MotionToken::DefaultSpatial);
         let task = spawn(async move {
-            let begin = nsh_core::time::now();
-            let duration = spring.settle_ms();
+            let mut last = nsh_core::time::now();
             let top = self.stops.with_untracked(Stops::last).height;
+            let mut pos = start;
+            let mut vel = initial_velocity;
             loop {
-                let elapsed = next_frame().await.duration_since(begin).as_secs_f32() * 1000.0;
-                if elapsed >= duration || self.motion.reduced() {
+                let now = next_frame().await;
+                if self.motion.reduced() {
                     break;
                 }
-                let height = start + (target.height - start) * spring.progress(elapsed);
-                self.height.set(height.clamp(0.0, top));
+                let dt = now.duration_since(last).as_secs_f32().clamp(0.001, 0.05);
+                last = now;
+                (pos, vel) = step_spring(spring, pos, vel, target.height, dt);
+                if pos > top {
+                    pos = top;
+                    if vel > 0.0 {
+                        vel = 0.0;
+                    }
+                } else if pos < 0.0 {
+                    pos = 0.0;
+                    if vel < 0.0 {
+                        vel = 0.0;
+                    }
+                }
+                self.height.set(pos);
+                if (pos - target.height).abs() < 0.5 && vel.abs() < 2.0 {
+                    break;
+                }
             }
             self.finish(target);
         });
@@ -313,7 +331,7 @@ impl SnapSheet {
             };
             s.ordered[s.nearest(projected, prefer_fullscreen)]
         });
-        self.snap(target);
+        self.snap(target, velocity);
     }
 
     fn wheel(self, event: &WheelEvent) {
@@ -384,7 +402,7 @@ impl SnapSheet {
                     self.cx.emit(BottomSheetEvent::Dismiss);
                     after_answer(move || {
                         if self.open.get_untracked() {
-                            self.snap(lowest);
+                            self.snap(lowest, 0.0);
                         }
                     });
                 } else {
@@ -395,6 +413,7 @@ impl SnapSheet {
                 self.snap(
                     self.stops
                         .with_untracked(|s| s.at(self.settled.get_untracked())),
+                    0.0,
                 );
             })
             .on_wheel(move |e: &WheelEvent| self.wheel(e))
@@ -429,10 +448,10 @@ impl SnapSheet {
                 let next = current.saturating_add_signed(by).min(s.ordered.len() - 1);
                 s.ordered[next]
             });
-            self.snap(target);
+            self.snap(target, 0.0);
         };
-        let first = move || self.snap(self.stops.with_untracked(|s| s.ordered[0]));
-        let last = move || self.snap(self.stops.with_untracked(Stops::last));
+        let first = move || self.snap(self.stops.with_untracked(|s| s.ordered[0]), 0.0);
+        let last = move || self.snap(self.stops.with_untracked(Stops::last), 0.0);
         view()
             .w_full()
             .py(px(16.0))

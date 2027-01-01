@@ -195,7 +195,7 @@ pub fn BottomSheet(props: BottomSheetProps, cx: Scope<BottomSheetEvent>) -> impl
                         .child(sheet.scroll(body));
                 }
                 card.max_w(px(640.0))
-                    .rounded_t(px(design(|d| d.shapes.corner(ShapeToken::ExtraLarge))))
+                    .rounded_t(move || px(design(|d| d.shapes.corner(ShapeToken::ExtraLarge))))
                     // Pull-down gesture on the sheet/handle to dismiss with rubber-band resistance.
                     .claim_touches(TouchClaim::on_move().ask(|req: &ClaimRequest| {
                         let d = req.event.gesture.delta;
@@ -419,7 +419,7 @@ pub fn SideSheet(props: SideSheetProps, cx: Scope<SheetEvent>) -> impl IntoEleme
                     v.pt_safe_area()
                         .pr_safe_area()
                         .pb_safe_area()
-                        .rounded_l(px(design(|d| d.shapes.corner(ShapeToken::Large))))
+                        .rounded_l(move || px(design(|d| d.shapes.corner(ShapeToken::Large))))
                         .style_with(|s| s.border_curve(design(|d| d.shapes.border_curve())))
                         .bg(|| theme().adaptive(|c| c.surface_container_low))
                         .state_inline_style(|| Elevation::Level1.surface_style())
