@@ -209,6 +209,7 @@ fn snackbar_surface(
             }
         })
         .rounded(px(design(|d| d.shapes.corner(ShapeToken::ExtraSmall))))
+        .style_with(|s| s.border_curve(design(|d| d.shapes.border_curve())))
         .bg(move || tone().bg())
         .text_color(move || tone().fg())
         .state_inline_style(|| Elevation::Level3.surface_style())

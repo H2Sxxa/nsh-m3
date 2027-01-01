@@ -213,6 +213,7 @@ pub fn Chip(props: ChipProps, cx: Scope<ChipEvent>) -> impl IntoElement {
         .pr(pad_right)
         .gap(px(8.0))
         .rounded(radius)
+        .style_with(|s| s.border_curve(design(|d| d.shapes.border_curve())))
         .border_1()
         .border_color(border)
         .bg(bg)

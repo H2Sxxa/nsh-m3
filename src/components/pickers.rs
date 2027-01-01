@@ -707,6 +707,7 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
         .max_w(px(360.0))
         .flex_col()
         .rounded(px(design(|d| d.shapes.corner(ShapeToken::ExtraLarge))))
+        .style_with(|s| s.border_curve(design(|d| d.shapes.border_curve())))
         .bg(|| theme().adaptive(|c| c.surface_container_high))
         .text_color(|| theme().adaptive(|c| c.on_surface))
         .state_inline_style(move || {
@@ -890,6 +891,7 @@ pub fn TimePicker(props: TimePickerProps, cx: Scope<TimePickerEvent>) -> impl In
                         .w(px(76.0))
                         .h(px(64.0))
                         .rounded(px(design(|d| d.shapes.corner(ShapeToken::Small))))
+                        .style_with(|s| s.border_curve(design(|d| d.shapes.border_curve())))
                         .items_center()
                         .justify_center()
                         .bg(move || {
@@ -941,6 +943,7 @@ pub fn TimePicker(props: TimePickerProps, cx: Scope<TimePickerEvent>) -> impl In
                         .w(px(76.0))
                         .h(px(64.0))
                         .rounded(px(design(|d| d.shapes.corner(ShapeToken::Small))))
+                        .style_with(|s| s.border_curve(design(|d| d.shapes.border_curve())))
                         .items_center()
                         .justify_center()
                         .bg(move || {
@@ -985,6 +988,7 @@ pub fn TimePicker(props: TimePickerProps, cx: Scope<TimePickerEvent>) -> impl In
                             .h(px(64.0))
                             .w(px(48.0))
                             .rounded(px(design(|d| d.shapes.corner(ShapeToken::Small))))
+                            .style_with(|s| s.border_curve(design(|d| d.shapes.border_curve())))
                             .overflow_hidden()
                             .border_1()
                             .border_color(|| theme().adaptive(|c| c.outline))
@@ -1291,6 +1295,7 @@ pub fn TimePicker(props: TimePickerProps, cx: Scope<TimePickerEvent>) -> impl In
                                 .h(px(48.0))
                                 .px(px(8.0))
                                 .rounded(px(design(|d| d.shapes.corner(ShapeToken::Small))))
+                                .style_with(|s| s.border_curve(design(|d| d.shapes.border_curve())))
                                 .bg(|| theme().adaptive(|c| c.surface_container_highest))
                                 .items_center()
                                 .justify_center()
@@ -1467,6 +1472,7 @@ pub fn TimePicker(props: TimePickerProps, cx: Scope<TimePickerEvent>) -> impl In
         .p(px(20.0))
         .gap(px(16.0))
         .rounded(px(design(|d| d.shapes.corner(ShapeToken::ExtraLarge))))
+        .style_with(|s| s.border_curve(design(|d| d.shapes.border_curve())))
         .bg(|| theme().adaptive(|c| c.surface_container_high))
         .text_color(|| theme().adaptive(|c| c.on_surface))
         .state_inline_style(move || {
@@ -1580,6 +1586,7 @@ pub fn DatePickerDialog(
                         .max_w(px(360.0))
                         .flex_col()
                         .rounded(px(design(|d| d.shapes.corner(ShapeToken::ExtraLarge))))
+                        .style_with(|s| s.border_curve(design(|d| d.shapes.border_curve())))
                         .overflow_hidden()
                         .bg(|| theme().adaptive(|c| c.surface_container_high))
                         .state_inline_style(|| Elevation::Level3.surface_style())
@@ -1727,6 +1734,7 @@ pub fn TimePickerDialog(
                     view()
                         .flex_col()
                         .rounded(px(design(|d| d.shapes.corner(ShapeToken::ExtraLarge))))
+                        .style_with(|s| s.border_curve(design(|d| d.shapes.border_curve())))
                         .overflow_hidden()
                         .bg(|| theme().adaptive(|c| c.surface_container_high))
                         .state_inline_style(|| Elevation::Level3.surface_style())

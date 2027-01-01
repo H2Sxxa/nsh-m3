@@ -30,5 +30,5 @@ pub use provider::{
     theme_provider,
 };
 pub use roles::{ColorOverrides, ColorRole, ColorScheme};
-pub use shape::{ShapeToken, Shapes};
+pub use shape::{CornerCurve, ShapeToken, Shapes};
 pub use typography::{TextAppearance, TextEmphasis, TextStyle, Typography, TypographyToken};

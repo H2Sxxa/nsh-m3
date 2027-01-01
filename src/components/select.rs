@@ -194,6 +194,7 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
                     theme().adaptive(|c| c.primary).opacity(0.0)
                 };
                 s.rounded(radius)
+                    .border_curve(design(|d| d.shapes.border_curve()))
                     .overflow_hidden()
                     .bg(AdaptiveColor::TRANSPARENT)
                     .border(px(1.0))
@@ -226,6 +227,7 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
                     theme().adaptive(|c| c.primary).opacity(0.0)
                 };
                 s.rounded(radius)
+                    .border_curve(design(|d| d.shapes.border_curve()))
                     .overflow_hidden()
                     .bg(bg)
                     .outline(px(focus_w))
@@ -370,6 +372,7 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
                     .py(px(6.0))
                     .gap(px(2.0))
                     .rounded(radius)
+                    .border_curve(design(|d| d.shapes.border_curve()))
                     .overflow_hidden()
                     .bg(palette.adaptive(|c| c.surface_container))
                     .text_color(palette.adaptive(|c| c.on_surface))
@@ -413,6 +416,7 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
                     .px(px(12.0))
                     .py(px(8.0))
                     .rounded(px(12.0))
+                    .style_with(|s| s.border_curve(design(|d| d.shapes.border_curve())))
                     .flex_row()
                     .items_center()
                     .justify_between()

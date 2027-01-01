@@ -150,11 +150,13 @@ pub fn Avatar(props: AvatarProps, cx: Scope<AvatarEvent>) -> impl IntoElement {
         .flex_shrink_0()
         .size(move || px(props.size.get().diameter()))
         .rounded(radius)
+        .style_with(|s| s.border_curve(design(|d| d.shapes.border_curve())))
         .overflow_hidden()
         .image_class("object-cover")
         .image_style(move |s| {
             s.size_full()
                 .rounded(radius())
+                .border_curve(design(|d| d.shapes.border_curve()))
                 .transition_opacity()
                 .ease_spring(MotionToken::FastEffects.spring())
         })
@@ -166,6 +168,7 @@ pub fn Avatar(props: AvatarProps, cx: Scope<AvatarEvent>) -> impl IntoElement {
                     .items_center()
                     .justify_center()
                     .rounded(radius())
+                    .border_curve(design(|d| d.shapes.border_curve()))
                     .bg(bg)
                     .text_color(fg),
             )

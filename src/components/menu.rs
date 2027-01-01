@@ -151,6 +151,7 @@ pub fn Submenu(props: SubmenuProps, cx: Scope<SubmenuEvent>) -> impl IntoElement
         .min_h(px(40.0))
         .px(px(12.0))
         .rounded(px(design(|d| d.shapes.corner(ShapeToken::Medium))))
+        .style_with(|s| s.border_curve(design(|d| d.shapes.border_curve())))
         .text_color(fg)
         .child(props.leading_icon.place(|slot| {
             slot.size(px(20.0))
@@ -340,6 +341,7 @@ fn apply_menu_surface_style(
             .py(px(6.0))
             .flex_col()
             .rounded(px(radius))
+            .border_curve(design(|d| d.shapes.border_curve()))
             .bg(bg)
             .text_color(fg)
             .transition_all()
@@ -512,6 +514,7 @@ pub fn MenuItem(props: MenuItemProps, cx: Scope<MenuItemEvent>) -> impl IntoElem
         .flex_row()
         .items_center()
         .rounded(move || px(design(|d| d.shapes.corner(ShapeToken::Medium))))
+        .style_with(|s| s.border_curve(design(|d| d.shapes.border_curve())))
         .bg(base_bg)
         .text_color(foreground)
         .opacity(move || if disabled.get() { 0.38 } else { 1.0_f32 })
@@ -599,6 +602,7 @@ pub fn MenuGroup(props: MenuGroupProps) -> impl IntoElement {
                 s.px(px(4.0))
                     .py(px(6.0))
                     .rounded(px(radius))
+                    .border_curve(design(|d| d.shapes.border_curve()))
                     .bg(bg)
                     .text_color(fg),
                 shadow,

@@ -262,6 +262,7 @@ pub fn NavigationRail(
                     .pb_safe_area()
                     .flex_col()
                     .rounded_r(px(design(|d| d.shapes.corner(ShapeToken::Large))))
+                    .style_with(|s| s.border_curve(design(|d| d.shapes.border_curve())))
                     .overflow_hidden()
                     .bg(move || {
                         props

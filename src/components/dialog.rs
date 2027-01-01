@@ -116,6 +116,7 @@ pub fn Dialog(props: DialogProps, cx: Scope<DialogEvent>) -> impl IntoElement {
                                 .p(px(24.0))
                                 .gap(px(16.0))
                                 .rounded(px(design(|d| d.shapes.corner(ShapeToken::ExtraLarge))))
+                                .style_with(|s| s.border_curve(design(|d| d.shapes.border_curve())))
                                 .bg(|| theme().adaptive(|c| c.surface_container_high))
                                 .text_color(|| theme().adaptive(|c| c.on_surface))
                                 .state_inline_style(|| Elevation::Level3.surface_style())

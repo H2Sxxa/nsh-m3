@@ -287,6 +287,7 @@ pub fn SearchView(props: SearchViewProps, cx: Scope<SearchEvent>) -> impl IntoEl
                             } else {
                                 s.max_w(px(640.0))
                                     .max_h(px(520.0))
+                                    .border_curve(design(|d| d.shapes.border_curve()))
                                     .rounded(px(design(|d| {
                                         d.shapes.corner(ShapeToken::ExtraLarge)
                                     })))

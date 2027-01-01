@@ -424,6 +424,7 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                         theme().adaptive(|c| c.primary).opacity(0.0)
                     };
                     s.rounded(radius)
+                        .border_curve(design(|d| d.shapes.border_curve()))
                         .overflow_hidden()
                         .bg(bg)
                         .outline(px(focus_w))
@@ -454,6 +455,7 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                         theme().adaptive(|c| c.primary).opacity(0.0)
                     };
                     s.rounded(radius)
+                        .border_curve(design(|d| d.shapes.border_curve()))
                         .overflow_hidden()
                         .bg(AdaptiveColor::TRANSPARENT)
                         .border(px(1.0))

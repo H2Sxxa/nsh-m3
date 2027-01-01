@@ -276,6 +276,7 @@ fn surface(
         })
         .app_class("disabled:opacity-40 transition-[colors,border-radius,opacity,shadow]")
         .style_with(move |style| {
+            let style = style.border_curve(design(|d| d.shapes.border_curve()));
             let appearance = appearance.get();
             if appearance.variant == Outlined {
                 let color = if selected.get() == Some(true) {

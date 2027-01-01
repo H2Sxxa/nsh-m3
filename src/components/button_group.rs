@@ -412,7 +412,9 @@ pub fn ButtonGroupItem(props: ButtonGroupItemProps, cx: Scope<ButtonEvent>) -> i
         })
         .style_with(move |s| {
             let (l, r) = corner_radii();
-            s.rounded_l(px(l)).rounded_r(px(r))
+            s.border_curve(design(|d| d.shapes.border_curve()))
+                .rounded_l(px(l))
+                .rounded_r(px(r))
         })
         .bg(bg)
         .text_color(fg)

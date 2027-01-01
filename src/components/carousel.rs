@@ -909,6 +909,7 @@ pub fn CarouselItem(props: CarouselItemProps) -> impl IntoElement {
         })
         .h(move || if is_vert_h() { px(geom_h().1) } else { height_px_outer() })
         .rounded(px(design(|d| d.shapes.corner(ShapeToken::ExtraLarge))))
+        .style_with(|s| s.border_curve(design(|d| d.shapes.border_curve())))
         .overflow_hidden()
         .bg(item_bg)
         .text_color(item_fg)

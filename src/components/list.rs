@@ -197,7 +197,9 @@ pub fn ListItem(props: ListItemProps, cx: Scope<ButtonEvent>) -> impl IntoElemen
         .text_color(fg)
         .style_with(move |s| {
             let (top_r, bot_r) = corner_radii();
-            s.rounded_t(px(top_r)).rounded_b(px(bot_r))
+            s.border_curve(design(|d| d.shapes.border_curve()))
+                .rounded_t(px(top_r))
+                .rounded_b(px(bot_r))
         })
         .app_class("transition-[colors,border-radius]")
         .ease_spring(MotionToken::FastSpatial.spring())

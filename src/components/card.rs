@@ -112,6 +112,7 @@ pub fn Card(props: CardProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
                 }
             })
             .style_with(move |s| {
+                let s = s.border_curve(design(|d| d.shapes.border_curve()));
                 if variant() == CardVariant::Outlined {
                     let color = if props.disabled.get() {
                         theme().adaptive(|c| c.outline).opacity(0.12)
@@ -173,6 +174,7 @@ pub fn Card(props: CardProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
         .bg(bg)
         .text_color(|| theme().adaptive(|c| c.on_surface))
         .style_with(move |s| {
+            let s = s.border_curve(design(|d| d.shapes.border_curve()));
             if variant() == CardVariant::Outlined {
                 s.border_1()
                     .border_color(theme().adaptive(|c| c.outline_variant))

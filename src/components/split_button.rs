@@ -121,6 +121,7 @@ pub fn SplitButton(props: SplitButtonProps, cx: Scope<SplitButtonEvent>) -> impl
         .bg(bg)
         .text_color(fg)
         .style_with(move |s| {
+            let s = s.border_curve(design(|d| d.shapes.border_curve()));
             if props.variant.get() == ButtonVariant::Outlined {
                 s.border_1()
                     .border_color(theme().adaptive(|c| c.outline))
@@ -184,6 +185,7 @@ pub fn SplitButton(props: SplitButtonProps, cx: Scope<SplitButtonEvent>) -> impl
         .w(move || px(metrics(props.size.get()).2))
         .style_with(move |s| {
             let half = px(metrics(props.size.get()).0 * 0.5);
+            let s = s.border_curve(design(|d| d.shapes.border_curve()));
             let s = if props.open.get() {
                 s.rounded(half)
             } else {
