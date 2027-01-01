@@ -1,6 +1,6 @@
 use crate::icon;
 use crate::theme::{MotionToken, TypographyToken, design, theme};
-use nsh_core::{AccessibilityState, Checked, TransformKind, prelude::*};
+use nsh_core::{AccessibilityState, Checked, TransformKind, element::linked_signal, prelude::*};
 
 /// Properties for [`Switch`].
 #[derive(Debug, Clone, PartialEq, Props)]
@@ -11,6 +11,9 @@ pub struct SwitchProps {
     /// Disable interaction.
     #[prop(default)]
     pub disabled: Prop<bool>,
+    /// Set to false when a parent owns input, focus and accessibility.
+    #[prop(default = true)]
+    pub interactive: Prop<bool>,
     /// Show check/close Material symbols inside the thumb.
     #[prop(default)]
     pub icons: Prop<bool>,
@@ -30,30 +33,33 @@ pub enum SwitchEvent {
     Change(bool),
 }
 
-#[derive(Default)]
-struct DragState {
-    active: bool,
-    base_x: f32,
-    cur_x: f32,
-    did_drag: bool,
-}
-
 /// A Material 3 Expressive switch with native pointer-captured drag-to-toggle,
 /// live midpoint visual preview, GPU spring thumb travel, and 40dp state-layer halo.
 #[component]
 pub fn Switch(props: SwitchProps, cx: Scope<SwitchEvent>) -> impl IntoElement {
     let motion = crate::theme::motion();
-    let pressed = signal(false);
-    let hovered = signal(false);
-    let drag_preview = signal(None::<bool>);
-    let drag = stored(DragState::default());
-
-    // Visual checked state follows live drag midpoint while dragging, else `props.checked`.
-    let visual_checked = move || drag_preview.get().unwrap_or_else(|| props.checked.get());
-
+    let enabled = move || props.interactive.get() && !props.disabled.get();
+    // Switching input ownership cancels hover, press and any live drag preview.
+    let reset_press = move || {
+        enabled();
+        false
+    };
+    let held = linked_signal(reset_press);
+    let hovered = linked_signal(reset_press);
+    let drag_x = linked_signal(move || {
+        enabled();
+        None::<f32>
+    });
+    let drag_origin = stored(None::<f32>);
+    let pressed = move || held.get() || drag_x.get().is_some();
+    let visual_checked = move || {
+        drag_x
+            .get()
+            .map_or_else(|| props.checked.get(), |x| x >= 10.0)
+    };
     let target_x = move || if props.checked.get() { 20.0 } else { 0.0 };
     let target_scale = move || {
-        if pressed.get() && !props.disabled.get() {
+        if pressed() {
             1.0_f32
         } else if visual_checked() || props.icons.get() {
             24.0 / 28.0
@@ -64,7 +70,7 @@ pub fn Switch(props: SwitchProps, cx: Scope<SwitchEvent>) -> impl IntoElement {
     let target_halo = move || {
         if props.disabled.get() {
             0.0_f32
-        } else if pressed.get() {
+        } else if pressed() {
             0.10_f32
         } else if hovered.get() {
             0.08_f32
@@ -81,17 +87,17 @@ pub fn Switch(props: SwitchProps, cx: Scope<SwitchEvent>) -> impl IntoElement {
         let x = target_x();
         let sc = target_scale();
         let ha = target_halo();
-        let is_dragging = drag.with(|d| d.active && d.did_drag);
+        if let Some(drag) = drag_x.get() {
+            thumb_x.set(drag);
+        } else if motion.reduced() {
+            thumb_x.set(x);
+        } else {
+            thumb_x.spring(x, motion.spring(MotionToken::FastSpatial));
+        }
         if motion.reduced() {
-            if !is_dragging {
-                thumb_x.set(x);
-            }
             thumb_scale.set(sc);
             halo_alpha.set(ha);
         } else {
-            if !is_dragging {
-                thumb_x.spring(x, motion.spring(MotionToken::FastSpatial));
-            }
             thumb_scale.spring(sc, motion.spring(MotionToken::FastSpatial));
             halo_alpha.spring(ha, motion.spring(MotionToken::FastEffects));
         }
@@ -138,12 +144,12 @@ pub fn Switch(props: SwitchProps, cx: Scope<SwitchEvent>) -> impl IntoElement {
                 theme().adaptive(|c| c.on_surface).opacity(0.38)
             }
         } else if checked {
-            if hovered.get() || pressed.get() {
+            if hovered.get() || pressed() {
                 theme().adaptive(|c| c.primary_container)
             } else {
                 theme().adaptive(|c| c.on_primary)
             }
-        } else if hovered.get() || pressed.get() {
+        } else if hovered.get() || pressed() {
             theme().adaptive(|c| c.on_surface_variant)
         } else {
             theme().adaptive(|c| c.outline)
@@ -174,7 +180,9 @@ pub fn Switch(props: SwitchProps, cx: Scope<SwitchEvent>) -> impl IntoElement {
                 if c {
                     theme().adaptive(|s| s.on_surface).opacity(0.38)
                 } else {
-                    theme().adaptive(|s| s.surface_container_highest).opacity(0.38)
+                    theme()
+                        .adaptive(|s| s.surface_container_highest)
+                        .opacity(0.38)
                 }
             } else if c {
                 theme().adaptive(|s| s.on_primary_container)
@@ -264,49 +272,24 @@ pub fn Switch(props: SwitchProps, cx: Scope<SwitchEvent>) -> impl IntoElement {
         )
     });
 
-    let finish_gesture = move |commit: bool| {
-        let outcome = drag.with(|d| {
-            if !d.active {
-                return None;
-            }
-            d.active = false;
-            let was_drag = d.did_drag;
-            d.did_drag = false;
-            Some((was_drag, d.cur_x))
-        });
-        pressed.set(false);
-        drag_preview.set(None);
-        let Some((was_drag, cur_x)) = outcome else {
-            return;
-        };
-        let current = props.checked.get_untracked();
-        if !commit {
-            let rest = if current { 20.0 } else { 0.0 };
-            if motion.reduced() {
-                thumb_x.set(rest);
-            } else {
-                thumb_x.spring(rest, motion.spring(MotionToken::FastSpatial));
-            }
-            return;
-        }
-        let want = if was_drag { cur_x >= 10.0 } else { !current };
-        if want != current {
-            cx.emit(SwitchEvent::Change(want));
-        } else {
-            let rest = if current { 20.0 } else { 0.0 };
-            if motion.reduced() {
-                thumb_x.set(rest);
-            } else {
-                thumb_x.spring(rest, motion.spring(MotionToken::FastSpatial));
-            }
-        }
-    };
-
     view()
-        .focusable(move || !props.disabled.get())
+        .pointer_events(move || {
+            if props.interactive.get() {
+                PointerEvents::Auto
+            } else {
+                PointerEvents::None
+            }
+        })
+        .accessibility_elements_hidden(move || !props.interactive.get())
+        .focusable(enabled)
         .disabled(props.disabled)
         .role(AccessibilityRole::Switch)
-        .optional_label(move || props.accessibility_label.get().or_else(|| props.label.get()))
+        .optional_label(move || {
+            props
+                .accessibility_label
+                .get()
+                .or_else(|| props.label.get())
+        })
         .accessibility_state(move || AccessibilityState {
             checked: Some(if props.checked.get() {
                 Checked::True
@@ -325,67 +308,55 @@ pub fn Switch(props: SwitchProps, cx: Scope<SwitchEvent>) -> impl IntoElement {
                 .outline_offset(px(2.0))
                 .outline_color(|| theme().adaptive(|c| c.secondary))
         })
-        .on_mouse_enter(move |_: &MouseEvent| hovered.set(true))
+        .on_mouse_enter(move |_: &MouseEvent| hovered.set(untracked(enabled)))
         .on_mouse_leave(move |_: &MouseEvent| hovered.set(false))
-        .on_key_down(move |e: &KeyEvent| {
-            if !props.disabled.get_untracked()
-                && matches!(e.key.as_str(), " " | "Enter")
-            {
+        .on_press_down(move || {
+            drag_origin.with(|origin| *origin = None);
+            held.set(untracked(enabled));
+        })
+        .on_press_up(move || held.set(false))
+        .on_press(move || {
+            // Short drags can finish inside the platform's tap tolerance.
+            if drag_origin.get().is_none() && untracked(enabled) {
                 cx.emit(SwitchEvent::Change(!props.checked.get_untracked()));
             }
         })
-        // Native pointer capture: dragging smoothly tracks 1:1 even if the cursor leaves the track.
-        .claim_touches(TouchClaim::on_start().ask(move |request: &ClaimRequest| {
-            if !props.disabled.get_untracked() {
-                request.claim();
-            }
-        }))
+        // A native press handles taps and keyboard activation. Claiming a horizontal
+        // drag on move cancels that press and leaves vertical scrolling to the list.
+        .claim_touches(
+            TouchClaim::on_pan(PanActivation::horizontal(px(2.0), px(8.0))).ask(
+                move |request: &ClaimRequest| {
+                    if untracked(enabled) {
+                        // The responder's delta restarts at grant. Keep the initial travel.
+                        let start = untracked(target_x) + request.event.gesture.delta.x.0;
+                        drag_origin.with(|origin| *origin = Some(start));
+                        request.claim();
+                    }
+                },
+            ),
+        )
         .keep_touches(true)
         .on_responder_grant(move |_: &ResponderEvent| {
-            if props.disabled.get_untracked() {
-                return;
-            }
-            let base = if props.checked.get_untracked() {
-                20.0
-            } else {
-                0.0
-            };
-            drag.with(|d| {
-                d.active = true;
-                d.base_x = base;
-                d.cur_x = base;
-                d.did_drag = false;
-            });
-            pressed.set(true);
+            drag_x.set(drag_origin.get().map(|x| x.clamp(0.0, 20.0)));
         })
         .on_responder_move(move |e: &ResponderEvent| {
-            if props.disabled.get_untracked() {
-                return;
+            if let Some(origin) = drag_origin.get()
+                && drag_x.get_untracked().is_some()
+            {
+                let x = origin + e.gesture.delta.x.0;
+                drag_x.set(Some(x.clamp(0.0, 20.0)));
             }
-            let delta_x = e.gesture.delta.x.0;
-            let next_x = drag.with(|d| {
-                if !d.active {
-                    return None;
-                }
-                if delta_x.abs() > 2.0 || d.did_drag {
-                    d.did_drag = true;
-                    let nx = (d.base_x + delta_x).clamp(0.0, 20.0);
-                    d.cur_x = nx;
-                    Some(nx)
-                } else {
-                    None
-                }
-            });
-            if let Some(nx) = next_x {
-                thumb_x.set(nx);
-                let preview = nx >= 10.0;
-                if drag_preview.get_untracked() != Some(preview) {
-                    drag_preview.set(Some(preview));
+        })
+        .on_responder_release(move |_: &ResponderEvent| {
+            if let Some(x) = drag_x.get_untracked() {
+                drag_x.set(None);
+                let next = x >= 10.0;
+                if next != props.checked.get_untracked() {
+                    cx.emit(SwitchEvent::Change(next));
                 }
             }
         })
-        .on_responder_release(move |_: &ResponderEvent| finish_gesture(true))
-        .on_responder_terminate(move |_: &ResponderEvent| finish_gesture(false))
+        .on_responder_terminate(move |_: &ResponderEvent| drag_x.set(None))
         .child(track_and_thumb)
         .child(label_el)
         .child(props.children)

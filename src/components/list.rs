@@ -4,7 +4,7 @@ use std::rc::Rc;
 use crate::components::button::ButtonEvent;
 use crate::interaction::{Ripple, state_layer};
 use crate::theme::{MotionToken, ShapeToken, TypographyToken, design, theme};
-use nsh_core::prelude::*;
+use nsh_core::{AccessibilityState, prelude::*};
 
 /// Visual style of a Material 3 [`List`].
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PropEnum)]
@@ -67,6 +67,11 @@ pub struct ListItemProps {
     pub leading: Prop<Option<Slot>>,
     /// Optional trailing icon, metadata, or control slot.
     pub trailing: Prop<Option<Slot>>,
+    /// Screen-reader role for the whole row (defaults to button).
+    pub role: Prop<Option<AccessibilityRole>>,
+    /// State announced for the row, e.g. checked when the row acts as a switch.
+    #[prop(default)]
+    pub accessibility_state: Prop<AccessibilityState>,
     /// Whether this item is selected.
     #[prop(default)]
     pub selected: Prop<bool>,
@@ -178,6 +183,8 @@ pub fn ListItem(props: ListItemProps, cx: Scope<ButtonEvent>) -> impl IntoElemen
     let button = nsh_base::button()
         .disabled(move || props.disabled.get() || !props.interactive.get())
         .selected(props.selected)
+        .role(props.role)
+        .accessibility_state(props.accessibility_state)
         .accessibility_label(move || Some(props.headline.get()))
         .flex_row()
         .items_center()

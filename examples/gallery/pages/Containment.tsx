@@ -1,6 +1,6 @@
 import { signal, View } from "nsh";
 import {
-  Button, Carousel, CarouselItem, Divider, Icon, List, ListItem,
+  Button, Carousel, CarouselItem, Checkbox, Divider, Icon, List, ListItem, Switch,
   type CarouselOrientation, type CarouselVariant,
 } from "nsh-m3";
 import { outlined } from "../../../src/icon/tsx";
@@ -8,11 +8,36 @@ import { row, Section } from "../shared";
 
 export function ListPage() {
   const selectedItem = signal(0);
+  const wifi = signal(true);
+  const autoJoin = signal(false);
 
   return (
     <Section
       title="List (M3E Segmented & Standard) + Divider"
-      code={`<List variant="segmented">\n  <ListItem headline="Material You" supportingText="Dynamic color system" />\n</List>\n<Divider inset="middleInset" />`}
+      code={`const wifi = signal(true);
+const autoJoin = signal(false);
+
+<List variant="segmented">
+  <ListItem headline="Material You" supportingText="Dynamic color system" />
+</List>
+
+<List>
+  <ListItem
+    headline="Wi-Fi"
+    role="switch"
+    accessibilityState={{ checked: wifi() }}
+    onPress={() => wifi.set(!wifi())}
+    trailing={<Switch checked={wifi()} interactive={false} />}
+  />
+  <Divider inset="middleInset" />
+  <ListItem
+    headline="Auto-join known networks"
+    role="checkbox"
+    accessibilityState={{ checked: autoJoin() }}
+    onPress={() => autoJoin.set(!autoJoin())}
+    trailing={<Checkbox checked={autoJoin()} interactive={false} />}
+  />
+</List>`}
     >
       <View style={{ gap: 16 }}>
         <View class="bg-m3-surface-container rounded-[20px] p-3">
@@ -41,7 +66,23 @@ export function ListPage() {
             />
           </List>
         </View>
-        <Divider inset="middleInset" />
+        <List>
+          <ListItem
+            headline="Wi-Fi"
+            role="switch"
+            accessibilityState={{ checked: wifi() }}
+            onPress={() => wifi.set(!wifi())}
+            trailing={<Switch checked={wifi()} interactive={false} />}
+          />
+          <Divider inset="middleInset" />
+          <ListItem
+            headline="Auto-join known networks"
+            role="checkbox"
+            accessibilityState={{ checked: autoJoin() }}
+            onPress={() => autoJoin.set(!autoJoin())}
+            trailing={<Checkbox checked={autoJoin()} interactive={false} />}
+          />
+        </List>
       </View>
     </Section>
   );

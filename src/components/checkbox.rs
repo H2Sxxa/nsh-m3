@@ -18,6 +18,9 @@ pub struct CheckboxProps {
     /// Disable interaction.
     #[prop(default)]
     pub disabled: Prop<bool>,
+    /// Set to false when a parent owns input, focus and accessibility.
+    #[prop(default = true)]
+    pub interactive: Prop<bool>,
     /// Optional trailing label text.
     pub label: Prop<Option<SharedString>>,
     /// Accessible name when no label is provided.
@@ -38,6 +41,7 @@ pub enum CheckboxEvent {
 #[component]
 pub fn Checkbox(props: CheckboxProps, cx: Scope<CheckboxEvent>) -> impl IntoElement {
     let motion = crate::theme::motion();
+    let inactive = move || !props.interactive.get() || props.disabled.get();
     let active = move || props.checked.get() || props.indeterminate.get();
     let initial = untracked(active);
     let fill_scale = animated_value(if initial { 1.0 } else { 0.45 });
@@ -116,7 +120,7 @@ pub fn Checkbox(props: CheckboxProps, cx: Scope<CheckboxEvent>) -> impl IntoElem
                 .style_with(MotionToken::FastEffects.transition())
                 .group_hover(|s| {
                     s.bg(move || {
-                        if props.disabled.get() {
+                        if inactive() {
                             AdaptiveColor::TRANSPARENT
                         } else {
                             state_layer(AdaptiveColor::TRANSPARENT, halo_ink(), 0.08)
@@ -125,7 +129,7 @@ pub fn Checkbox(props: CheckboxProps, cx: Scope<CheckboxEvent>) -> impl IntoElem
                 })
                 .group_active(|s| {
                     s.bg(move || {
-                        if props.disabled.get() {
+                        if inactive() {
                             AdaptiveColor::TRANSPARENT
                         } else {
                             state_layer(AdaptiveColor::TRANSPARENT, halo_ink(), 0.10)
@@ -198,11 +202,16 @@ pub fn Checkbox(props: CheckboxProps, cx: Scope<CheckboxEvent>) -> impl IntoElem
         )
     });
 
-    nsh_base::button()
+    let button = nsh_base::button()
         .group()
         .role(AccessibilityRole::Checkbox)
-        .disabled(props.disabled)
-        .accessibility_label(move || props.accessibility_label.get().or_else(|| props.label.get()))
+        .disabled(inactive)
+        .accessibility_label(move || {
+            props
+                .accessibility_label
+                .get()
+                .or_else(|| props.label.get())
+        })
         .accessibility_state(move || AccessibilityState {
             checked: Some(if props.indeterminate.get() {
                 Checked::Mixed
@@ -230,5 +239,17 @@ pub fn Checkbox(props: CheckboxProps, cx: Scope<CheckboxEvent>) -> impl IntoElem
         })
         .child(indicator)
         .child(label_el)
-        .child(props.children)
+        .child(props.children);
+
+    // Keep the button and its children mounted when the parent takes over.
+    view()
+        .accessibility_elements_hidden(move || !props.interactive.get())
+        .pointer_events(move || {
+            if props.interactive.get() {
+                PointerEvents::BoxNone
+            } else {
+                PointerEvents::None
+            }
+        })
+        .child(button)
 }
