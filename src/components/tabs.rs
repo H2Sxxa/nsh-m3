@@ -179,7 +179,7 @@ pub fn Tab(props: TabProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
         .min_h(px(48.0))
         .text_color(fg)
         .transition_colors()
-        .ease_spring(MotionToken::FastEffects.spring())
+        .style_with(MotionToken::FastEffects.transition())
         .hover(|s| {
             s.bg(move || {
                 if props.disabled.get() {

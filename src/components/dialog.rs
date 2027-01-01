@@ -47,6 +47,7 @@ pub enum DialogEvent {
 /// A Material 3 Basic or Full-Screen Dialog with spring entrance/exit transitions.
 #[component]
 pub fn Dialog(props: DialogProps, cx: Scope<DialogEvent>) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let mounted = signal(false);
 
     when(
@@ -57,16 +58,16 @@ pub fn Dialog(props: DialogProps, cx: Scope<DialogEvent>) -> impl IntoElement {
 
             effect(move || {
                 let open = props.open.get();
-                if reduce_motion() {
+                if motion.reduced() {
                     progress.set(if open { 1.0 } else { 0.0 });
                     if !open {
                         untracked(|| mounted.set(false));
                     }
                 } else if mounted.get() {
                     if open {
-                        progress.spring(1.0, MotionToken::DefaultSpatial.spring());
+                        progress.spring(1.0, motion.spring(MotionToken::DefaultSpatial));
                     } else {
-                        let exit = progress.spring(0.0, MotionToken::FastEffects.spring());
+                        let exit = progress.spring(0.0, motion.spring(MotionToken::FastEffects));
                         spawn(async move {
                             if exit.await && !props.open.get_untracked() {
                                 mounted.set(false);
@@ -206,7 +207,7 @@ pub fn Dialog(props: DialogProps, cx: Scope<DialogEvent>) -> impl IntoElement {
                                                 .justify_center()
                                                 .text_color(|| theme().adaptive(|c| c.on_surface))
                                                 .transition_colors()
-                                                .ease_spring(MotionToken::FastEffects.spring())
+                                                .style_with(MotionToken::FastEffects.transition())
                                                 .hover(|s| {
                                                     s.bg(|| {
                                                         state_layer(

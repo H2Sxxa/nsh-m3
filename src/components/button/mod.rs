@@ -257,6 +257,7 @@ fn surface(
     cx: Scope<ButtonEvent>,
 ) -> nsh_base::ButtonElement {
     use ButtonVariant::*;
+    let motion = crate::theme::motion();
     let container = move || surface_colors(kind, appearance.get().variant, selected.get()).0;
     let content = move || surface_colors(kind, appearance.get().variant, selected.get()).1;
     let radius = move || px(appearance.get().metrics.radius);
@@ -311,7 +312,7 @@ fn surface(
                 Elevation::Level0.surface_style()
             }
         })
-        .ease_spring(MotionToken::DefaultEffects.spring())
+        .style_with(MotionToken::DefaultEffects.transition())
         .hover(|style| style.bg(move || state_layer(container(), content(), 0.08)))
         .focus_visible(|style| style.bg(move || state_layer(container(), content(), 0.10)))
         .active(|style| {
@@ -336,7 +337,7 @@ fn surface(
                     .border(px(2.0))
                     .border_color(content)
                     .border_t_color(AdaptiveColor::TRANSPARENT)
-                    .style_when(|| !reduce_motion(), |s| s.animate_spin())
+                    .style_when(move || !motion.reduced(), |s| s.animate_spin())
             })
         }));
     if let Some(s) = squeeze {

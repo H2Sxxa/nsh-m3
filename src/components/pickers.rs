@@ -167,6 +167,7 @@ fn format_header_value(mode: DatePickerMode, raw: &str) -> SharedString {
 /// A Material 3 Date Picker supporting single date and date range selection.
 #[component]
 pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let initial = parse_range(&props.value.get_untracked()).0.unwrap_or(Ymd {
         year: 2026,
         month: 1,
@@ -183,27 +184,27 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
     let sel_pop = animated_value(1.0);
 
     let animate_month = move |dir: f32| {
-        if reduce_motion() {
+        if motion.reduced() {
             month_slide.set(0.0);
             month_alpha.set(1.0);
         } else {
             month_slide.set(dir * 26.0);
             month_alpha.set(0.25);
-            month_slide.spring(0.0, MotionToken::FastSpatial.spring());
-            month_alpha.spring(1.0, MotionToken::FastEffects.spring());
+            month_slide.spring(0.0, motion.spring(MotionToken::FastSpatial));
+            month_alpha.spring(1.0, motion.spring(MotionToken::FastEffects));
         }
     };
 
     let trigger_select_anim = move |completed_range: bool| {
-        if reduce_motion() {
+        if motion.reduced() {
             sel_pop.set(1.0);
             range_reveal.set(1.0);
         } else {
             sel_pop.set(0.72);
-            sel_pop.spring(1.0, MotionToken::FastSpatial.spring());
+            sel_pop.spring(1.0, motion.spring(MotionToken::FastSpatial));
             if completed_range {
                 range_reveal.set(0.15);
-                range_reveal.spring(1.0, MotionToken::DefaultSpatial.spring());
+                range_reveal.spring(1.0, motion.spring(MotionToken::DefaultSpatial));
             }
         }
     };
@@ -265,10 +266,10 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
     let year_arrow_rot = animated_value(0.0);
     effect(move || {
         let deg = if picking_year.get() { 180.0 } else { 0.0 };
-        if reduce_motion() {
+        if motion.reduced() {
             year_arrow_rot.set(deg);
         } else {
-            year_arrow_rot.spring(deg, MotionToken::FastSpatial.spring());
+            year_arrow_rot.spring(deg, motion.spring(MotionToken::FastSpatial));
         }
     });
 
@@ -718,7 +719,7 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
             }
         })
         .transition_colors()
-        .ease_spring(MotionToken::DefaultEffects.spring())
+        .style_with(MotionToken::DefaultEffects.transition())
         .child(header)
         .child(nav_bar)
         .child(dynamic(move || {
@@ -812,28 +813,29 @@ fn fmt_hm(h: u32, m: u32) -> String {
 /// with spring mode transitions and shortest-arc clock hand + orb rotation.
 #[component]
 pub fn TimePicker(props: TimePickerProps, cx: Scope<TimePickerEvent>) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let editing_minutes = signal(false);
     let mode_override = signal(None::<TimePickerMode>);
     let active_mode = move || mode_override.get().unwrap_or_else(|| props.mode.get());
     let card_ref = element_ref();
     let mode_scale = animated_value(1.0);
     let mode_alpha = animated_value(1.0);
-    let mode_inited = std::cell::Cell::new(false);
+    let last_mode = std::cell::Cell::new(untracked(active_mode));
 
     effect(move || {
-        let _ = active_mode();
-        if mode_inited.get() {
-            if !reduce_motion() {
-                card_ref.animate_layout(LayoutTransition::spring(
-                    MotionToken::DefaultSpatial.spring(),
-                ));
-                mode_scale.set(0.92);
-                mode_alpha.set(0.0);
-                mode_scale.spring(1.0, MotionToken::FastSpatial.spring());
-                mode_alpha.spring(1.0, MotionToken::FastEffects.spring());
-            }
-        } else {
-            mode_inited.set(true);
+        let mode = active_mode();
+        let changed = last_mode.replace(mode) != mode;
+        if motion.reduced() {
+            mode_scale.set(1.0);
+            mode_alpha.set(1.0);
+        } else if changed {
+            card_ref.animate_layout(LayoutTransition::spring(
+                motion.spring(MotionToken::DefaultSpatial),
+            ));
+            mode_scale.set(0.92);
+            mode_alpha.set(0.0);
+            mode_scale.spring(1.0, motion.spring(MotionToken::FastSpatial));
+            mode_alpha.spring(1.0, motion.spring(MotionToken::FastEffects));
         }
     });
 
@@ -854,10 +856,10 @@ pub fn TimePicker(props: TimePickerProps, cx: Scope<TimePickerEvent>) -> impl In
         let delta = ((raw - prev + 540.0).rem_euclid(360.0)) - 180.0;
         let next = prev + delta;
         last_deg.set(next);
-        if reduce_motion() {
+        if motion.reduced() {
             hand_deg.set(next);
         } else {
-            hand_deg.spring(next, MotionToken::FastSpatial.spring());
+            hand_deg.spring(next, motion.spring(MotionToken::FastSpatial));
         }
     });
 
@@ -1223,7 +1225,7 @@ pub fn TimePicker(props: TimePickerProps, cx: Scope<TimePickerEvent>) -> impl In
                                 }
                             })
                             .transition_colors()
-                            .ease_spring(MotionToken::FastEffects.spring())
+                            .style_with(MotionToken::FastEffects.transition())
                             .child(text(label).state_inline_style(|| {
                                 design(|d| {
                                     d.text_style(TypographyToken::BodyMedium).style()
@@ -1257,7 +1259,7 @@ pub fn TimePicker(props: TimePickerProps, cx: Scope<TimePickerEvent>) -> impl In
                                     }
                                 })
                                 .transition_colors()
-                                .ease_spring(MotionToken::FastEffects.spring())
+                                .style_with(MotionToken::FastEffects.transition())
                                 .child(text(inner_label).state_inline_style(|| {
                                     design(|d| {
                                         d.text_style(TypographyToken::LabelMedium).style()
@@ -1483,7 +1485,7 @@ pub fn TimePicker(props: TimePickerProps, cx: Scope<TimePickerEvent>) -> impl In
             }
         })
         .transition_colors()
-        .ease_spring(MotionToken::DefaultEffects.spring())
+        .style_with(MotionToken::DefaultEffects.transition())
         .child(header)
         .child(body)
         .child(mode_toggle)
@@ -1527,6 +1529,7 @@ pub fn DatePickerDialog(
     props: DatePickerDialogProps,
     cx: Scope<PickerDialogEvent>,
 ) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let mounted = signal(false);
 
     when(
@@ -1538,16 +1541,16 @@ pub fn DatePickerDialog(
 
             effect(move || {
                 let open = props.open.get();
-                if reduce_motion() {
+                if motion.reduced() {
                     progress.set(if open { 1.0 } else { 0.0 });
                     if !open {
                         untracked(|| mounted.set(false));
                     }
                 } else if mounted.get() {
                     if open {
-                        progress.spring(1.0, MotionToken::DefaultSpatial.spring());
+                        progress.spring(1.0, motion.spring(MotionToken::DefaultSpatial));
                     } else {
-                        let exit = progress.spring(0.0, MotionToken::FastEffects.spring());
+                        let exit = progress.spring(0.0, motion.spring(MotionToken::FastEffects));
                         spawn(async move {
                             if exit.await && !props.open.get_untracked() {
                                 mounted.set(false);
@@ -1677,6 +1680,7 @@ pub fn TimePickerDialog(
     props: TimePickerDialogProps,
     cx: Scope<PickerDialogEvent>,
 ) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let mounted = signal(false);
 
     when(
@@ -1688,16 +1692,16 @@ pub fn TimePickerDialog(
 
             effect(move || {
                 let open = props.open.get();
-                if reduce_motion() {
+                if motion.reduced() {
                     progress.set(if open { 1.0 } else { 0.0 });
                     if !open {
                         untracked(|| mounted.set(false));
                     }
                 } else if mounted.get() {
                     if open {
-                        progress.spring(1.0, MotionToken::DefaultSpatial.spring());
+                        progress.spring(1.0, motion.spring(MotionToken::DefaultSpatial));
                     } else {
-                        let exit = progress.spring(0.0, MotionToken::FastEffects.spring());
+                        let exit = progress.spring(0.0, motion.spring(MotionToken::FastEffects));
                         spawn(async move {
                             if exit.await && !props.open.get_untracked() {
                                 mounted.set(false);
@@ -1825,6 +1829,7 @@ pub fn DatePickerPopover(
     props: DatePickerPopoverProps,
     cx: Scope<DatePickerEvent>,
 ) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let internal_open = signal(false);
     let controlled = props.open;
     let is_open = move || controlled.get().unwrap_or_else(|| internal_open.get());
@@ -1835,15 +1840,15 @@ pub fn DatePickerPopover(
         .align(props.align)
         .offset(px(6.0))
         .margin(px(8.0))
-        .popup_starting_style(|s| {
-            if reduce_motion() {
+        .popup_starting_style(move |s| {
+            if motion.reduced() {
                 s
             } else {
                 s.opacity(0.0).scale(0.95)
             }
         })
-        .popup_ending_style(|s| {
-            if reduce_motion() {
+        .popup_ending_style(move |s| {
+            if motion.reduced() {
                 s
             } else {
                 s.opacity(0.0).scale(0.97)
@@ -1851,7 +1856,7 @@ pub fn DatePickerPopover(
         })
         .popup_style(|s| {
             s.transition_all()
-                .ease_spring(MotionToken::FastSpatial.spring())
+                .style_with(MotionToken::FastSpatial.transition())
         })
         .on_open_change(move |ev: &nsh_base::PopoverEvent| {
             if let nsh_base::PopoverEvent::OpenChange(next, _) = ev
@@ -1915,6 +1920,7 @@ pub fn TimePickerPopover(
     props: TimePickerPopoverProps,
     cx: Scope<TimePickerEvent>,
 ) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let internal_open = signal(false);
     let controlled = props.open;
     let is_open = move || controlled.get().unwrap_or_else(|| internal_open.get());
@@ -1925,15 +1931,15 @@ pub fn TimePickerPopover(
         .align(props.align)
         .offset(px(6.0))
         .margin(px(8.0))
-        .popup_starting_style(|s| {
-            if reduce_motion() {
+        .popup_starting_style(move |s| {
+            if motion.reduced() {
                 s
             } else {
                 s.opacity(0.0).scale(0.95)
             }
         })
-        .popup_ending_style(|s| {
-            if reduce_motion() {
+        .popup_ending_style(move |s| {
+            if motion.reduced() {
                 s
             } else {
                 s.opacity(0.0).scale(0.97)
@@ -1941,7 +1947,7 @@ pub fn TimePickerPopover(
         })
         .popup_style(|s| {
             s.transition_all()
-                .ease_spring(MotionToken::FastSpatial.spring())
+                .style_with(MotionToken::FastSpatial.transition())
         })
         .on_open_change(move |ev: &nsh_base::PopoverEvent| {
             if let nsh_base::PopoverEvent::OpenChange(next, _) = ev

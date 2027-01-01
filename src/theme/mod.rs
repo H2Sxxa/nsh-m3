@@ -23,7 +23,10 @@ pub use defaults::{
     design,
 };
 pub use elevation::Elevation;
-pub use motion::{MotionScheme, MotionToken};
+pub(crate) use motion::step_spring;
+pub use motion::{
+    MotionConfig, MotionScheme, MotionScope, MotionSprings, MotionToken, SpringOverride, motion,
+};
 pub use palette::{DEFAULT_SEED, SchemeVariant, Theme};
 pub use provider::{
     ThemeProvider, ThemeProviderApi, ThemeProviderElement, ThemeProviderProps, theme,

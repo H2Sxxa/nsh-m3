@@ -167,6 +167,7 @@ pub enum TextFieldEvent {
 /// inside-box spring floating label (shared by both filled and outlined variants), supporting/error text, and character counter.
 #[component]
 pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let focused = signal(false);
     let hovered = signal(false);
     let label_width = signal(0.0_f32);
@@ -180,10 +181,10 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
 
     effect(move || {
         let target_float = if is_floated() { 1.0 } else { 0.0 };
-        if reduce_motion() {
+        if motion.reduced() {
             float_progress.set(target_float);
         } else {
-            float_progress.spring(target_float, MotionToken::DefaultSpatial.spring());
+            float_progress.spring(target_float, motion.spring(MotionToken::DefaultSpatial));
         }
     });
 
@@ -269,7 +270,7 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                         .number_of_lines(1)
                         .text_color(label_color)
                         .transition_colors()
-                        .ease_spring(MotionToken::FastEffects.spring())
+                        .style_with(MotionToken::FastEffects.transition())
                         .state_inline_style(move || {
                             let token = metrics().typography;
                             design(|d| d.text_style(token).style())
@@ -393,7 +394,7 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
         .on_mouse_enter(move |_: &MouseEvent| hovered.set(true))
         .on_mouse_leave(move |_: &MouseEvent| hovered.set(false))
         .transition_colors()
-        .ease_spring(MotionToken::FastEffects.spring())
+        .style_with(MotionToken::FastEffects.transition())
         .style_with(move |s| {
             let radius = px(corner_radius());
             let disabled = props.disabled.get();

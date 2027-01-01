@@ -38,6 +38,7 @@ impl Default for AnimationFrame {
 }
 
 fn animate_frame(
+    motion: crate::theme::MotionScope,
     frame: Signal<AnimationFrame>,
     started: Instant,
     generation: Arc<AtomicU64>,
@@ -47,7 +48,7 @@ fn animate_frame(
         if generation.load(Ordering::Relaxed) != my_generation {
             return;
         }
-        if reduce_motion() {
+        if motion.reduced() {
             frame.set(AnimationFrame::default());
             return;
         }
@@ -67,7 +68,7 @@ fn animate_frame(
             morph_progress,
             global_rotation,
         });
-        animate_frame(frame, started, generation, my_generation);
+        animate_frame(motion, frame, started, generation, my_generation);
     });
 }
 
@@ -89,6 +90,7 @@ enum LoadingIndicatorVariant {
 }
 
 fn indicator(props: LoadingIndicatorProps, variant: LoadingIndicatorVariant) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let shapes = computed(move || {
         let shapes = props.shapes.get().unwrap_or_else(|| {
             vec![
@@ -118,8 +120,8 @@ fn indicator(props: LoadingIndicatorProps, variant: LoadingIndicatorVariant) -> 
         let generation = Arc::clone(&generation);
         effect(move || {
             let next_gen = generation.fetch_add(1, Ordering::Relaxed) + 1;
-            if !reduce_motion() {
-                animate_frame(frame, Instant::now(), Arc::clone(&generation), next_gen);
+            if !motion.reduced() {
+                animate_frame(motion, frame, Instant::now(), Arc::clone(&generation), next_gen);
             }
         });
     }
@@ -136,7 +138,7 @@ fn indicator(props: LoadingIndicatorProps, variant: LoadingIndicatorVariant) -> 
         LoadingIndicatorVariant::Uncontained => move || theme().adaptive(|colors| colors.primary),
     };
     let content = canvas(move || {
-        let current = if reduce_motion() {
+        let current = if motion.reduced() {
             AnimationFrame::default()
         } else {
             frame.get()
@@ -154,7 +156,7 @@ fn indicator(props: LoadingIndicatorProps, variant: LoadingIndicatorVariant) -> 
     .size(move || px(container_size()))
     .text_color(active_color)
     .rotate(move || {
-        deg(if reduce_motion() {
+        deg(if motion.reduced() {
             0.0
         } else {
             let current = frame.get();

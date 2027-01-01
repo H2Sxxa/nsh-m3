@@ -39,6 +39,7 @@ const BOTTOM_SHEET_MAX_UPWARD_PULL: f32 = 48.0;
 /// A Material 3 Standard or Modal Bottom Sheet with spring slide animation.
 #[component]
 pub fn BottomSheet(props: BottomSheetProps, cx: Scope<SheetEvent>) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let mounted = signal(false);
 
     when(
@@ -89,7 +90,7 @@ pub fn BottomSheet(props: BottomSheetProps, cx: Scope<SheetEvent>) -> impl IntoE
 
             effect(move || {
                 let open = props.open.get();
-                if reduce_motion() {
+                if motion.reduced() {
                     slide.set(if open { 1.0 } else { 0.0 });
                     fade.set(if open { 1.0 } else { 0.0 });
                     if !open {
@@ -97,11 +98,11 @@ pub fn BottomSheet(props: BottomSheetProps, cx: Scope<SheetEvent>) -> impl IntoE
                     }
                 } else if mounted.get() {
                     if open {
-                        slide.spring(1.0, MotionToken::DefaultSpatial.spring());
-                        fade.spring(1.0, MotionToken::DefaultEffects.spring());
+                        slide.spring(1.0, motion.spring(MotionToken::DefaultSpatial));
+                        fade.spring(1.0, motion.spring(MotionToken::DefaultEffects));
                     } else {
-                        let exit = slide.spring(0.0, MotionToken::DefaultEffects.spring());
-                        fade.spring(0.0, MotionToken::FastEffects.spring());
+                        let exit = slide.spring(0.0, motion.spring(MotionToken::DefaultEffects));
+                        fade.spring(0.0, motion.spring(MotionToken::FastEffects));
                         spawn(async move {
                             if exit.await && !props.open.get_untracked() {
                                 mounted.set(false);
@@ -171,17 +172,17 @@ pub fn BottomSheet(props: BottomSheetProps, cx: Scope<SheetEvent>) -> impl IntoE
                     let vy = e.gesture.vy;
                     if dy > 80.0 || vy > 420.0 {
                         dismiss();
-                    } else if reduce_motion() {
+                    } else if motion.reduced() {
                         drag_y.set(0.0);
                     } else {
-                        drag_y.spring(0.0, MotionToken::FastSpatial.spring());
+                        drag_y.spring(0.0, motion.spring(MotionToken::FastSpatial));
                     }
                 })
                 .on_responder_terminate(move |_: &ResponderEvent| {
-                    if reduce_motion() {
+                    if motion.reduced() {
                         drag_y.set(0.0);
                     } else {
-                        drag_y.spring(0.0, MotionToken::FastSpatial.spring());
+                        drag_y.spring(0.0, motion.spring(MotionToken::FastSpatial));
                     }
                 })
                 .child(handle)
@@ -267,6 +268,7 @@ pub struct SideSheetProps {
 /// A Material 3 Standard or Modal Side Sheet sliding in from the trailing edge.
 #[component]
 pub fn SideSheet(props: SideSheetProps, cx: Scope<SheetEvent>) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let mounted = signal(false);
 
     when(
@@ -281,7 +283,7 @@ pub fn SideSheet(props: SideSheetProps, cx: Scope<SheetEvent>) -> impl IntoEleme
 
             effect(move || {
                 let open = props.open.get();
-                if reduce_motion() {
+                if motion.reduced() {
                     slide.set(if open { 1.0 } else { 0.0 });
                     fade.set(if open { 1.0 } else { 0.0 });
                     if !open {
@@ -289,11 +291,11 @@ pub fn SideSheet(props: SideSheetProps, cx: Scope<SheetEvent>) -> impl IntoEleme
                     }
                 } else if mounted.get() {
                     if open {
-                        slide.spring(1.0, MotionToken::DefaultSpatial.spring());
-                        fade.spring(1.0, MotionToken::DefaultEffects.spring());
+                        slide.spring(1.0, motion.spring(MotionToken::DefaultSpatial));
+                        fade.spring(1.0, motion.spring(MotionToken::DefaultEffects));
                     } else {
-                        let exit = slide.spring(0.0, MotionToken::DefaultEffects.spring());
-                        fade.spring(0.0, MotionToken::FastEffects.spring());
+                        let exit = slide.spring(0.0, motion.spring(MotionToken::DefaultEffects));
+                        fade.spring(0.0, motion.spring(MotionToken::FastEffects));
                         spawn(async move {
                             if exit.await && !props.open.get_untracked() {
                                 mounted.set(false);
@@ -336,7 +338,7 @@ pub fn SideSheet(props: SideSheetProps, cx: Scope<SheetEvent>) -> impl IntoEleme
                         .justify_center()
                         .text_color(|| theme().adaptive(|c| c.on_surface_variant))
                         .transition_colors()
-                        .ease_spring(MotionToken::FastEffects.spring())
+                        .style_with(MotionToken::FastEffects.transition())
                         .hover(|s| {
                             s.bg(|| {
                                 state_layer(

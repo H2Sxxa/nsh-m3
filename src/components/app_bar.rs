@@ -47,13 +47,16 @@ pub struct AppBarProps {
 /// A Material 3 top app bar supporting Small, Center-Aligned, Medium, and Large variants with optional subtitle and scroll collapse.
 #[component]
 pub fn AppBar(props: AppBarProps) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let defaults = || design(|d| d.components.app_bar.unwrap_or_default());
     let bar_ref = element_ref();
     let initialized = std::cell::Cell::new(false);
     effect(move || {
         let _ = props.collapsed.get();
-        if initialized.get() && !reduce_motion() {
-            bar_ref.animate_layout(LayoutTransition::spring(MotionToken::DefaultSpatial.spring()));
+        if initialized.get() && !motion.reduced() {
+            bar_ref.animate_layout(LayoutTransition::spring(
+                motion.spring(MotionToken::DefaultSpatial),
+            ));
         } else {
             initialized.set(true);
         }
@@ -176,7 +179,7 @@ pub fn AppBar(props: AppBarProps) -> impl IntoElement {
         .flex_shrink_0()
         .w_full()
         .transition_colors()
-        .ease_spring(MotionToken::DefaultEffects.spring())
+        .style_with(MotionToken::DefaultEffects.transition())
         .bg(bg)
         .text_color(fg)
         .child(
@@ -255,7 +258,7 @@ pub fn SearchAppBar(props: SearchAppBarProps, cx: Scope<SearchEvent>) -> impl In
                 .justify_center()
                 .text_color(fg)
                 .app_class("transition-[colors,border-radius,opacity]")
-                .ease_spring(MotionToken::FastSpatial.spring())
+                .style_with(MotionToken::FastSpatial.transition())
                 .hover(|s| s.bg(move || state_layer(AdaptiveColor::TRANSPARENT, fg(), 0.08)))
                 .active(|s| {
                     s.rounded(px(8.0))
@@ -279,7 +282,7 @@ pub fn SearchAppBar(props: SearchAppBarProps, cx: Scope<SearchEvent>) -> impl In
         .py(px(8.0))
         .gap(px(8.0))
         .transition_colors()
-        .ease_spring(MotionToken::DefaultEffects.spring())
+        .style_with(MotionToken::DefaultEffects.transition())
         .bg(bg)
         .text_color(|| theme().adaptive(|c| c.on_surface))
         .child(props.navigation.place(|slot| slot.flex_shrink_0()))
@@ -296,7 +299,7 @@ pub fn SearchAppBar(props: SearchAppBarProps, cx: Scope<SearchEvent>) -> impl In
                 .bg(|| theme().adaptive(|c| c.surface_container_high))
                 .text_color(|| theme().adaptive(|c| c.on_surface))
                 .transition_colors()
-                .ease_spring(MotionToken::FastEffects.spring())
+                .style_with(MotionToken::FastEffects.transition())
                 .child(dynamic(move || {
                     if props.search_leading.get().is_some() {
                         None

@@ -93,6 +93,7 @@ pub fn NavigationRail(
     props: NavigationRailProps,
     cx: Scope<NavigationRailEvent>,
 ) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let ctx = NavRailContext::new(props.expanded, None);
     provide_context(ctx.clone());
 
@@ -125,8 +126,8 @@ pub fn NavigationRail(
             .accessibility_elements_hidden(true)
             .follow(active_target)
             .follow_transition(move || {
-                (!reduce_motion())
-                    .then_some(LayoutTransition::spring(MotionToken::FastSpatial.spring()))
+                (!motion.reduced())
+                    .then_some(LayoutTransition::spring(motion.spring(MotionToken::FastSpatial)))
             })
             .style_when(is_hidden, |s| s.hidden())
             .bg(|| theme().adaptive(|c| c.secondary_container))
@@ -178,7 +179,7 @@ pub fn NavigationRail(
                     })
                     .text_color(|| theme().adaptive(|c| c.on_surface_variant))
                     .transition_colors()
-                    .ease_spring(MotionToken::DefaultEffects.spring())
+                    .style_with(MotionToken::DefaultEffects.transition())
                     .child(
                         props
                             .header
@@ -211,7 +212,7 @@ pub fn NavigationRail(
 
                 effect(move || {
                     let open = props.expanded.get();
-                    if reduce_motion() {
+                    if motion.reduced() {
                         slide.set(if open { 1.0 } else { 0.0 });
                         fade.set(if open { 1.0 } else { 0.0 });
                         if !open {
@@ -219,11 +220,11 @@ pub fn NavigationRail(
                         }
                     } else if mounted.get() {
                         if open {
-                            slide.spring(1.0, MotionToken::DefaultSpatial.spring());
-                            fade.spring(1.0, MotionToken::DefaultEffects.spring());
+                            slide.spring(1.0, motion.spring(MotionToken::DefaultSpatial));
+                            fade.spring(1.0, motion.spring(MotionToken::DefaultEffects));
                         } else {
-                            let exit = slide.spring(0.0, MotionToken::FastSpatial.spring());
-                            fade.spring(0.0, MotionToken::FastEffects.spring());
+                            let exit = slide.spring(0.0, motion.spring(MotionToken::FastSpatial));
+                            fade.spring(0.0, motion.spring(MotionToken::FastEffects));
                             spawn(async move {
                                 if exit.await
                                     && mounted.try_get().is_some()
@@ -274,7 +275,7 @@ pub fn NavigationRail(
                     .text_color(|| theme().adaptive(|c| c.on_surface_variant))
                     .state_inline_style(|| Elevation::Level2.surface_style())
                     .transition_colors()
-                    .ease_spring(MotionToken::DefaultEffects.spring())
+                    .style_with(MotionToken::DefaultEffects.transition())
                     .bind_translate_x(&offset)
                     .on_layout(move |_: &Bounds<Points>| mounted.set(true))
                     .child(
@@ -332,8 +333,10 @@ pub fn NavigationRail(
 
     effect(move || {
         let _ = props.expanded.get();
-        if initialized.get() && !reduce_motion() {
-            rail_ref.animate_layout(LayoutTransition::spring(MotionToken::DefaultSpatial.spring()));
+        if initialized.get() && !motion.reduced() {
+            rail_ref.animate_layout(LayoutTransition::spring(
+                motion.spring(MotionToken::DefaultSpatial),
+            ));
         } else {
             initialized.set(true);
         }
@@ -359,7 +362,7 @@ pub fn NavigationRail(
         })
         .text_color(|| theme().adaptive(|c| c.on_surface_variant))
         .transition_colors()
-        .ease_spring(MotionToken::DefaultEffects.spring())
+        .style_with(MotionToken::DefaultEffects.transition())
         .child(props.header.place(move |slot| {
             slot.flex_col()
                 .gap(px(8.0))
@@ -467,6 +470,7 @@ pub fn NavigationRailItem(
     props: NavigationRailItemProps,
     cx: Scope<ButtonEvent>,
 ) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let ctx = use_context::<NavRailContext>();
     let rail_expanded = ctx.as_ref().map(|c| (c.expanded, c.forced_expanded));
     let item_ref = element_ref();
@@ -501,12 +505,12 @@ pub fn NavigationRailItem(
 
     effect(move || {
         let on = props.selected.get();
-        if reduce_motion() {
+        if motion.reduced() {
             scale_x.set(if on { 1.0 } else { 0.2 });
             alpha.set(if on { 1.0 } else { 0.0 });
         } else {
-            scale_x.spring(if on { 1.0 } else { 0.2 }, MotionToken::FastSpatial.spring());
-            alpha.spring(if on { 1.0 } else { 0.0 }, MotionToken::FastEffects.spring());
+            scale_x.spring(if on { 1.0 } else { 0.2 }, motion.spring(MotionToken::FastSpatial));
+            alpha.spring(if on { 1.0 } else { 0.0 }, motion.spring(MotionToken::FastEffects));
         }
     });
 
@@ -611,7 +615,7 @@ pub fn NavigationRailItem(
         .opacity(move || if props.disabled.get() { 0.38 } else { 1.0_f32 })
         .bg(AdaptiveColor::TRANSPARENT)
         .transition_colors()
-        .ease_spring(MotionToken::FastEffects.spring())
+        .style_with(MotionToken::FastEffects.transition())
         .style_with(move |s| {
             if expanded() {
                 s.flex_row()
@@ -695,7 +699,7 @@ pub fn NavigationRailItem(
                         .pointer_events(PointerEvents::None)
                         .bg(AdaptiveColor::TRANSPARENT)
                         .transition_colors()
-                        .ease_spring(MotionToken::FastEffects.spring())
+                        .style_with(MotionToken::FastEffects.transition())
                         .group_hover(|s| {
                             s.bg(move || {
                                 if !expanded() && !props.disabled.get() {

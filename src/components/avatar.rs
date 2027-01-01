@@ -158,7 +158,7 @@ pub fn Avatar(props: AvatarProps, cx: Scope<AvatarEvent>) -> impl IntoElement {
                 .rounded(radius())
                 .border_curve(design(|d| d.shapes.border_curve()))
                 .transition_opacity()
-                .ease_spring(MotionToken::FastEffects.spring())
+                .style_with(MotionToken::FastEffects.transition())
         })
         .fallback_style(move |s| {
             let (bg, fg) = props.tone.get().colors();

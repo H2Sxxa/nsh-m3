@@ -21,8 +21,9 @@ pub(crate) struct Ripple {
 
 impl Ripple {
     pub fn new(enabled: impl Fn() -> bool + 'static) -> Self {
+        let motion = crate::theme::motion();
         Self {
-            enabled: computed(move || enabled() && !reduce_motion()),
+            enabled: computed(move || enabled() && !motion.reduced()),
             size: signal(Size::default()),
             press: signal(None),
             released: signal(false),

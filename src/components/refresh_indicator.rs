@@ -41,6 +41,7 @@ pub fn RefreshIndicator(
     props: RefreshIndicatorProps,
     cx: Scope<RefreshIndicatorEvent>,
 ) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let at_top = Rc::new(Cell::new(true));
     let dragging = Rc::new(Cell::new(false));
     let last_pull = Rc::new(Cell::new(0.0_f32));
@@ -67,14 +68,14 @@ pub fn RefreshIndicator(
             } else {
                 (HIDDEN_INDICATOR_Y, 0.5_f32, 0.0_f32, 0.0_f32)
             };
-            if reduce_motion() {
+            if motion.reduced() {
                 indicator_y.set(ty);
                 indicator_scale.set(sc);
                 indicator_alpha.set(al);
                 content_y.set(cy);
             } else {
-                let spatial = MotionToken::FastSpatial.spring();
-                let effects = MotionToken::FastEffects.spring();
+                let spatial = motion.spring(MotionToken::FastSpatial);
+                let effects = motion.spring(MotionToken::FastEffects);
                 indicator_y.spring(ty, spatial);
                 indicator_scale.spring(sc, spatial);
                 indicator_alpha.spring(al, effects);
@@ -90,14 +91,14 @@ pub fn RefreshIndicator(
         } else {
             (HIDDEN_INDICATOR_Y, 0.5_f32, 0.0_f32, 0.0_f32)
         };
-        if reduce_motion() {
+        if motion.reduced() {
             indicator_y.set(ty);
             indicator_scale.set(sc);
             indicator_alpha.set(al);
             content_y.set(cy);
         } else {
-            let spatial = MotionToken::FastSpatial.spring();
-            let effects = MotionToken::FastEffects.spring();
+            let spatial = motion.spring(MotionToken::FastSpatial);
+            let effects = motion.spring(MotionToken::FastEffects);
             indicator_y.spring(ty, spatial);
             indicator_scale.spring(sc, spatial);
             indicator_alpha.spring(al, effects);
@@ -157,16 +158,16 @@ pub fn RefreshIndicator(
             let pulled = last_pull_rel.replace(0.0);
             let threshold = props.threshold.get_untracked().max(32.0);
             if pulled >= threshold && !props.disabled.get_untracked() {
-                if reduce_motion() {
+                if motion.reduced() {
                     indicator_y.set(RESTING_REFRESH_OFFSET);
                     indicator_scale.set(1.0);
                     indicator_alpha.set(1.0);
                     content_y.set(56.0);
                 } else {
-                    let spatial = MotionToken::FastSpatial.spring();
+                    let spatial = motion.spring(MotionToken::FastSpatial);
                     indicator_y.spring(RESTING_REFRESH_OFFSET, spatial);
                     indicator_scale.spring(1.0, spatial);
-                    indicator_alpha.spring(1.0, MotionToken::FastEffects.spring());
+                    indicator_alpha.spring(1.0, motion.spring(MotionToken::FastEffects));
                     content_y.spring(56.0, spatial);
                 }
                 cx.emit(RefreshIndicatorEvent::Refresh);

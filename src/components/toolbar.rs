@@ -50,6 +50,7 @@ pub struct ToolbarProps {
 /// An M3 Expressive Floating or Docked Toolbar built on `nsh_base::Toolbar`.
 #[component]
 pub fn Toolbar(props: ToolbarProps) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let reveal = animated_value(if props.collapsed.get_untracked() {
         0.0
     } else {
@@ -57,10 +58,10 @@ pub fn Toolbar(props: ToolbarProps) -> impl IntoElement {
     });
     effect(move || {
         let target = if props.collapsed.get() { 0.0 } else { 1.0 };
-        if reduce_motion() {
+        if motion.reduced() {
             reveal.set(target);
         } else {
-            reveal.spring(target, MotionToken::FastSpatial.spring());
+            reveal.spring(target, motion.spring(MotionToken::FastSpatial));
         }
     });
     let slide_y = reveal.interpolate(&[0.0, 1.0], &[24.0, 0.0]);
@@ -85,7 +86,7 @@ pub fn Toolbar(props: ToolbarProps) -> impl IntoElement {
         .bg(bg)
         .text_color(fg)
         .transition_colors()
-        .ease_spring(MotionToken::DefaultEffects.spring())
+        .style_with(MotionToken::DefaultEffects.transition())
         .style_with(move |s| {
             let thickness = props.size.get().filter(|v| v.is_finite() && *v > 0.0).unwrap_or(64.0);
             let pad = (thickness * 0.125).round().clamp(4.0, 8.0);

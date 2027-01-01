@@ -145,6 +145,7 @@ pub enum SliderEvent {
 }
 
 fn animate_clock(
+    motion: crate::theme::MotionScope,
     elapsed_ms: Signal<f64>,
     started: Instant,
     generation: Arc<AtomicU64>,
@@ -154,12 +155,12 @@ fn animate_clock(
         if generation.load(Ordering::Relaxed) != my_generation {
             return;
         }
-        if reduce_motion() {
+        if motion.reduced() {
             elapsed_ms.set(0.0);
             return;
         }
         elapsed_ms.set(started.elapsed().as_secs_f64() * 1000.0);
-        animate_clock(elapsed_ms, started, generation, my_generation);
+        animate_clock(motion, elapsed_ms, started, generation, my_generation);
     });
 }
 
@@ -171,13 +172,8 @@ struct SpringAxis {
 
 impl SpringAxis {
     fn step(&mut self, target: f32, dt: f32, spring: Spring) -> bool {
-        let substeps = 4;
-        let h = dt / substeps as f32;
-        for _ in 0..substeps {
-            let force = -spring.stiffness * (self.pos - target) - spring.damping * self.vel;
-            self.vel += (force / spring.mass) * h;
-            self.pos += self.vel * h;
-        }
+        (self.pos, self.vel) =
+            crate::theme::step_spring(spring, self.pos, self.vel, target, dt);
         if (self.pos - target).abs() < 1e-4 && self.vel.abs() < 1e-3 {
             self.pos = target;
             self.vel = 0.0;
@@ -198,6 +194,7 @@ struct SpringState {
 }
 
 fn step_slider_spring(
+    motion: crate::theme::MotionScope,
     state: Rc<RefCell<SpringState>>,
     visual_fractions: Signal<Option<(u64, (f32, f32))>>,
     generation: Arc<AtomicU64>,
@@ -207,7 +204,7 @@ fn step_slider_spring(
         if generation.load(Ordering::Relaxed) != my_generation {
             return;
         }
-        if reduce_motion() {
+        if motion.reduced() {
             let mut st = state.borrow_mut();
             st.start = SpringAxis {
                 pos: st.target_start_frac,
@@ -222,7 +219,7 @@ fn step_slider_spring(
             return;
         }
 
-        let spring = MotionToken::FastSpatial.spring();
+        let spring = motion.spring(MotionToken::FastSpatial);
         let now = Instant::now();
         let (next_pair, done) = {
             let mut st = state.borrow_mut();
@@ -238,7 +235,7 @@ fn step_slider_spring(
             visual_fractions.set(None);
         } else {
             visual_fractions.set(Some((my_generation, next_pair)));
-            step_slider_spring(state, visual_fractions, generation, my_generation);
+            step_slider_spring(motion, state, visual_fractions, generation, my_generation);
         }
     });
 }
@@ -903,6 +900,7 @@ fn draw_slider(
 /// and floating value indicators.
 #[component]
 pub fn Slider(props: SliderProps, cx: Scope<SliderEvent>) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let controlled = props.value;
     let internal = signal(props.default_value.get_untracked());
     let drag_pending = signal(None::<SliderValue>);
@@ -971,7 +969,7 @@ pub fn Slider(props: SliderProps, cx: Scope<SliderEvent>) -> impl IntoElement {
         effect(move || {
             let v = current_value();
             let (ts, te) = target_fractions();
-            let reduced = reduce_motion();
+            let reduced = motion.reduced();
             let immediate = reduced || snap_next.replace(false);
             let mut st = spring_state.borrow_mut();
             st.target = v;
@@ -990,6 +988,7 @@ pub fn Slider(props: SliderProps, cx: Scope<SliderEvent>) -> impl IntoElement {
                 let next_gen = spring_gen.fetch_add(1, Ordering::Relaxed) + 1;
                 drop(st);
                 step_slider_spring(
+                    motion,
                     Rc::clone(&spring_state),
                     visual_fractions,
                     Arc::clone(&spring_gen),
@@ -1002,7 +1001,7 @@ pub fn Slider(props: SliderProps, cx: Scope<SliderEvent>) -> impl IntoElement {
     let effective_fractions = {
         let spring_gen = Arc::clone(&spring_gen);
         move || {
-            if reduce_motion() || drag_pending.get().is_some() {
+            if motion.reduced() || drag_pending.get().is_some() {
                 return target_fractions();
             }
             let cur_gen = spring_gen.load(Ordering::Relaxed);
@@ -1022,13 +1021,19 @@ pub fn Slider(props: SliderProps, cx: Scope<SliderEvent>) -> impl IntoElement {
     let elapsed_ms = signal(0.0_f64);
     let generation = Arc::new(AtomicU64::new(0));
     let should_animate =
-        move || props.wavy.get() && props.playing.get() && !disabled.get() && !reduce_motion();
+        move || props.wavy.get() && props.playing.get() && !disabled.get() && !motion.reduced();
     {
         let generation = Arc::clone(&generation);
         effect(move || {
             let next_gen = generation.fetch_add(1, Ordering::Relaxed) + 1;
             if should_animate() {
-                animate_clock(elapsed_ms, Instant::now(), Arc::clone(&generation), next_gen);
+                animate_clock(
+                    motion,
+                    elapsed_ms,
+                    Instant::now(),
+                    Arc::clone(&generation),
+                    next_gen,
+                );
             }
         });
     }
@@ -1182,7 +1187,7 @@ pub fn Slider(props: SliderProps, cx: Scope<SliderEvent>) -> impl IntoElement {
                         theme().adaptive(|c| c.primary)
                     }
                 })
-                .ease_spring(MotionToken::FastSpatial.spring());
+                .style_with(MotionToken::FastSpatial.transition());
 
             view()
                 .w_full()
@@ -1221,7 +1226,7 @@ pub fn Slider(props: SliderProps, cx: Scope<SliderEvent>) -> impl IntoElement {
                                 "opacity-0 scale-90 group-data-dragging:opacity-100 group-data-dragging:scale-100 \
                                  group-focus-visible:opacity-100 group-focus-visible:scale-100 transition-all",
                             )
-                            .ease_spring(MotionToken::FastSpatial.spring())
+                            .style_with(MotionToken::FastSpatial.transition())
                             .child(
                                 text(label)
                                     .flex_shrink_0()

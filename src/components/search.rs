@@ -67,7 +67,7 @@ pub fn SearchBar(props: SearchBarProps, cx: Scope<SearchEvent>) -> impl IntoElem
                 .justify_center()
                 .text_color(fg)
                 .app_class("transition-[colors,border-radius,opacity]")
-                .ease_spring(MotionToken::FastSpatial.spring())
+                .style_with(MotionToken::FastSpatial.transition())
                 .hover(|s| s.bg(move || state_layer(AdaptiveColor::TRANSPARENT, fg(), 0.08)))
                 .active(move |s| {
                     s.rounded(px(pressed_r))
@@ -99,7 +99,7 @@ pub fn SearchBar(props: SearchBarProps, cx: Scope<SearchEvent>) -> impl IntoElem
         .text_color(|| theme().adaptive(|c| c.on_surface))
         .opacity(move || if props.disabled.get() { 0.38 } else { 1.0_f32 })
         .transition_colors()
-        .ease_spring(MotionToken::FastEffects.spring())
+        .style_with(MotionToken::FastEffects.transition())
         .hover(|s| {
             s.bg(move || {
                 if props.disabled.get() {
@@ -215,6 +215,7 @@ pub struct SearchViewProps {
 /// A Material 3 Search View overlay with a back button, active search input, and scrollable results.
 #[component]
 pub fn SearchView(props: SearchViewProps, cx: Scope<SearchEvent>) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let mounted = signal(false);
 
     when(
@@ -226,16 +227,16 @@ pub fn SearchView(props: SearchViewProps, cx: Scope<SearchEvent>) -> impl IntoEl
 
             effect(move || {
                 let open = props.open.get();
-                if reduce_motion() {
+                if motion.reduced() {
                     fade.set(if open { 1.0 } else { 0.0 });
                     if !open {
                         untracked(|| mounted.set(false));
                     }
                 } else if mounted.get() {
                     if open {
-                        fade.spring(1.0, MotionToken::DefaultSpatial.spring());
+                        fade.spring(1.0, motion.spring(MotionToken::DefaultSpatial));
                     } else {
-                        let exit = fade.spring(0.0, MotionToken::FastEffects.spring());
+                        let exit = fade.spring(0.0, motion.spring(MotionToken::FastEffects));
                         spawn(async move {
                             if exit.await && !props.open.get_untracked() {
                                 mounted.set(false);
@@ -322,7 +323,7 @@ pub fn SearchView(props: SearchViewProps, cx: Scope<SearchEvent>) -> impl IntoEl
                                         .justify_center()
                                         .text_color(fg)
                                         .app_class("transition-[colors,border-radius]")
-                                        .ease_spring(MotionToken::FastSpatial.spring())
+                                        .style_with(MotionToken::FastSpatial.transition())
                                         .hover(|s| {
                                             s.bg(move || {
                                                 state_layer(AdaptiveColor::TRANSPARENT, fg(), 0.08)
@@ -395,7 +396,7 @@ pub fn SearchView(props: SearchViewProps, cx: Scope<SearchEvent>) -> impl IntoEl
                                             .app_class(
                                                 "transition-[colors,border-radius,opacity]",
                                             )
-                                            .ease_spring(MotionToken::FastSpatial.spring())
+                                            .style_with(MotionToken::FastSpatial.transition())
                                             .hover(|s| {
                                                 s.bg(move || {
                                                     state_layer(

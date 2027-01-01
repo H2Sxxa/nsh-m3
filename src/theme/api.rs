@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use nsh_core::{Color, prelude::*};
 
 use super::{
-    ColorOverrides, ComponentDefaults, DEFAULT_SEED, Elevation, MotionToken, SchemeVariant,
-    ShapeToken, Shapes, TextStyle, Theme, Typography, TypographyToken,
+    ColorOverrides, ComponentDefaults, DEFAULT_SEED, Elevation, MotionConfig, MotionToken,
+    SchemeVariant, ShapeToken, Shapes, TextStyle, Theme, Typography, TypographyToken,
 };
 
 /// Theme settings for `M3.theme()` and `ThemeProviderRef.setTheme()` in TSX.
@@ -20,6 +20,8 @@ pub struct ThemeOptions {
     pub colors: Option<ColorOverrides>,
     /// Custom corner scale.
     pub shapes: Option<Shapes>,
+    /// Motion settings inherited by Material components.
+    pub motion: Option<MotionConfig>,
     /// Replacements for Material type roles.
     pub typography: Option<Typography>,
     /// Defaults for controls inside this scope.
@@ -53,6 +55,9 @@ pub struct M3Theme {
     /// Custom corner scale.
     #[prop(skip_none)]
     pub shapes: Option<Shapes>,
+    /// Motion settings inherited by Material components.
+    #[prop(skip_none)]
+    pub motion: Option<MotionConfig>,
     /// Replacements for Material type roles.
     #[prop(skip_none)]
     pub typography: Option<Typography>,
@@ -216,6 +221,7 @@ impl M3 {
         }
         M3Theme {
             shapes: options.shapes,
+            motion: options.motion,
             typography: options.typography,
             components: options.components,
             css_vars: M3CssVars {

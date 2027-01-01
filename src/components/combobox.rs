@@ -74,6 +74,7 @@ pub enum ComboboxEvent {
 /// 3dp focus outline) and [`Menu`](crate::Menu) (16dp expressive surface, rounded rows, checked indicator).
 #[component]
 pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let open = signal(false);
     let hovered = signal(false);
     let query = signal(String::new());
@@ -107,12 +108,12 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
         let active = open.get() && !props.disabled.get();
         let target_rot = if active { 180.0 } else { 0.0 };
         let target_float = if is_floated() { 1.0 } else { 0.0 };
-        if reduce_motion() {
+        if motion.reduced() {
             chevron_rot.set(target_rot);
             float_progress.set(target_float);
         } else {
-            chevron_rot.spring(target_rot, MotionToken::FastSpatial.spring());
-            float_progress.spring(target_float, MotionToken::DefaultSpatial.spring());
+            chevron_rot.spring(target_rot, motion.spring(MotionToken::FastSpatial));
+            float_progress.spring(target_float, motion.spring(MotionToken::DefaultSpatial));
         }
     });
 
@@ -206,7 +207,7 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
                         .number_of_lines(1)
                         .text_color(label_color)
                         .transition_colors()
-                        .ease_spring(MotionToken::FastEffects.spring())
+                        .style_with(MotionToken::FastEffects.transition())
                         .state_inline_style(|| {
                             design(|d| d.text_style(TypographyToken::BodyLarge).style())
                         }),
@@ -300,7 +301,7 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
                 .justify_center()
                 .flex_shrink_0()
                 .text_color(theme().adaptive(|c| c.on_surface_variant))
-                .ease_spring(MotionToken::FastSpatial.spring())
+                .style_with(MotionToken::FastSpatial.transition())
         })
         .clear_button(icon::draw(icon::outlined::CLOSE).size(px(18.0)))
         .clear_button_accessibility_label("Clear selection")
@@ -316,7 +317,7 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
                     "hover:bg-m3-on-surface/8 active:bg-m3-on-surface/10 \
                      active:rounded-[8px] transition-[colors,border-radius]",
                 )
-                .ease_spring(MotionToken::FastSpatial.spring())
+                .style_with(MotionToken::FastSpatial.transition())
                 .child(
                     view()
                         .items_center()
@@ -328,15 +329,15 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
                         ),
                 ),
         )
-        .popup_starting_style(|s| {
-            if reduce_motion() {
+        .popup_starting_style(move |s| {
+            if motion.reduced() {
                 s
             } else {
                 s.opacity(0.0).scale(0.95)
             }
         })
-        .popup_ending_style(|s| {
-            if reduce_motion() {
+        .popup_ending_style(move |s| {
+            if motion.reduced() {
                 s
             } else {
                 s.opacity(0.0).scale(0.97)
@@ -362,7 +363,7 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
                     .border_1()
                     .border_color(palette.adaptive(|c| c.outline_variant).opacity(0.45))
                     .transition_all()
-                    .ease_spring(MotionToken::FastSpatial.spring()),
+                    .style_with(MotionToken::FastSpatial.transition()),
                 shadow,
             )
         })
@@ -384,7 +385,7 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
                     .justify_between()
                     .gap(px(12.0))
                     .text_color(theme().adaptive(|c| c.on_surface))
-                    .ease_spring(MotionToken::FastEffects.spring()),
+                    .style_with(MotionToken::FastEffects.transition()),
             )
         })
         .render_item(move |entry: &SelectEntry| {
@@ -470,7 +471,7 @@ pub fn Combobox(props: ComboboxProps, cx: Scope<ComboboxEvent>) -> impl IntoElem
         .on_mouse_enter(move |_: &MouseEvent| hovered.set(true))
         .on_mouse_leave(move |_: &MouseEvent| hovered.set(false))
         .transition_colors()
-        .ease_spring(MotionToken::FastEffects.spring())
+        .style_with(MotionToken::FastEffects.transition())
         .style_with(move |s| {
             let radius = px(corner_radius());
             let disabled = props.disabled.get();

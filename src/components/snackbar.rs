@@ -141,7 +141,7 @@ fn snackbar_surface(
                 .justify_center()
                 .text_color(ink)
                 .transition_colors()
-                .ease_spring(MotionToken::FastEffects.spring())
+                .style_with(MotionToken::FastEffects.transition())
                 .hover(move |s| {
                     s.bg(move || state_layer(AdaptiveColor::TRANSPARENT, ink(), 0.08))
                 })
@@ -174,7 +174,7 @@ fn snackbar_surface(
                 .justify_center()
                 .text_color(ink)
                 .transition_colors()
-                .ease_spring(MotionToken::FastEffects.spring())
+                .style_with(MotionToken::FastEffects.transition())
                 .hover(move |s| {
                     s.bg(move || state_layer(AdaptiveColor::TRANSPARENT, ink(), 0.08))
                 })
@@ -236,6 +236,7 @@ fn attach_swipe_dismiss(
     swipe_x: AnimatedValue,
     on_dismiss: impl Fn() + Copy + 'static,
 ) -> View {
+    let motion = crate::theme::motion();
     el.bind_translate_x(&swipe_x)
         .claim_touches(TouchClaim::on_move().ask(|req: &ClaimRequest| {
             let d = req.event.gesture.delta;
@@ -252,17 +253,17 @@ fn attach_swipe_dismiss(
             let vx = e.gesture.vx;
             if dx.abs() > 72.0 || vx.abs() > 360.0 {
                 on_dismiss();
-            } else if reduce_motion() {
+            } else if motion.reduced() {
                 swipe_x.set(0.0);
             } else {
-                swipe_x.spring(0.0, MotionToken::FastSpatial.spring());
+                swipe_x.spring(0.0, motion.spring(MotionToken::FastSpatial));
             }
         })
         .on_responder_terminate(move |_: &ResponderEvent| {
-            if reduce_motion() {
+            if motion.reduced() {
                 swipe_x.set(0.0);
             } else {
-                swipe_x.spring(0.0, MotionToken::FastSpatial.spring());
+                swipe_x.spring(0.0, motion.spring(MotionToken::FastSpatial));
             }
         })
 }
@@ -270,6 +271,7 @@ fn attach_swipe_dismiss(
 /// A Material 3 snackbar providing brief feedback at the bottom of the screen.
 #[component]
 pub fn Snackbar(props: SnackbarProps, cx: Scope<SnackbarEvent>) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let mounted = signal(false);
 
     when(
@@ -324,16 +326,16 @@ pub fn Snackbar(props: SnackbarProps, cx: Scope<SnackbarEvent>) -> impl IntoElem
                         });
                     }
 
-                    if reduce_motion() {
+                    if motion.reduced() {
                         progress.set(if open { 1.0 } else { 0.0 });
                         if !open {
                             untracked(|| mounted.set(false));
                         }
                     } else if mounted.get() {
                         if open {
-                            progress.spring(1.0, MotionToken::DefaultSpatial.spring());
+                            progress.spring(1.0, motion.spring(MotionToken::DefaultSpatial));
                         } else {
-                            let exit = progress.spring(0.0, MotionToken::FastEffects.spring());
+                            let exit = progress.spring(0.0, motion.spring(MotionToken::FastEffects));
                             spawn(async move {
                                 if exit.await && !props.open.get_untracked() {
                                     mounted.set(false);
@@ -433,6 +435,7 @@ struct HostedSnackbar {
 
 /// Imperative controller exposed via `ref` on [`SnackbarHost`].
 pub struct SnackbarHostApi {
+    motion: crate::theme::MotionScope,
     queue: Signal<Vec<HostedSnackbar>>,
     next_id: Rc<Cell<u64>>,
     next_rev: Rc<Cell<u64>>,
@@ -472,7 +475,7 @@ impl SnackbarHostApi {
 
     /// Dismiss the snackbar with `id` if present.
     pub fn dismiss(&self, id: SharedString) {
-        if reduce_motion() {
+        if self.motion.reduced() {
             self.queue.update(|list| list.retain(|entry| entry.id != id));
         } else {
             self.queue.update(|list| {
@@ -492,10 +495,12 @@ impl SnackbarHostApi {
 /// A Material 3 snackbar host managing a queue (default `maxVisible={1}`) or vertical stack of snackbars.
 #[component(methods = SnackbarHostApi)]
 pub fn SnackbarHost(props: SnackbarHostProps, cx: Scope<SnackbarHostEvent>) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let queue = signal(Vec::<HostedSnackbar>::new());
     let next_id = Rc::new(Cell::new(0u64));
     let next_rev = Rc::new(Cell::new(0u64));
     cx.methods(SnackbarHostApi {
+        motion,
         queue,
         next_id,
         next_rev,
@@ -510,7 +515,7 @@ pub fn SnackbarHost(props: SnackbarHostProps, cx: Scope<SnackbarHostEvent>) -> i
         if emit_event {
             cx.emit(SnackbarHostEvent::Dismiss(id.to_string()));
         }
-        if reduce_motion() {
+        if motion.reduced() {
             queue.update(|list| list.retain(|entry| entry.id != id));
         } else {
             queue.update(|list| {
@@ -529,7 +534,7 @@ pub fn SnackbarHost(props: SnackbarHostProps, cx: Scope<SnackbarHostEvent>) -> i
                 |item| item.id.clone(),
                 move |item_sig, _| {
                     let id = item_sig.get_untracked().id;
-                    let progress = animated_value(if reduce_motion() { 1.0 } else { 0.0 });
+                    let progress = animated_value(if motion.reduced() { 1.0 } else { 0.0 });
                     let swipe_x = animated_value(0.0);
                     let start_y = if props.placement.get_untracked().is_top() {
                         -24.0
@@ -538,7 +543,6 @@ pub fn SnackbarHost(props: SnackbarHostProps, cx: Scope<SnackbarHostEvent>) -> i
                     };
                     let slide_y = progress.interpolate(&[0.0, 1.0], &[start_y, 0.0]);
                     let hovered = signal(false);
-                    let entered = Rc::new(Cell::new(false));
                     let timer_gen = Rc::new(Cell::new(0u64));
                     let last_rev = Rc::new(Cell::new(0u64));
                     let remaining_ms = Rc::new(Cell::new(0u32));
@@ -546,7 +550,6 @@ pub fn SnackbarHost(props: SnackbarHostProps, cx: Scope<SnackbarHostEvent>) -> i
 
                     effect({
                         let id = id.clone();
-                        let entered = Rc::clone(&entered);
                         let timer_gen = Rc::clone(&timer_gen);
                         let last_rev = Rc::clone(&last_rev);
                         let remaining_ms = Rc::clone(&remaining_ms);
@@ -559,7 +562,7 @@ pub fn SnackbarHost(props: SnackbarHostProps, cx: Scope<SnackbarHostEvent>) -> i
 
                             if item.dismissing {
                                 started_at.set(None);
-                                if reduce_motion() {
+                                if motion.reduced() {
                                     let id = id.clone();
                                     request_animation_frame(move |_| {
                                         queue.update(|list| {
@@ -568,7 +571,7 @@ pub fn SnackbarHost(props: SnackbarHostProps, cx: Scope<SnackbarHostEvent>) -> i
                                     });
                                 } else {
                                     let exit =
-                                        progress.spring(0.0, MotionToken::FastEffects.spring());
+                                        progress.spring(0.0, motion.spring(MotionToken::FastEffects));
                                     let id = id.clone();
                                     spawn(async move {
                                         if exit.await {
@@ -587,15 +590,10 @@ pub fn SnackbarHost(props: SnackbarHostProps, cx: Scope<SnackbarHostEvent>) -> i
                                 started_at.set(None);
                             }
 
-                            if !entered.get() {
-                                entered.set(true);
-                                if reduce_motion() {
-                                    progress.set(1.0);
-                                } else {
-                                    progress.spring(1.0, MotionToken::DefaultSpatial.spring());
-                                }
-                            } else if !reduce_motion() {
-                                progress.spring(1.0, MotionToken::DefaultSpatial.spring());
+                            if motion.reduced() {
+                                progress.set(1.0);
+                            } else {
+                                progress.spring(1.0, motion.spring(MotionToken::DefaultSpatial));
                             }
 
                             if is_hovered {

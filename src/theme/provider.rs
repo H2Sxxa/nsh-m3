@@ -7,8 +7,8 @@ use nsh_core::{
 };
 
 use super::{
-    ColorOverrides, ColorRole, ColorScheme, ComponentDefaults, Design, M3Theme, MotionToken,
-    SchemeVariant, Shapes, TextAppearance, Theme, ThemeOptions, Typography,
+    ColorOverrides, ColorRole, ColorScheme, ComponentDefaults, Design, M3Theme, MotionConfig,
+    MotionToken, SchemeVariant, Shapes, TextAppearance, Theme, ThemeOptions, Typography,
 };
 
 // Share the app palette across controls outside a local provider.
@@ -49,6 +49,8 @@ pub struct ThemeProviderProps {
     pub container_color: Prop<Option<ColorRole>>,
     /// Custom corner scale.
     pub shapes: Prop<Option<Shapes>>,
+    /// Scoped motion scheme, spring overrides and reduced-motion preference.
+    pub motion: Prop<Option<MotionConfig>>,
     /// Replacements for Material type roles.
     pub typography: Prop<Option<Typography>>,
     /// Defaults for controls inside this scope.
@@ -84,6 +86,7 @@ impl ThemeProviderApi {
             || options.contrast.is_some()
             || (options.colors.is_none()
                 && options.shapes.is_none()
+                && options.motion.is_none()
                 && options.typography.is_none()
                 && options.components.is_none());
         let palette = generate.then(|| Rc::new(options.palette()));
@@ -95,9 +98,12 @@ impl ThemeProviderApi {
             if let Some(colors) = options.colors {
                 local.colors.get_or_insert_default().merge(colors);
             }
-            local
-                .design
-                .apply(options.shapes, options.typography, options.components);
+            local.design.apply(
+                options.shapes,
+                options.motion,
+                options.typography,
+                options.components,
+            );
         });
     }
 }
@@ -114,11 +120,17 @@ pub fn ThemeProvider(props: ThemeProviderProps, cx: Scope<NoEvent>) -> impl Into
         let mut design = parent_design.map(|parent| parent.get()).unwrap_or_default();
         props.theme.with(|local| {
             if let Some(local) = local {
-                design.apply(local.shapes, local.typography.clone(), local.components);
+                design.apply(
+                    local.shapes,
+                    local.motion,
+                    local.typography.clone(),
+                    local.components,
+                );
             }
         });
         design.apply(
             props.shapes.get(),
+            props.motion.get(),
             props.typography.get(),
             props.components.get(),
         );
@@ -126,6 +138,7 @@ pub fn ThemeProvider(props: ThemeProviderProps, cx: Scope<NoEvent>) -> impl Into
             let patch = &local.design;
             design.apply(
                 Some(patch.shapes),
+                Some(patch.motion),
                 Some(patch.typography.clone()),
                 Some(patch.components),
             );
@@ -134,6 +147,8 @@ pub fn ThemeProvider(props: ThemeProviderProps, cx: Scope<NoEvent>) -> impl Into
         design
     });
     provide_context(settings);
+    // Palette and typography changes must not restart animation effects.
+    provide_context(computed(move || settings.with(|design| design.motion)));
     let configured = computed(move || {
         let seed = props.seed.get();
         let scheme = props.scheme.get();
@@ -179,7 +194,7 @@ pub fn ThemeProvider(props: ThemeProviderProps, cx: Scope<NoEvent>) -> impl Into
     provide_context(colors);
     view()
         .transition_colors()
-        .ease_spring(MotionToken::DefaultEffects.spring())
+        .style_with(MotionToken::DefaultEffects.transition())
         .bg(move || {
             let palette = colors.get();
             match props.container_color.get() {

@@ -37,6 +37,7 @@ pub enum CheckboxEvent {
 /// A Material 3 checkbox with spring-animated check/indeterminate mark and 40dp hit target + state-layer halo.
 #[component]
 pub fn Checkbox(props: CheckboxProps, cx: Scope<CheckboxEvent>) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let active = move || props.checked.get() || props.indeterminate.get();
     let initial = untracked(active);
     let fill_scale = animated_value(if initial { 1.0 } else { 0.45 });
@@ -49,16 +50,16 @@ pub fn Checkbox(props: CheckboxProps, cx: Scope<CheckboxEvent>) -> impl IntoElem
         let target_fill_s = if on { 1.0 } else { 0.45 };
         let target_alpha = if on { 1.0 } else { 0.0 };
         let target_mark_s = if on { 1.0 } else { 0.0 };
-        if reduce_motion() {
+        if motion.reduced() {
             fill_scale.set(target_fill_s);
             fill_alpha.set(target_alpha);
             mark_scale.set(target_mark_s);
             mark_alpha.set(target_alpha);
         } else {
-            fill_scale.spring(target_fill_s, MotionToken::FastSpatial.spring());
-            fill_alpha.spring(target_alpha, MotionToken::FastEffects.spring());
-            mark_scale.spring(target_mark_s, MotionToken::FastSpatial.spring());
-            mark_alpha.spring(target_alpha, MotionToken::FastEffects.spring());
+            fill_scale.spring(target_fill_s, motion.spring(MotionToken::FastSpatial));
+            fill_alpha.spring(target_alpha, motion.spring(MotionToken::FastEffects));
+            mark_scale.spring(target_mark_s, motion.spring(MotionToken::FastSpatial));
+            mark_alpha.spring(target_alpha, motion.spring(MotionToken::FastEffects));
         }
     });
 
@@ -112,7 +113,7 @@ pub fn Checkbox(props: CheckboxProps, cx: Scope<CheckboxEvent>) -> impl IntoElem
                 .pointer_events(PointerEvents::None)
                 .bg(AdaptiveColor::TRANSPARENT)
                 .transition_colors()
-                .ease_spring(MotionToken::FastEffects.spring())
+                .style_with(MotionToken::FastEffects.transition())
                 .group_hover(|s| {
                     s.bg(move || {
                         if props.disabled.get() {
@@ -143,7 +144,7 @@ pub fn Checkbox(props: CheckboxProps, cx: Scope<CheckboxEvent>) -> impl IntoElem
                 .items_center()
                 .justify_center()
                 .transition_colors()
-                .ease_spring(MotionToken::FastEffects.spring())
+                .style_with(MotionToken::FastEffects.transition())
                 .child(
                     view()
                         .absolute()

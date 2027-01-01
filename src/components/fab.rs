@@ -133,7 +133,7 @@ pub fn Fab(props: FabProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
             }
         })
         .app_class("disabled:opacity-40 transition-[colors,border-radius,shadow]")
-        .ease_spring(MotionToken::FastSpatial.spring())
+        .style_with(MotionToken::FastSpatial.transition())
         .hover(|s| s.bg(move || state_layer(bg(), fg(), 0.08)))
         .focus_visible(|s| {
             s.outline(px(2.0))
@@ -178,6 +178,7 @@ pub struct ExtendedFabProps {
 /// A Material 3 Extended FAB supporting smooth spring scroll-collapse via `expanded`.
 #[component]
 pub fn ExtendedFab(props: ExtendedFabProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let ripple = Ripple::new(move || !props.disabled.get());
     let bg = move || fab_colors(props.variant.get()).0;
     let fg = move || fab_colors(props.variant.get()).1;
@@ -185,8 +186,8 @@ pub fn ExtendedFab(props: ExtendedFabProps, cx: Scope<ButtonEvent>) -> impl Into
 
     effect(move || {
         let _ = props.expanded.get();
-        if !reduce_motion() {
-            node.animate_layout(LayoutTransition::spring(MotionToken::FastSpatial.spring()));
+        if !motion.reduced() {
+            node.animate_layout(LayoutTransition::spring(motion.spring(MotionToken::FastSpatial)));
         }
     });
 
@@ -240,7 +241,7 @@ pub fn ExtendedFab(props: ExtendedFabProps, cx: Scope<ButtonEvent>) -> impl Into
             }
         })
         .app_class("disabled:opacity-40 transition-[colors,border-radius,shadow]")
-        .ease_spring(MotionToken::FastSpatial.spring())
+        .style_with(MotionToken::FastSpatial.transition())
         .hover(|s| s.bg(move || state_layer(bg(), fg(), 0.08)))
         .focus_visible(|s| {
             s.outline(px(2.0))
@@ -297,6 +298,7 @@ pub enum FabMenuEvent {
 /// An M3 Expressive FAB Menu expanding 2–6 secondary actions above a morphing FAB.
 #[component]
 pub fn FabMenu(props: FabMenuProps, cx: Scope<FabMenuEvent>) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let item_count = Rc::new(Cell::new(0usize));
     provide_context(FabMenuContext {
         open: props.open,
@@ -314,10 +316,10 @@ pub fn FabMenu(props: FabMenuProps, cx: Scope<FabMenuEvent>) -> impl IntoElement
         } else {
             0.0
         };
-        if reduce_motion() {
+        if motion.reduced() {
             rot.set(angle);
         } else {
-            rot.spring(angle, MotionToken::FastSpatial.spring());
+            rot.spring(angle, motion.spring(MotionToken::FastSpatial));
         }
     });
 
@@ -361,7 +363,7 @@ pub fn FabMenu(props: FabMenuProps, cx: Scope<FabMenuEvent>) -> impl IntoElement
         .text_color(fg)
         .state_inline_style(|| Elevation::Level3.surface_style())
         .app_class("transition-[colors,border-radius]")
-        .ease_spring(MotionToken::FastSpatial.spring())
+        .style_with(MotionToken::FastSpatial.transition())
         .hover(|s| s.bg(move || state_layer(bg(), fg(), 0.08)))
         .on_press(move || cx.emit(FabMenuEvent::Toggle(!props.open.get_untracked())))
         .child(ripple.layer(fg))
@@ -391,16 +393,16 @@ pub fn FabMenu(props: FabMenuProps, cx: Scope<FabMenuEvent>) -> impl IntoElement
 
             effect(move || {
                 let open = props.open.get();
-                if reduce_motion() {
+                if motion.reduced() {
                     progress.set(if open { 1.0 } else { 0.0 });
                     if !open {
                         untracked(|| items_mounted.set(false));
                     }
                 } else if items_mounted.get() {
                     if open {
-                        progress.spring(1.0, MotionToken::FastSpatial.spring());
+                        progress.spring(1.0, motion.spring(MotionToken::FastSpatial));
                     } else {
-                        let exit = progress.spring(0.0, MotionToken::FastEffects.spring());
+                        let exit = progress.spring(0.0, motion.spring(MotionToken::FastEffects));
                         spawn(async move {
                             if exit.await && !props.open.get_untracked() {
                                 items_mounted.set(false);
@@ -445,6 +447,7 @@ pub struct FabMenuItemProps {
 /// A pill-shaped secondary action inside a [`FabMenu`] with staggered M3E spring entrance.
 #[component]
 pub fn FabMenuItem(props: FabMenuItemProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let ctx = use_context::<FabMenuContext>();
     let my_index = ctx
         .as_ref()
@@ -466,10 +469,10 @@ pub fn FabMenuItem(props: FabMenuItemProps, cx: Scope<ButtonEvent>) -> impl Into
         fab_colors(v).1
     };
 
-    let stagger_prog = animated_value(if reduce_motion() { 1.0 } else { 0.0 });
+    let stagger_prog = animated_value(if motion.reduced() { 1.0 } else { 0.0 });
     effect(move || {
         let open = ctx.as_ref().map(|c| c.open.get()).unwrap_or(true);
-        if reduce_motion() {
+        if motion.reduced() {
             stagger_prog.set(if open { 1.0 } else { 0.0 });
         } else if open {
             let total = ctx.as_ref().map(|c| c.count.get()).unwrap_or(1).max(1);
@@ -480,10 +483,12 @@ pub fn FabMenuItem(props: FabMenuItemProps, cx: Scope<ButtonEvent>) -> impl Into
                 if delay_ms > 0 {
                     timer(Duration::from_millis(delay_ms)).await;
                 }
-                stagger_prog.spring(1.0, MotionToken::FastSpatial.spring());
+                if !motion.reduced() {
+                    stagger_prog.spring(1.0, motion.spring(MotionToken::FastSpatial));
+                }
             });
         } else {
-            stagger_prog.spring(0.0, MotionToken::FastEffects.spring());
+            stagger_prog.spring(0.0, motion.spring(MotionToken::FastEffects));
         }
     });
     let item_y = stagger_prog.interpolate(&[0.0, 1.0], &[14.0, 0.0]);
@@ -502,7 +507,7 @@ pub fn FabMenuItem(props: FabMenuItemProps, cx: Scope<ButtonEvent>) -> impl Into
         .text_color(fg)
         .state_inline_style(|| Elevation::Level2.surface_style())
         .transition_colors()
-        .ease_spring(MotionToken::FastEffects.spring())
+        .style_with(MotionToken::FastEffects.transition())
         .bind_translate_y(&item_y)
         .bind_transform(TransformKind::Scale, &item_scale)
         .bind_opacity(&stagger_prog)

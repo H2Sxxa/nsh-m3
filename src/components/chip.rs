@@ -57,6 +57,7 @@ pub enum ChipEvent {
 /// A Material 3 chip (Assist, Filter, Input, or Suggestion).
 #[component]
 pub fn Chip(props: ChipProps, cx: Scope<ChipEvent>) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let ripple = Ripple::new(move || !props.disabled.get());
 
     let bg = move || {
@@ -120,10 +121,10 @@ pub fn Chip(props: ChipProps, cx: Scope<ChipEvent>) -> impl IntoElement {
     effect(move || {
         let show = props.variant.get() == ChipVariant::Filter && props.selected.get();
         let target = if show { 1.0 } else { 0.0 };
-        if reduce_motion() {
+        if motion.reduced() {
             check_scale.set(target);
         } else {
-            check_scale.spring(target, MotionToken::FastSpatial.spring());
+            check_scale.spring(target, motion.spring(MotionToken::FastSpatial));
         }
     });
 
@@ -226,7 +227,7 @@ pub fn Chip(props: ChipProps, cx: Scope<ChipEvent>) -> impl IntoElement {
             }
         })
         .app_class("transition-[colors,border-radius,shadow]")
-        .ease_spring(MotionToken::FastSpatial.spring())
+        .style_with(MotionToken::FastSpatial.transition())
         .hover(|s| s.bg(move || state_layer(bg(), ink(), 0.08)))
         .focus_visible(|s| {
             s.bg(move || state_layer(bg(), ink(), 0.10))

@@ -39,7 +39,7 @@ impl ThemeRevealState {
         self.pending.set(Some((uv, Instant::now())));
     }
 
-    fn toggle(&self) {
+    fn toggle(&self, motion: crate::theme::MotionScope) {
         let origin = self
             .pending
             .get()
@@ -48,7 +48,7 @@ impl ThemeRevealState {
             .unwrap_or([0.5, 0.5]);
         self.pending.set(None);
 
-        if !reduce_motion() {
+        if !motion.reduced() {
             self.origin.set(origin);
             self.phase.update(|phase| *phase = !*phase);
         }
@@ -132,6 +132,8 @@ pub struct ThemeToggleButtonProps {
 #[component]
 pub fn ThemeToggleButton(props: ThemeToggleButtonProps) -> impl IntoElement {
     #[cfg(not(target_arch = "wasm32"))]
+    let motion = crate::theme::motion();
+    #[cfg(not(target_arch = "wasm32"))]
     let reveal = use_context::<ThemeRevealState>();
     let label = move || -> SharedString {
         props.accessibility_label.get().unwrap_or_else(|| {
@@ -156,7 +158,7 @@ pub fn ThemeToggleButton(props: ThemeToggleButtonProps) -> impl IntoElement {
         .on_press(move || {
             #[cfg(not(target_arch = "wasm32"))]
             if let Some(reveal) = &reveal_for_click {
-                reveal.toggle();
+                reveal.toggle(motion);
                 return;
             }
             set_color_scheme(next_appearance());

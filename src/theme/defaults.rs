@@ -1,8 +1,8 @@
 use nsh_core::prelude::*;
 
 use super::{
-    ColorRole, Elevation, ShapeToken, Shapes, TextAppearance, TextEmphasis, TextStyle, Typography,
-    TypographyToken,
+    ColorRole, Elevation, MotionConfig, ShapeToken, Shapes, TextAppearance, TextEmphasis,
+    TextStyle, Typography, TypographyToken,
 };
 use crate::{ButtonShape, ButtonSize, ButtonVariant, CardVariant};
 
@@ -141,6 +141,8 @@ impl ComponentDefaults {
 pub struct Design {
     /// Material corner scale.
     pub shapes: Shapes,
+    /// Motion scheme, token overrides and reduced-motion preference.
+    pub motion: MotionConfig,
     /// Material text styles.
     pub typography: Typography,
     /// Component-specific settings.
@@ -172,11 +174,15 @@ impl Design {
     pub(super) fn apply(
         &mut self,
         shapes: Option<Shapes>,
+        motion: Option<MotionConfig>,
         typography: Option<Typography>,
         components: Option<ComponentDefaults>,
     ) {
         if let Some(shapes) = shapes {
             self.shapes.merge(shapes);
+        }
+        if let Some(motion) = motion {
+            self.motion.merge(motion);
         }
         if let Some(typography) = typography {
             self.typography.merge(typography);

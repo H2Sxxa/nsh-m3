@@ -42,6 +42,7 @@ struct DragState {
 /// live midpoint visual preview, GPU spring thumb travel, and 40dp state-layer halo.
 #[component]
 pub fn Switch(props: SwitchProps, cx: Scope<SwitchEvent>) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let pressed = signal(false);
     let hovered = signal(false);
     let drag_preview = signal(None::<bool>);
@@ -81,7 +82,7 @@ pub fn Switch(props: SwitchProps, cx: Scope<SwitchEvent>) -> impl IntoElement {
         let sc = target_scale();
         let ha = target_halo();
         let is_dragging = drag.with(|d| d.active && d.did_drag);
-        if reduce_motion() {
+        if motion.reduced() {
             if !is_dragging {
                 thumb_x.set(x);
             }
@@ -89,10 +90,10 @@ pub fn Switch(props: SwitchProps, cx: Scope<SwitchEvent>) -> impl IntoElement {
             halo_alpha.set(ha);
         } else {
             if !is_dragging {
-                thumb_x.spring(x, MotionToken::FastSpatial.spring());
+                thumb_x.spring(x, motion.spring(MotionToken::FastSpatial));
             }
-            thumb_scale.spring(sc, MotionToken::FastSpatial.spring());
-            halo_alpha.spring(ha, MotionToken::FastEffects.spring());
+            thumb_scale.spring(sc, motion.spring(MotionToken::FastSpatial));
+            halo_alpha.spring(ha, motion.spring(MotionToken::FastEffects));
         }
     });
 
@@ -207,7 +208,7 @@ pub fn Switch(props: SwitchProps, cx: Scope<SwitchEvent>) -> impl IntoElement {
                 .border_color(track_border)
                 .bg(track_bg)
                 .transition_colors()
-                .ease_spring(MotionToken::FastEffects.spring()),
+                .style_with(MotionToken::FastEffects.transition()),
         )
         .child(
             view()
@@ -233,7 +234,7 @@ pub fn Switch(props: SwitchProps, cx: Scope<SwitchEvent>) -> impl IntoElement {
                         .rounded_full()
                         .bg(thumb_bg)
                         .transition_colors()
-                        .ease_spring(MotionToken::FastEffects.spring())
+                        .style_with(MotionToken::FastEffects.transition())
                         .bind_transform(TransformKind::Scale, &thumb_scale),
                 )
                 .child(
@@ -281,10 +282,10 @@ pub fn Switch(props: SwitchProps, cx: Scope<SwitchEvent>) -> impl IntoElement {
         let current = props.checked.get_untracked();
         if !commit {
             let rest = if current { 20.0 } else { 0.0 };
-            if reduce_motion() {
+            if motion.reduced() {
                 thumb_x.set(rest);
             } else {
-                thumb_x.spring(rest, MotionToken::FastSpatial.spring());
+                thumb_x.spring(rest, motion.spring(MotionToken::FastSpatial));
             }
             return;
         }
@@ -293,10 +294,10 @@ pub fn Switch(props: SwitchProps, cx: Scope<SwitchEvent>) -> impl IntoElement {
             cx.emit(SwitchEvent::Change(want));
         } else {
             let rest = if current { 20.0 } else { 0.0 };
-            if reduce_motion() {
+            if motion.reduced() {
                 thumb_x.set(rest);
             } else {
-                thumb_x.spring(rest, MotionToken::FastSpatial.spring());
+                thumb_x.spring(rest, motion.spring(MotionToken::FastSpatial));
             }
         }
     };

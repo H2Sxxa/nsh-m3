@@ -137,7 +137,7 @@ pub fn Card(props: CardProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
                 elev.surface_style()
             })
             .app_class("transition-[colors,border-radius,shadow]")
-            .ease_spring(MotionToken::DefaultEffects.spring())
+            .style_with(MotionToken::DefaultEffects.transition())
             .on_mouse_enter(move |_: &MouseEvent| hovered.set(true))
             .on_mouse_leave(move |_: &MouseEvent| hovered.set(false))
             .hover(|s| {
@@ -184,7 +184,7 @@ pub fn Card(props: CardProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
         })
         .state_inline_style(move || rest_elevation().surface_style())
         .app_class("transition-[colors,border-radius,shadow]")
-        .ease_spring(MotionToken::DefaultEffects.spring())
+        .style_with(MotionToken::DefaultEffects.transition())
         .child(props.children)
         .into_element()
 }

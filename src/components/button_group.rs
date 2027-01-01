@@ -143,6 +143,7 @@ impl GroupSqueeze {
 pub(crate) fn use_button_group_squeeze(
     disabled: impl Fn() -> bool + 'static,
 ) -> Option<GroupSqueeze> {
+    let motion = crate::theme::motion();
     let group = use_context::<ButtonGroupContext>()?;
     let my_index = group.count.get();
     group.count.set(my_index + 1);
@@ -257,11 +258,11 @@ pub(crate) fn use_button_group_squeeze(
             }
         };
 
-        if reduce_motion() {
+        if motion.reduced() {
             scale_x_eff.set(target_scale);
             shift_x_eff.set(target_shift);
         } else {
-            let spring = MotionToken::FastSpatial.spring();
+            let spring = motion.spring(MotionToken::FastSpatial);
             scale_x_eff.spring(target_scale, spring);
             shift_x_eff.spring(target_shift, spring);
         }
@@ -419,7 +420,7 @@ pub fn ButtonGroupItem(props: ButtonGroupItemProps, cx: Scope<ButtonEvent>) -> i
         .bg(bg)
         .text_color(fg)
         .app_class("transition-[colors,border-radius]")
-        .ease_spring(MotionToken::FastSpatial.spring())
+        .style_with(MotionToken::FastSpatial.transition())
         .hover(|s| s.bg(move || state_layer(bg(), fg(), 0.08)))
         .focus_visible(|s| {
             s.bg(move || state_layer(bg(), fg(), 0.10))

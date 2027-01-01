@@ -93,6 +93,7 @@ fn resolved_colors() -> (Color, Color) {
 }
 
 fn animate_clock(
+    motion: crate::theme::MotionScope,
     elapsed_ms: Signal<f64>,
     started: Instant,
     generation: Arc<AtomicU64>,
@@ -102,12 +103,12 @@ fn animate_clock(
         if generation.load(Ordering::Relaxed) != my_generation {
             return;
         }
-        if reduce_motion() {
+        if motion.reduced() {
             elapsed_ms.set(0.0);
             return;
         }
         elapsed_ms.set(started.elapsed().as_secs_f64() * 1000.0);
-        animate_clock(elapsed_ms, started, generation, my_generation);
+        animate_clock(motion, elapsed_ms, started, generation, my_generation);
     });
 }
 
@@ -174,6 +175,7 @@ fn stroke_linear_segment(mut p: Painter, x0: f32, x1: f32, cy: f32, wave: WavePa
 
 #[allow(clippy::too_many_arguments)]
 fn draw_linear(
+    motion: crate::theme::MotionScope,
     width: f32,
     height: f32,
     value: Option<f32>,
@@ -243,7 +245,7 @@ fn draw_linear(
             }
         }
         None => {
-            let segments = if reduce_motion() {
+            let segments = if motion.reduced() {
                 [(0.15, 0.55), (0.0, 0.0)]
             } else {
                 linear_indeterminate_segments(elapsed_ms)
@@ -338,6 +340,7 @@ fn stroke_circular_arc(
 
 #[allow(clippy::too_many_arguments)]
 fn draw_circular(
+    motion: crate::theme::MotionScope,
     size: f32,
     value: Option<f32>,
     wavy: bool,
@@ -367,7 +370,7 @@ fn draw_circular(
             (-FRAC_PI_2, progress * TAU, amplitude * ramp)
         }
         None => {
-            if reduce_motion() {
+            if motion.reduced() {
                 (-FRAC_PI_2, TAU * 0.35, amplitude)
             } else {
                 let cycle_pos = elapsed_ms / CIRCULAR_INDETERMINATE_MS;
@@ -429,6 +432,7 @@ fn draw_circular(
 /// An M3 Expressive linear progress indicator supporting flat, wavy, determinate, and indeterminate states.
 #[component]
 pub fn LinearProgressIndicator(props: LinearProgressIndicatorProps) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let measured_width = signal(LINEAR_DEFAULT_WIDTH);
     let elapsed_ms = signal(0.0_f64);
     let generation = Arc::new(AtomicU64::new(0));
@@ -440,14 +444,20 @@ pub fn LinearProgressIndicator(props: LinearProgressIndicatorProps) -> impl Into
                 let p = clamp_progress(v);
                 p > 0.0 && p < 1.0
             });
-        (value.is_none() || needs_wave) && !reduce_motion()
+        (value.is_none() || needs_wave) && !motion.reduced()
     };
     {
         let generation = Arc::clone(&generation);
         effect(move || {
             let next_gen = generation.fetch_add(1, Ordering::Relaxed) + 1;
             if should_animate() {
-                animate_clock(elapsed_ms, Instant::now(), Arc::clone(&generation), next_gen);
+                animate_clock(
+                    motion,
+                    elapsed_ms,
+                    Instant::now(),
+                    Arc::clone(&generation),
+                    next_gen,
+                );
             }
         });
     }
@@ -471,6 +481,7 @@ pub fn LinearProgressIndicator(props: LinearProgressIndicatorProps) -> impl Into
     let drawing = canvas(move || {
         let (active_color, track_color) = resolved_colors();
         draw_linear(
+            motion,
             measured_width.get(),
             height(),
             props.value.get(),
@@ -522,6 +533,7 @@ pub fn LinearProgressIndicator(props: LinearProgressIndicatorProps) -> impl Into
 /// An M3 Expressive circular progress indicator supporting flat, wavy, determinate, and indeterminate states.
 #[component]
 pub fn CircularProgressIndicator(props: CircularProgressIndicatorProps) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let elapsed_ms = signal(0.0_f64);
     let generation = Arc::new(AtomicU64::new(0));
     let should_animate = move || {
@@ -532,14 +544,20 @@ pub fn CircularProgressIndicator(props: CircularProgressIndicatorProps) -> impl 
                 let p = clamp_progress(v);
                 p > 0.0 && p < 1.0
             });
-        (value.is_none() || needs_wave) && !reduce_motion()
+        (value.is_none() || needs_wave) && !motion.reduced()
     };
     {
         let generation = Arc::clone(&generation);
         effect(move || {
             let next_gen = generation.fetch_add(1, Ordering::Relaxed) + 1;
             if should_animate() {
-                animate_clock(elapsed_ms, Instant::now(), Arc::clone(&generation), next_gen);
+                animate_clock(
+                    motion,
+                    elapsed_ms,
+                    Instant::now(),
+                    Arc::clone(&generation),
+                    next_gen,
+                );
             }
         });
     }
@@ -565,6 +583,7 @@ pub fn CircularProgressIndicator(props: CircularProgressIndicatorProps) -> impl 
     let drawing = canvas(move || {
         let (active_color, track_color) = resolved_colors();
         draw_circular(
+            motion,
             size(),
             props.value.get(),
             props.wavy.get(),

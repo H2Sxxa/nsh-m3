@@ -42,7 +42,7 @@ pub fn NavigationBar(props: NavigationBarProps) -> impl IntoElement {
         .bg(|| theme().adaptive(|c| c.surface_container))
         .text_color(|| theme().adaptive(|c| c.on_surface_variant))
         .transition_colors()
-        .ease_spring(MotionToken::DefaultEffects.spring())
+        .style_with(MotionToken::DefaultEffects.transition())
         .child(
             view()
                 .flex_row()
@@ -83,6 +83,7 @@ pub fn NavigationBarItem(
     props: NavigationBarItemProps,
     cx: Scope<ButtonEvent>,
 ) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let ctx = use_context::<NavBarContext>();
     let horizontal = move || {
         ctx.map(|c| c.0.get() == NavigationBarLayout::Horizontal)
@@ -103,12 +104,12 @@ pub fn NavigationBarItem(
 
     effect(move || {
         let on = props.selected.get();
-        if reduce_motion() {
+        if motion.reduced() {
             scale_x.set(if on { 1.0 } else { 0.2 });
             alpha.set(if on { 1.0 } else { 0.0 });
         } else {
-            scale_x.spring(if on { 1.0 } else { 0.2 }, MotionToken::FastSpatial.spring());
-            alpha.spring(if on { 1.0 } else { 0.0 }, MotionToken::FastEffects.spring());
+            scale_x.spring(if on { 1.0 } else { 0.2 }, motion.spring(MotionToken::FastSpatial));
+            alpha.spring(if on { 1.0 } else { 0.0 }, motion.spring(MotionToken::FastEffects));
         }
     });
 
@@ -187,7 +188,7 @@ pub fn NavigationBarItem(
             .pointer_events(PointerEvents::None)
             .bg(AdaptiveColor::TRANSPARENT)
             .transition_colors()
-            .ease_spring(MotionToken::FastEffects.spring())
+            .style_with(MotionToken::FastEffects.transition())
             .group_hover(|s| {
                 s.bg(move || {
                     if props.disabled.get() {

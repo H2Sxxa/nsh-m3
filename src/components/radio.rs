@@ -54,6 +54,7 @@ pub enum RadioButtonEvent {
 /// A Material 3 radio button with spring-animated inner selection dot and 40dp state-layer halo.
 #[component]
 pub fn RadioButton(props: RadioButtonProps, cx: Scope<RadioButtonEvent>) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let dot_scale = animated_value(if props.checked.get_untracked() {
         1.0
     } else {
@@ -62,10 +63,10 @@ pub fn RadioButton(props: RadioButtonProps, cx: Scope<RadioButtonEvent>) -> impl
 
     effect(move || {
         let target = if props.checked.get() { 1.0 } else { 0.0 };
-        if reduce_motion() {
+        if motion.reduced() {
             dot_scale.set(target);
         } else {
-            dot_scale.spring(target, MotionToken::FastSpatial.spring());
+            dot_scale.spring(target, motion.spring(MotionToken::FastSpatial));
         }
     });
 
@@ -91,7 +92,7 @@ pub fn RadioButton(props: RadioButtonProps, cx: Scope<RadioButtonEvent>) -> impl
                 .pointer_events(PointerEvents::None)
                 .bg(AdaptiveColor::TRANSPARENT)
                 .transition_colors()
-                .ease_spring(MotionToken::FastEffects.spring())
+                .style_with(MotionToken::FastEffects.transition())
                 .group_hover(|s| {
                     s.bg(move || {
                         if props.disabled.get() {
@@ -119,7 +120,7 @@ pub fn RadioButton(props: RadioButtonProps, cx: Scope<RadioButtonEvent>) -> impl
                 .items_center()
                 .justify_center()
                 .transition_colors()
-                .ease_spring(MotionToken::FastEffects.spring())
+                .style_with(MotionToken::FastEffects.transition())
                 .border_color(move || {
                     if props.disabled.get() {
                         theme().adaptive(|c| c.on_surface).opacity(0.38)

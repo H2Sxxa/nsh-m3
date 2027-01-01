@@ -29,6 +29,7 @@ pub struct BadgeProps {
 /// A Material 3 badge: a small dot or large numeric counter, standalone or anchored to a child.
 #[component]
 pub fn Badge(props: BadgeProps) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let badge_scale = animated_value(if props.hidden.get_untracked() {
         0.0
     } else {
@@ -41,12 +42,12 @@ pub fn Badge(props: BadgeProps) -> impl IntoElement {
     });
     effect(move || {
         let target = if props.hidden.get() { 0.0 } else { 1.0 };
-        if reduce_motion() {
+        if motion.reduced() {
             badge_scale.set(target);
             badge_alpha.set(target);
         } else {
-            badge_scale.spring(target, MotionToken::FastSpatial.spring());
-            badge_alpha.spring(target, MotionToken::FastEffects.spring());
+            badge_scale.spring(target, motion.spring(MotionToken::FastSpatial));
+            badge_alpha.spring(target, motion.spring(MotionToken::FastEffects));
         }
     });
 
@@ -92,7 +93,7 @@ pub fn Badge(props: BadgeProps) -> impl IntoElement {
                     .bg(bg)
                     .text_color(fg)
                     .transition_colors()
-                    .ease_spring(MotionToken::FastEffects.spring())
+                    .style_with(MotionToken::FastEffects.transition())
                     .child(
                         text(label)
                             .number_of_lines(1)
@@ -109,7 +110,7 @@ pub fn Badge(props: BadgeProps) -> impl IntoElement {
                     .rounded_full()
                     .bg(bg)
                     .transition_colors()
-                    .ease_spring(MotionToken::FastEffects.spring()),
+                    .style_with(MotionToken::FastEffects.transition()),
             )
         }
     });

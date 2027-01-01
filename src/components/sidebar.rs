@@ -37,7 +37,7 @@ pub fn Sidebar(props: SidebarProps) -> impl IntoElement {
         .py(px(8.0))
         .gap(px(12.0))
         .transition_colors()
-        .ease_spring(MotionToken::DefaultEffects.spring())
+        .style_with(MotionToken::DefaultEffects.transition())
         .bg(move || {
             props
                 .container_color
@@ -79,6 +79,7 @@ pub struct SidebarGroupProps {
 /// A section that keeps its expansion state across destination changes.
 #[component]
 pub fn SidebarGroup(props: SidebarGroupProps) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let expanded = signal(untracked(|| props.default_expanded.get()));
     let ink = move || {
         if props.active.get() {
@@ -98,10 +99,10 @@ pub fn SidebarGroup(props: SidebarGroupProps) -> impl IntoElement {
     });
     effect(move || {
         let angle = if expanded.get() { 0.0 } else { -90.0 };
-        if reduce_motion() {
+        if motion.reduced() {
             rotation.set(angle);
         } else {
-            rotation.spring(angle, MotionToken::FastSpatial.spring());
+            rotation.spring(angle, motion.spring(MotionToken::FastSpatial));
         }
     });
     let container = move || {
@@ -143,10 +144,10 @@ pub fn SidebarGroup(props: SidebarGroupProps) -> impl IntoElement {
     nsh_base::collapsible()
         .flex_shrink_0()
         .open(expanded)
-        .reveal(true)
+        .reveal(move || !motion.reduced())
         // Use critically damped FastEffects spring so open/close feel symmetric and never overshoot
         // or shift the enclosing Sidebar scroll offset.
-        .reveal_spring(MotionToken::FastEffects.spring())
+        .reveal_spring(move || Some(motion.spring(MotionToken::FastEffects)))
         .child(trigger)
         .content(
             view()
@@ -179,6 +180,7 @@ pub struct SidebarItemProps {
 /// A destination whose selection and routing belong to the application.
 #[component]
 pub fn SidebarItem(props: SidebarItemProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let selected = props.selected.get_untracked();
     let stretch = animated_value(if selected {
         1.0
@@ -196,12 +198,12 @@ pub fn SidebarItem(props: SidebarItemProps, cx: Scope<ButtonEvent>) -> impl Into
             INDICATOR_COLLAPSED_SCALE
         };
         let alpha = if selected { 1.0 } else { 0.0 };
-        if reduce_motion() {
+        if motion.reduced() {
             stretch.set(width);
             opacity.set(alpha);
         } else {
-            stretch.spring(width, MotionToken::DefaultSpatial.spring());
-            opacity.spring(alpha, MotionToken::FastEffects.spring());
+            stretch.spring(width, motion.spring(MotionToken::DefaultSpatial));
+            opacity.spring(alpha, motion.spring(MotionToken::FastEffects));
         }
     });
     // Animate only the pill. The text, icon and hit target keep their size.
@@ -228,13 +230,13 @@ pub fn SidebarItem(props: SidebarItemProps, cx: Scope<ButtonEvent>) -> impl Into
         .pointer_events(PointerEvents::None)
         .accessibility_elements_hidden(true)
         .transition_colors()
-        .ease_spring(MotionToken::DefaultEffects.spring())
+        .style_with(MotionToken::DefaultEffects.transition())
         .bg(fill)
         .group_hover(|s| s.bg(move || state_layer(fill(), selected_ink(), 0.08)))
         .group_focus_visible(|s| s.bg(move || state_layer(fill(), selected_ink(), 0.10)))
         .group_active(|s| {
             s.bg(move || {
-                if reduce_motion() {
+                if motion.reduced() {
                     state_layer(fill(), selected_ink(), 0.10)
                 } else {
                     fill()
@@ -324,7 +326,7 @@ fn navigation_button(
         })
         .app_class("focus-visible:outline-2 disabled:opacity-40 transition-colors")
         .outline_color(|| theme().adaptive(|c| c.primary))
-        .ease_spring(MotionToken::DefaultEffects.spring())
+        .style_with(MotionToken::DefaultEffects.transition())
         .hover(|s| s.bg(move || state_layer(container(), ink(), 0.08)))
         .focus_visible(|s| s.bg(move || state_layer(container(), ink(), 0.10)))
         .active(|s| {

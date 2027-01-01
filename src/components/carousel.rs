@@ -314,6 +314,7 @@ struct SnapSpring {
 }
 
 fn step_snap_spring(
+    motion: crate::theme::MotionScope,
     st_rc: Rc<RefCell<SnapSpring>>,
     position: Signal<f32>,
     generation: Arc<AtomicU64>,
@@ -323,7 +324,7 @@ fn step_snap_spring(
         if generation.load(Ordering::Relaxed) != my_gen {
             return;
         }
-        if reduce_motion() {
+        if motion.reduced() {
             let mut st = st_rc.borrow_mut();
             st.pos = st.target;
             st.vel = 0.0;
@@ -332,19 +333,14 @@ fn step_snap_spring(
             position.set(snapped);
             return;
         }
-        let spring = MotionToken::DefaultSpatial.spring();
+        let spring = motion.spring(MotionToken::DefaultSpatial);
         let now = Instant::now();
         let (next_pos, done) = {
             let mut st = st_rc.borrow_mut();
             let dt = now.duration_since(st.last_tick).as_secs_f32().clamp(0.001, 0.05);
             st.last_tick = now;
-            let substeps = 4;
-            let h = dt / substeps as f32;
-            for _ in 0..substeps {
-                let force = -spring.stiffness * (st.pos - st.target) - spring.damping * st.vel;
-                st.vel += (force / spring.mass) * h;
-                st.pos += st.vel * h;
-            }
+            (st.pos, st.vel) =
+                crate::theme::step_spring(spring, st.pos, st.vel, st.target, dt);
             if (st.pos - st.target).abs() < 1e-3 && st.vel.abs() < 5e-3 {
                 st.pos = st.target;
                 st.vel = 0.0;
@@ -355,7 +351,7 @@ fn step_snap_spring(
         };
         position.set(next_pos);
         if !done {
-            step_snap_spring(st_rc, position, generation, my_gen);
+            step_snap_spring(motion, st_rc, position, generation, my_gen);
         }
     });
 }
@@ -403,6 +399,7 @@ impl DragState {
 /// rubber-band overscroll, and `DefaultSpatial` spring snap-to-item physics.
 #[component]
 pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let init_pos = props.active_index.get_untracked().unwrap_or(0) as f32;
     let position = signal(init_pos);
     let item_count = Rc::new(std::cell::Cell::new(0usize));
@@ -446,7 +443,7 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
         Rc::new(move |target: f32| {
             let max_pos = max_pos_untracked();
             let clamped = target.clamp(0.0, max_pos);
-            if reduce_motion() {
+            if motion.reduced() {
                 spring_gen.fetch_add(1, Ordering::Relaxed);
                 let mut st = spring_state.borrow_mut();
                 st.pos = clamped;
@@ -462,6 +459,7 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
                 let next_gen = spring_gen.fetch_add(1, Ordering::Relaxed) + 1;
                 drop(st);
                 step_snap_spring(
+                    motion,
                     Rc::clone(&spring_state),
                     position,
                     Arc::clone(&spring_gen),
@@ -914,7 +912,7 @@ pub fn CarouselItem(props: CarouselItemProps) -> impl IntoElement {
         .bg(item_bg)
         .text_color(item_fg)
         .transition_colors()
-        .ease_spring(MotionToken::DefaultEffects.spring())
+        .style_with(MotionToken::DefaultEffects.transition())
         .hover(move |s| s.bg(move || state_layer(item_bg(), item_fg(), 0.08)))
         .active(move |s| s.bg(move || state_layer(item_bg(), item_fg(), 0.10)))
         .focus_visible(|s| {

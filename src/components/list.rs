@@ -202,7 +202,7 @@ pub fn ListItem(props: ListItemProps, cx: Scope<ButtonEvent>) -> impl IntoElemen
                 .rounded_b(px(bot_r))
         })
         .app_class("transition-[colors,border-radius]")
-        .ease_spring(MotionToken::FastSpatial.spring())
+        .style_with(MotionToken::FastSpatial.transition())
         .hover(|s| {
             s.bg(move || {
                 if props.interactive.get() {

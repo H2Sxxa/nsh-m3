@@ -45,7 +45,7 @@ pub fn Divider(props: DividerProps) -> impl IntoElement {
         .flex_shrink_0()
         .accessibility_elements_hidden(true)
         .transition_colors()
-        .ease_spring(MotionToken::DefaultEffects.spring())
+        .style_with(MotionToken::DefaultEffects.transition())
         .bg(move || {
             props
                 .color

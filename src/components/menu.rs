@@ -216,6 +216,7 @@ pub struct ContextMenuProps {
 /// A Material 3 right-click / long-press context menu built on `nsh_base::ContextMenu`.
 #[component]
 pub fn ContextMenu(props: ContextMenuProps, cx: Scope<MenuEvent>) -> impl IntoElement {
+    let motion = crate::theme::motion();
     provide_context(MenuContext {
         color: props.color,
         grouped: props.grouped,
@@ -233,15 +234,15 @@ pub fn ContextMenu(props: ContextMenuProps, cx: Scope<MenuEvent>) -> impl IntoEl
         .popup_style(move |s| {
             apply_menu_surface_style(s, color.get(), grouped.get(), container_color.get(), shape.get())
         })
-        .popup_starting_style(|s| {
-            if reduce_motion() {
+        .popup_starting_style(move |s| {
+            if motion.reduced() {
                 s
             } else {
                 s.opacity(0.0).scale(0.95)
             }
         })
-        .popup_ending_style(|s| {
-            if reduce_motion() {
+        .popup_ending_style(move |s| {
+            if motion.reduced() {
                 s
             } else {
                 s.opacity(0.0).scale(0.97)
@@ -323,7 +324,7 @@ fn apply_menu_surface_style(
             .flex_col()
             .bg(AdaptiveColor::TRANSPARENT)
             .transition_all()
-            .ease_spring(MotionToken::FastSpatial.spring());
+            .style_with(MotionToken::FastSpatial.transition());
     }
     let radius = design(|d| d.shapes.corner(shape.unwrap_or(ShapeToken::Large)));
     let (bg, fg) = menu_surface_roles(color, container);
@@ -345,7 +346,7 @@ fn apply_menu_surface_style(
             .bg(bg)
             .text_color(fg)
             .transition_all()
-            .ease_spring(MotionToken::FastSpatial.spring()),
+            .style_with(MotionToken::FastSpatial.transition()),
         shadow,
     )
 }
@@ -354,6 +355,7 @@ fn apply_menu_surface_style(
 /// keyboard navigation, typeahead, and accessibility.
 #[component]
 pub fn Menu(props: MenuProps, cx: Scope<MenuEvent>) -> impl IntoElement {
+    let motion = crate::theme::motion();
     provide_context(MenuContext {
         color: props.color,
         grouped: props.grouped,
@@ -378,15 +380,15 @@ pub fn Menu(props: MenuProps, cx: Scope<MenuEvent>) -> impl IntoElement {
         .popup_style(move |s| {
             apply_menu_surface_style(s, color.get(), grouped.get(), container_color.get(), shape.get())
         })
-        .popup_starting_style(|s| {
-            if reduce_motion() {
+        .popup_starting_style(move |s| {
+            if motion.reduced() {
                 s
             } else {
                 s.opacity(0.0).scale(0.95)
             }
         })
-        .popup_ending_style(|s| {
-            if reduce_motion() {
+        .popup_ending_style(move |s| {
+            if motion.reduced() {
                 s
             } else {
                 s.opacity(0.0).scale(0.97)
@@ -526,7 +528,7 @@ pub fn MenuItem(props: MenuItemProps, cx: Scope<MenuItemEvent>) -> impl IntoElem
                 .outline_color(|| theme().adaptive(|c| c.secondary))
         })
         .transition_colors()
-        .ease_spring(MotionToken::FastEffects.spring())
+        .style_with(MotionToken::FastEffects.transition())
         .child(
             // Keep slots inside a plain view so NSH does not try to forward them to nsh_base::MenuItem.
             view()

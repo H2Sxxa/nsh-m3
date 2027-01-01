@@ -30,6 +30,7 @@ pub struct TooltipProps {
 /// pointer can move into the bubble to hover and click action buttons, with touch fallback.
 #[component]
 pub fn Tooltip(props: TooltipProps) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let is_rich = computed(move || props.title.get().is_some() || props.actions.get().is_some());
 
     dynamic(move || {
@@ -47,15 +48,15 @@ pub fn Tooltip(props: TooltipProps) -> impl IntoElement {
                 .placement(props.placement)
                 .offset(px(8.0))
                 .margin(px(8.0))
-                .popup_starting_style(|s| {
-                    if reduce_motion() {
+                .popup_starting_style(move |s| {
+                    if motion.reduced() {
                         s
                     } else {
                         s.opacity(0.0).scale(0.92)
                     }
                 })
-                .popup_ending_style(|s| {
-                    if reduce_motion() {
+                .popup_ending_style(move |s| {
+                    if motion.reduced() {
                         s
                     } else {
                         s.opacity(0.0).scale(0.94)
@@ -80,7 +81,7 @@ pub fn Tooltip(props: TooltipProps) -> impl IntoElement {
                             .bg(palette.adaptive(|c| c.surface_container))
                             .text_color(palette.adaptive(|c| c.on_surface_variant))
                             .transition_all()
-                            .ease_spring(MotionToken::FastSpatial.spring()),
+                            .style_with(MotionToken::FastSpatial.transition()),
                         shadow,
                     )
                 })
@@ -119,22 +120,22 @@ pub fn Tooltip(props: TooltipProps) -> impl IntoElement {
                 .delay(props.delay)
                 .disabled(props.disabled)
                 .offset(px(4.0))
-                .starting_style(|s| {
-                    if reduce_motion() {
+                .starting_style(move |s| {
+                    if motion.reduced() {
                         s
                     } else {
                         s.opacity(0.0).scale(0.92)
                     }
                 })
-                .ending_style(|s| {
-                    if reduce_motion() {
+                .ending_style(move |s| {
+                    if motion.reduced() {
                         s
                     } else {
                         s.opacity(0.0).scale(0.94)
                     }
                 })
                 .transition_all()
-                .ease_spring(MotionToken::FastSpatial.spring())
+                .style_with(MotionToken::FastSpatial.transition())
                 .style_with(move |s| {
                     s.max_w(px(200.0))
                         .min_h(px(24.0))

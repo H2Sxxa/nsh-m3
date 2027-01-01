@@ -63,6 +63,7 @@ struct MorphAnim {
 }
 
 fn step_morph(
+    motion: crate::theme::MotionScope,
     state: Rc<RefCell<MorphState>>,
     tick: Signal<u64>,
     generation: Arc<AtomicU64>,
@@ -72,7 +73,7 @@ fn step_morph(
         if generation.load(Ordering::Relaxed) != my_gen {
             return;
         }
-        if reduce_motion() {
+        if motion.reduced() {
             let mut guard = state.borrow_mut();
             guard.anim = None;
             guard.running = false;
@@ -80,7 +81,7 @@ fn step_morph(
             tick.update(|n| *n = n.wrapping_add(1));
             return;
         }
-        let spring = MotionToken::DefaultSpatial.spring();
+        let spring = motion.spring(MotionToken::DefaultSpatial);
         let now = Instant::now();
         let done = {
             let mut guard = state.borrow_mut();
@@ -90,13 +91,8 @@ fn step_morph(
             };
             let dt = now.duration_since(st.last_tick).as_secs_f32().clamp(0.001, 0.05);
             st.last_tick = now;
-            let substeps = 4;
-            let h = dt / substeps as f32;
-            for _ in 0..substeps {
-                let force = -spring.stiffness * (st.pos - 1.0) - spring.damping * st.vel;
-                st.vel += (force / spring.mass) * h;
-                st.pos += st.vel * h;
-            }
+            (st.pos, st.vel) =
+                crate::theme::step_spring(spring, st.pos, st.vel, 1.0, dt);
             let settled = (st.pos - 1.0).abs() < 1e-3 && st.vel.abs() < 1e-2;
             if settled {
                 guard.anim = None;
@@ -106,15 +102,16 @@ fn step_morph(
         };
         tick.update(|n| *n = n.wrapping_add(1));
         if !done {
-            step_morph(state, tick, generation, my_gen);
+            step_morph(motion, state, tick, generation, my_gen);
         }
     });
 }
 
 /// Renders any of the 35 Material 3 Expressive shapes, morphing smoothly with an M3E spring
-/// when `shape` changes (suppressed automatically when `reduce_motion()` is active).
+/// when `shape` changes, unless the theme or OS requests reduced motion.
 #[component]
 pub fn Shape(props: ShapeProps) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let state = Rc::new(RefCell::new(MorphState {
         current_shape: props.shape.get_untracked(),
         anim: None,
@@ -128,7 +125,7 @@ pub fn Shape(props: ShapeProps) -> impl IntoElement {
         let generation = Arc::clone(&generation);
         effect(move || {
             let next = props.shape.get();
-            let reduced = reduce_motion();
+            let reduced = motion.reduced();
             let mut guard = state.borrow_mut();
             guard.sync_target(next, reduced);
             if reduced {
@@ -144,7 +141,7 @@ pub fn Shape(props: ShapeProps) -> impl IntoElement {
                 }
                 let my_gen = generation.fetch_add(1, Ordering::Relaxed) + 1;
                 drop(guard);
-                step_morph(Rc::clone(&state), tick, Arc::clone(&generation), my_gen);
+                step_morph(motion, Rc::clone(&state), tick, Arc::clone(&generation), my_gen);
             }
         });
     }
@@ -171,7 +168,7 @@ pub fn Shape(props: ShapeProps) -> impl IntoElement {
             let _ = tick.get();
             let next = props.shape.get();
             let sz = size();
-            let reduced = reduce_motion();
+            let reduced = motion.reduced();
 
             let mut guard = state.borrow_mut();
             guard.sync_target(next, reduced);

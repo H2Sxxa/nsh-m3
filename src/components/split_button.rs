@@ -61,6 +61,7 @@ fn metrics(size: ButtonSize) -> (f32, f32, f32, f32, f32, TypographyToken) {
 /// An M3 Expressive SplitButton combining a primary action with a trailing menu toggle button.
 #[component]
 pub fn SplitButton(props: SplitButtonProps, cx: Scope<SplitButtonEvent>) -> impl IntoElement {
+    let motion = crate::theme::motion();
     let chevron_rot = animated_value(if props.open.get_untracked() {
         180.0
     } else {
@@ -69,10 +70,10 @@ pub fn SplitButton(props: SplitButtonProps, cx: Scope<SplitButtonEvent>) -> impl
 
     effect(move || {
         let angle = if props.open.get() { 180.0 } else { 0.0 };
-        if reduce_motion() {
+        if motion.reduced() {
             chevron_rot.set(angle);
         } else {
-            chevron_rot.spring(angle, MotionToken::FastSpatial.spring());
+            chevron_rot.spring(angle, motion.spring(MotionToken::FastSpatial));
         }
     });
 
@@ -137,7 +138,7 @@ pub fn SplitButton(props: SplitButtonProps, cx: Scope<SplitButtonEvent>) -> impl
             }
         })
         .app_class("transition-[colors,border-radius]")
-        .ease_spring(MotionToken::FastSpatial.spring())
+        .style_with(MotionToken::FastSpatial.transition())
         .hover(|s| s.bg(move || state_layer(bg(), fg(), 0.08)))
         .focus_visible(|s| {
             s.outline(px(2.0))
@@ -208,7 +209,7 @@ pub fn SplitButton(props: SplitButtonProps, cx: Scope<SplitButtonEvent>) -> impl
             }
         })
         .app_class("transition-[colors,border-radius]")
-        .ease_spring(MotionToken::FastSpatial.spring())
+        .style_with(MotionToken::FastSpatial.transition())
         .hover(|s| s.bg(move || state_layer(bg(), fg(), 0.08)))
         .focus_visible(|s| {
             s.outline(px(2.0))
