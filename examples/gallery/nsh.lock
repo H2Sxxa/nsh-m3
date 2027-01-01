@@ -3,7 +3,7 @@
   "packages": [
     {
       "name": "nsh-m3",
-      "version": "0.4.3",
+      "version": "0.5.0",
       "path": "../..",
       "module": "nsh-m3",
       "exports": {
