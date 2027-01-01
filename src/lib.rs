@@ -86,7 +86,8 @@ pub use components::select::{
 };
 pub use components::shape_view::{Shape, ShapeProps, shape};
 pub use components::sheet::{
-    BottomSheet, BottomSheetProps, SheetEvent, SideSheet, SideSheetProps, bottom_sheet, side_sheet,
+    BottomSheet, BottomSheetEvent, BottomSheetProps, SheetDetent, SheetEvent, SideSheet,
+    SideSheetProps, bottom_sheet, side_sheet,
 };
 pub use components::sidebar::{
     Sidebar, SidebarGroup, SidebarGroupProps, SidebarItem, SidebarItemProps, SidebarProps, sidebar,
