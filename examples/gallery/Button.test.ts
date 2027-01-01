@@ -11,7 +11,7 @@ test("a native button updates the TSX selection", async () => {
 
 test("themed controls follow seed, scheme, contrast and appearance", async () => {
   const app = await open("./App.tsx", { platform: "windows", width: 1120, height: 920 });
-  await app.waitFor("Selected variant: filled");
+  await app.type("text:Filter components", "Colors");
   function checkSurfaces() {
     const bar = app.viewStyle("gallery-appbar");
     const sidebar = app.viewStyle("gallery-sidebar");
@@ -24,11 +24,11 @@ test("themed controls follow seed, scheme, contrast and appearance", async () =>
     }
   }
   checkSurfaces();
-  const label = app.layout("text:Colors");
+  const label = app.layout("id:gallery-sidebar >> role:button[Colors] >> text:Colors");
   if (!label || label.hidden || label.clipped || label.width <= 0) {
     throw new Error("The sidebar destination label is not visible");
   }
-  await app.press("role:button[Colors]");
+  await app.press("id:gallery-sidebar >> role:button[Colors]");
   await app.waitFor("Seed");
   const primary = () => app.viewStyle("role:button[Filled]")?.backgroundColor;
   const initial = primary();
@@ -65,8 +65,8 @@ test("themed controls follow seed, scheme, contrast and appearance", async () =>
 
 test("gallery buttons inherit the system seed and nested themes stay local", async () => {
   const app = await open("./App.tsx", { platform: "windows", width: 1120, height: 920 });
-  await app.waitFor("Selected variant: filled");
-  await app.press("role:button[ThemeProvider]");
+  await app.type("text:Filter components", "ThemeProvider");
+  await app.press("id:gallery-sidebar >> role:button[ThemeProvider]");
   await app.waitFor("Automatic");
   const background = (label: string) => app.viewStyle(`role:button[${label}]`)?.backgroundColor;
   const automatic = background("Automatic");
