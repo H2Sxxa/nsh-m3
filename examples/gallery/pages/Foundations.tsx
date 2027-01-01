@@ -1,7 +1,7 @@
-import { createMotion, LayoutAnimation, signal, Text, View } from "nsh";
+import { createMotion, LayoutAnimation, reduceMotion, signal, Text, View } from "nsh";
 import {
-  Button, Chip, Icon, M3, Shape, Slider,
-  type MaterialShape, type MotionToken, type SliderValue, type TypographyToken,
+  Button, Card, Chip, Icon, M3, Shape, Slider, ThemeProvider,
+  type MaterialShape, type MotionConfig, type MotionToken, type SliderValue, type TypographyToken,
 } from "nsh-m3";
 import { outlined } from "../../../src/icon/tsx";
 import GoogleSansFlex from "../fonts/GoogleSansFlex.woff2";
@@ -175,6 +175,27 @@ export function ShapesPage() {
       </Section>
 
       <Section
+        title="Corner curves"
+        description="At the same radius, continuous corners blend more gradually into the straight edges."
+        code={`<ThemeProvider shapes={{ curve: "continuous" }}>
+  <Card shape="extraExtraLarge" containerColor="primary"
+    style={{ width: 160, height: 160 }} />
+</ThemeProvider>`}
+      >
+        <View style={{ ...row, justifyContent: "center" }}>
+          {(["circular", "continuous"] as const).map((curve) => (
+            <ThemeProvider
+              shapes={{ curve }}
+              style={{ backgroundColor: "transparent", flex: 1, maxWidth: 160, alignItems: "center", gap: 8 }}
+            >
+              <Card shape="extraExtraLarge" containerColor="primary" style={{ width: "100%", aspectRatio: 1 }} />
+              <Text style={M3.typography("labelLarge")}>{curve}</Text>
+            </ThemeProvider>
+          ))}
+        </View>
+      </Section>
+
+      <Section
         title="Corner scale"
         code={`<Card shape="large">...</Card>\n// Radius helper:\nM3.radius("extraLarge", 112)`}
       >
@@ -220,6 +241,13 @@ function MotionSample(props: { name: MotionToken; channel: "translateX" | "opaci
 }
 
 export function MotionPage() {
+  const shape = signal<MaterialShape>("square");
+  const samples: { label: string; motion: MotionConfig }[] = [
+    { label: "Expressive", motion: { scheme: "expressive" } },
+    { label: "Standard", motion: { scheme: "standard" } },
+    { label: "Soft spring", motion: { springs: { defaultSpatial: { stiffness: 80, dampingRatio: 1 } } } },
+    { label: "Reduced", motion: { reduceMotion: true } },
+  ];
   const expanded = signal(false);
 
   function toggleLayout() {
@@ -229,6 +257,35 @@ export function MotionPage() {
 
   return (
     <>
+      <Section
+        title="Theme motion"
+        description={reduceMotion()
+          ? "System reduced motion is on. All four shapes change instantly."
+          : "Compare the same shape change under four local themes."}
+        code={`<ThemeProvider motion={{
+  springs: { defaultSpatial: { stiffness: 80, dampingRatio: 1 } },
+}}>
+  <Shape shape={shape()} size={80} containerColor="primary" />
+</ThemeProvider>`}
+      >
+        <View style={{ ...row, justifyContent: "center" }}>
+          {samples.map(({ label, motion }) => (
+            <ThemeProvider
+              motion={motion}
+              style={{ backgroundColor: "transparent", flexBasis: 112, alignItems: "center", gap: 8 }}
+            >
+              <Shape shape={shape()} size={80} containerColor="primary" />
+              <Text style={M3.typography("labelLarge")}>{label}</Text>
+            </ThemeProvider>
+          ))}
+        </View>
+        <Button
+          label={shape() === "square" ? "Morph to burst" : "Morph to square"}
+          variant="tonal"
+          style={{ alignSelf: "center" }}
+          onPress={() => shape.set(shape() === "square" ? "softBurst" : "square")}
+        />
+      </Section>
       <Section title="Spatial">
         {(["fastSpatial", "defaultSpatial", "slowSpatial"] as const).map((name) => (
           <MotionSample name={name} channel="translateX" />
